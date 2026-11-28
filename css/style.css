@@ -492,3 +492,26 @@ body.cooling{animation:cool 1.6s ease}
 .cloudbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:14px;background:#F4F7F8;border:2px dashed var(--line);font-weight:700;font-size:14px;color:var(--muted);margin-bottom:10px}
 .cloudbar span{flex:1;min-width:200px}
 .cloudbar.on{background:#E7F6F8;border:2px solid #9fd3da;color:var(--teal-d)}
+
+/* ===== menu latéral ===== */
+#menu-btn{font-size:20px}
+.drawer{position:fixed;inset:0;z-index:70;pointer-events:none}
+.drawer .dr-back{position:absolute;inset:0;background:rgba(11,42,53,.45);opacity:0;transition:opacity .25s}
+.drawer .dr-panel{position:absolute;top:0;bottom:0;left:0;width:min(320px,86vw);background:#fff;box-shadow:8px 0 30px rgba(0,0,0,.2);transform:translateX(-105%);transition:transform .28s cubic-bezier(.3,1.2,.5,1);display:flex;flex-direction:column;padding:14px;gap:10px;overflow-y:auto}
+.drawer.open{pointer-events:auto}
+.drawer.open .dr-back{opacity:1}
+.drawer.open .dr-panel{transform:none}
+.dr-head{display:flex;align-items:center;gap:10px;padding:4px 2px 10px;border-bottom:2px solid var(--line)}
+.dr-head img{height:34px;border-radius:6px}
+.dr-head b{font-family:"Baloo 2";font-size:22px;color:var(--deep);flex:1}
+.dr-x{width:38px;height:38px;border-radius:12px;background:var(--cream);font-size:18px;color:var(--deep)}
+.dr-list{display:flex;flex-direction:column;gap:6px}
+.dr-it{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;font-weight:800;font-size:17px;color:var(--deep);text-align:left;background:#fff;border:2px solid transparent}
+.dr-it span{font-size:22px;width:28px;text-align:center}
+.dr-it:hover:not(:disabled),.dr-it:focus-visible{background:var(--cream);border-color:var(--line);outline:none}
+.dr-it.main{background:var(--orange);color:#fff;box-shadow:0 4px 0 #b84c0f}
+.dr-it.main:hover{background:var(--orange-l)}
+.dr-sep{height:2px;background:var(--line);margin:6px 0}
+.dr-confirm{background:#FFF4CC;border-radius:14px;padding:12px;color:#5b4500}
+.dr-confirm p{margin:0 0 10px;font-weight:700}
+.dr-row{display:flex;gap:8px;flex-wrap:wrap}.dr-row .btn{font-size:16px;padding:10px 14px;flex:1}
