@@ -15,4 +15,12 @@
      appId: "1:123456789:web:abc123"
    };
 */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDvVTQ_-vEmAekXbbzJ72zB2tC_-Z0U0l0",
+  authDomain: "etcho-quiz.firebaseapp.com",
+  databaseURL: "https://etcho-quiz-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "etcho-quiz",
+  storageBucket: "etcho-quiz.firebasestorage.app",
+  messagingSenderId: "915569218666",
+  appId: "1:915569218666:web:bce68f28eb82d8da5b2613"
+};
