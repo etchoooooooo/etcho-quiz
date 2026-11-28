@@ -24,3 +24,8 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "915569218666",
   appId: "1:915569218666:web:bce68f28eb82d8da5b2613"
 };
+
+/* App Check (protection contre les robots) : colle ici la CLÉ DU SITE reCAPTCHA v3 (publique)
+   une fois l'App Check configuré dans la console Firebase (voir README, section « App Check »).
+   Tant que la valeur est null, App Check est désactivé. */
+const RECAPTCHA_SITE_KEY = null;

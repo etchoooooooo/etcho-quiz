@@ -381,7 +381,7 @@ function asImport(){AS.resp=$("#as-resp").value;
     if(!quiz.questions.length)throw "Aucune question valide : "+reportText(0,bad);
     if(!AS.title)AS.title=quiz.title;
     const cut=obj&&obj._cut?" — ⚠️ La réponse de l'IA était coupée : seules les questions complètes ont été gardées. Pour en avoir plus, demande 10 questions ou écris à l'IA « Continue le JSON ».":"";
-    AS.draft=quiz;AS.saved=false;AS.editing=-1;AS.report={ok:reportText(quiz.questions.length,bad)+cut,bad:bad.length+(cut?1:0)};
+    FB.count("quiz_crees");AS.draft=quiz;AS.saved=false;AS.editing=-1;AS.report={ok:reportText(quiz.questions.length,bad)+cut,bad:bad.length+(cut?1:0)};
     Snd.good();asSay(bad.length?`${quiz.questions.length} questions importées, ${bad.length} ignorées. Ma3lich, vérifie l'aperçu 👀`:`Bsahtek ! ${quiz.questions.length} questions prêtes. Vérifie-les avant de jouer 👀`,"happy");
     asDrawReport();asDrawPreview();asDrawStepper();$("#as-s5").scrollIntoView({behavior:"smooth",block:"start"})}
   catch(e){Snd.bad();AS.report={err:typeof e==="string"?e:String(e&&e.message||e)};asDrawReport();

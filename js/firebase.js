@@ -18,12 +18,19 @@ const FB={ready:false,online:false,main:null,play:null,playUid:null,
     for(const f of ["firebase-app-compat.js","firebase-auth-compat.js","firebase-database-compat.js"])await loadScriptOnce([b+f]);
     this.main=firebase.apps.find(a=>a.name==="[DEFAULT]")||firebase.initializeApp(FIREBASE_CONFIG);
     this.play=firebase.apps.find(a=>a.name==="play")||firebase.initializeApp(FIREBASE_CONFIG,"play");
+    // App Check (reCAPTCHA v3) : seules les pages du site peuvent utiliser la base (clé dans firebase-config.js)
+    if(typeof RECAPTCHA_SITE_KEY!=="undefined"&&RECAPTCHA_SITE_KEY){try{await loadScriptOnce([b+"firebase-app-check-compat.js"]);
+      for(const a of [this.main,this.play])firebase.appCheck(a).activate(new firebase.appCheck.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),true)}catch(e){console.warn("App Check indisponible",e)}}
     await this.play.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
     const cred=await this.play.auth().signInAnonymously();this.playUid=cred.user.uid;
     this.play.database().ref(".info/connected").on("value",s=>{this.online=!!s.val()});
     this.main.auth().onAuthStateChanged(u=>Cloud.onUser(u));
     this.main.auth().getRedirectResult().catch(e=>toast("Connexion Google impossible : "+(e.message||e.code),4500));
-    this.ready=true;return true}};
+    this.ready=true;return true},
+  // statistiques anonymes : compteurs par jour (stats/AAAA-MM-JJ/clé), aucune donnée personnelle
+  count(key,n=1){if(!this.ready||!n)return;const d=new Date().toISOString().slice(0,10);
+    // increment atomique côté serveur : pas besoin de lire (les stats ne sont pas lisibles publiquement)
+    this.play.database().ref(`stats/${d}/${key}`).set(firebase.database.ServerValue.increment(n)).catch(()=>{})}};
 
 /* ---------- salle de l'hôte : même forme que peerHostRoom ---------- */
 async function fbHostRoom(code){
@@ -38,14 +45,17 @@ async function fbHostRoom(code){
     const joined=[...next.keys()].filter(k=>!pres.has(k)).map(peer=>({peer}));
     pres.clear();next.forEach((p,k)=>pres.set(k,p));const s2=snap();
     ph.forEach(f=>{try{f({peers:s2,joined,left:[],updated:[]})}catch(e){}})});
-  setInterval(()=>base.child("host/at").set(Date.now()).catch(()=>{}),60000);
+  const hb=setInterval(()=>base.child("host/at").set(Date.now()).catch(()=>{}),60000);
   let last="",lastAt=0;
   return {
     // l'hôte réémet l'état chaque seconde : on n'écrit que s'il a changé (ou toutes les 5 s pour recaler les chronos)
     emit:async(topic,data)=>{if(topic!=="st")return;const str=JSON.stringify(data);const key=str.replace(/"left":\d+,/,"");
       if(key===last&&now()-lastAt<5000)return;last=key;lastAt=now();await base.child("st").set(str)},
     on:()=>()=>{},presence:async()=>{},peers:snap,onPeers:f=>{ph.push(f);return()=>{}},join:async()=>{throw 0},
-    connected:()=>FB.online}}
+    connected:()=>FB.online,
+    // fin de partie : on efface la salle (prénoms, réponses, état) et on libère le code
+    close:async()=>{clearInterval(hb);base.child("p").off();
+      await Promise.all([base.child("st").remove(),base.child("p").remove()]).catch(()=>{});await base.child("host").remove().catch(()=>{})}}}
 
 /* ---------- salle de l'élève : même forme que peerPlayerRoom ---------- */
 async function fbPlayerRoom(code){

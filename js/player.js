@@ -51,7 +51,7 @@ function countdown(ms){if(ms<500)return;document.querySelectorAll(".cd").forEach
   (function f(){const left=end-now();const n=Math.ceil(left/1000);if(left<=0){o.remove();Snd.start();return}
     if(n!==last){last=n;o.innerHTML=`<div><small>Prêts ?</small><b>${n}</b></div>`;Snd.tick()}requestAnimationFrame(f)})()}
 function floatEmoji(e){const d=document.createElement("div");d.className="fl";d.textContent=e;d.style.left=(5+Math.random()*88)+"vw";document.body.appendChild(d);setTimeout(()=>d.remove(),3000)}
-function reactBar(){return P.mode==="net"?`<div class="reacts">${REACTS.map(e=>`<button data-e="${e}">${e}</button>`).join("")}</div>`:""}
+function reactBar(){return P.mode==="net"?`<div class="reacts">${REACTS.map(e=>`<button data-e="${e}" aria-label="Réaction ${e}">${e}</button>`).join("")}</div>`:""}
 function bindReacts(){document.querySelectorAll(".reacts button").forEach(b=>b.onclick=()=>{if(now()-(P.lastReact||0)<600)return;P.lastReact=now();
   P.rk=(P.rk||0)+1;P.r.presence({react:{e:b.dataset.e,k:P.rk}}).catch(()=>{});floatEmoji(b.dataset.e)})}
 function handleEvents(st){const id=P.mode==="solo"?"me":P.me;const ev=st.ev||[];const mx=ev.reduce((a,e)=>Math.max(a,e[3]),0);
@@ -128,7 +128,7 @@ function updSent(st){const e=$("#ps-n");if(!e)return;const a=st.pl.filter(p=>p[6
 function chestZone(st){const r=myRow(st);if(!r)return "";const p=r.p;const f=p[9],code=p[10],tier=p[17]||0,T=TIERS[tier];
   if(code){const info=CHEST_INFO[code];return `<div class="chest-res ${code}"><div class="ce">${info[0]}</div><div><small>${T.n}</small><b>${info[1]}</b><div>${esc(chestText(code,p[11],p[12],p[14],"tu"))}</div></div></div>`}
   if(f&4){if(P.chestPick===st.seq)return `<div class="chests ${T.cls}"><div class="ct">Ouverture du ${T.n.toLowerCase()}…</div><div class="crow"><button class="chest ${T.cls} shake" disabled>🎁</button></div></div>`;
-    return `<div class="chests ${T.cls}"><div class="ct">${tier===3?"👑 ":"🎁 "}${T.n} ! Choisis-en un</div>${tier?`<div class="cst">Ta série de ${p[8]} rend tes coffres plus puissants</div>`:""}<div class="crow">${[0,1,2].map(i=>`<button class="chest ${T.cls}" data-i="${i}" style="animation-delay:${i*.15}s">🎁</button>`).join("")}</div></div>`}
+    return `<div class="chests ${T.cls}"><div class="ct">${tier===3?"👑 ":"🎁 "}${T.n} ! Choisis-en un</div>${tier?`<div class="cst">Ta série de ${p[8]} rend tes coffres plus puissants</div>`:""}<div class="crow">${[0,1,2].map(i=>`<button class="chest ${T.cls}" data-i="${i}" style="animation-delay:${i*.15}s" aria-label="Ouvrir le coffre ${i+1}">🎁</button>`).join("")}</div></div>`}
   if(p[5]===0)return `<div class="muted" style="font-weight:800;text-align:center">Pas de coffre cette fois : réponds juste pour en gagner un !</div>`;
   return ""}
 function bindChests(st){document.querySelectorAll(".chest[data-i]").forEach(b=>b.onclick=()=>{Snd.tap();vib(40);P.chestPick=st.seq;
@@ -199,5 +199,5 @@ function startSolo(prof,sel){
     if(k==="answer"&&e.ph==="q"){const me=e.players.get("me");if(me.ans[e.qi]){
         const q=e.q();bots.forEach((b,i)=>{const p=e.players.get("bot"+i);if(!p.ans[e.qi])e.submit("bot"+i,e.seq,randomAnswer(q,Math.random()<b[2]),2000+Math.random()*e.T()*700)})}}};
   P.iv=setInterval(()=>e.tick(),250);
-  e.start();
+  e.start();FB.count("solo");
 }

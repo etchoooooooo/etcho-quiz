@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex">
 <title>Test · 1 hôte + 2 élèves (Firebase réel)</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;padding:10px;background:#0E3B4A;color:#fff}
@@ -27,6 +28,8 @@ const G=(id,expr)=>W(id).eval(expr);
 const M102=/[?&]m102\b/.test(location.search); // variante : cours intégré (partie 1)
 const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+msg,ok?"ok":"ko")};
 (async()=>{try{
+  // ce test écrit dans la vraie base Firebase : seulement depuis un serveur local
+  if(!["localhost","127.0.0.1"].includes(location.hostname))throw new Error("test réservé à un serveur local (localhost)");
   for(const id of ["h","p1","p2"])await until(()=>W(id).document.readyState==="complete"&&G(id,"NET.status")==="fb","chargement "+id);
   log("3 pages chargées, transport = Firebase (base réelle)");
   // quiz d'exemple enregistré côté hôte (localStorage partagé par les 3 iframes du même site)

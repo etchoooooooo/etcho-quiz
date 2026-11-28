@@ -1,6 +1,8 @@
 /* Etcho Quiz · écrans formateur */
 /* ================= HOST (formateur) ================= */
 let H=null;
+// fermeture de l'onglet du formateur : on efface la salle Firebase (au mieux)
+addEventListener("pagehide",()=>{try{if(H&&H.r&&H.r.close)H.r.close()}catch(e){}});
 function renderHostSetup(pre){VIEW="hsetup";
   const quizzes=Quizzes.list();const src0=pre&&quizzes.some(z=>z.id===pre)?pre:"m102";
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
@@ -62,7 +64,7 @@ function syncPeers(peers){const e=H.engine;const present=new Set();
 function emitState(){if(!H)return;const st=H.engine.state(NET.status==="ok"?28:60);H.r.emit("st",st).catch(()=>{})}
 
 function hostBar(){const e=H.engine;const on=[...e.players.values()].filter(p=>p.online).length;
-  return topbar(`<span class="chip">👥 <span id="hb-n">${on}</span></span><span class="chip code">CODE ${esc(H.code)}</span><button class="ibtn" id="fs" title="Plein écran">⛶</button>`)}
+  return topbar(`<span class="chip">👥 <span id="hb-n">${on}</span></span><span class="chip code">CODE ${esc(H.code)}</span><button class="ibtn" id="fs" title="Plein écran" aria-label="Plein écran">⛶</button>`)}
 function bindHostBar(){bindBar();const f=$("#fs");if(f)f.onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}}
 function renderHostPhase(){const ph=H.engine.ph;if(ph==="lobby")renderHostLobby();else if(ph==="q")renderHostQuestion();else if(ph==="rev")renderHostReveal();else renderHostEnd()}
 
@@ -85,7 +87,7 @@ function renderHostLobby(){VIEW="hlobby";
      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="font-size:24px">Au camp de base</h3><span class="muted" style="font-weight:800" id="lc"></span></div><div class="players" id="pls"></div></div>
    </div></div></div>`;bindHostBar();
   H.mtn=Mountain($("#hm"),{big:true});drawLobbyPlayers();
-  $("#start").onclick=()=>{Snd.start();H.engine.start()}}
+  $("#start").onclick=()=>{Snd.start();H.engine.start();FB.count("parties");FB.count("joueurs",H.engine.players.size)}}
 function drawLobbyPlayers(){const e=H.engine;const list=[...e.players.values()];
   const box=$("#pls");if(!box)return;
   box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}">${avHTML(p.av,36)}${esc(p.n)}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;

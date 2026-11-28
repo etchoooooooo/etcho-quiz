@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confidentialité · Etcho Quiz</title>
+<meta name="description" content="Quelles données Etcho Quiz utilise, où elles sont stockées, combien de temps, et comment les faire supprimer.">
+<link rel="canonical" href="https://etchoooooooo.github.io/etcho-quiz/confidentialite.html">
+<link rel="icon" href="./assets/icons/favicon-48.png" type="image/png">
+<meta name="theme-color" content="#0E3B4A">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/style.css?v=__V__">
+</head>
+<body>
+<header class="bar"><a class="home-link" href="./"><img src="./assets/logo.webp" alt=""><span class="ttl">Etcho Quiz</span></a><div class="sp"></div><a class="chip" href="./" style="color:#fff;text-decoration:none">← Retour au jeu</a></header>
+<main class="doc">
+  <h1>Confidentialité</h1>
+  <p class="lead">Etcho Quiz est fait pour la classe. Il utilise le moins de données possible, sans publicité et sans traceur publicitaire. Voici tout ce qui est utilisé, et pourquoi.</p>
+  <p class="muted">Dernière mise à jour : 28 novembre 2026 · Éditeur : Etcho</p>
+
+  <h2>1. Stagiaires (élèves)</h2>
+  <div class="box"><ul>
+    <li><b>Prénom ou pseudo</b> et <b>personnage</b> choisis pour la partie, et les <b>réponses</b> données. Ils servent à afficher le classement sur l'écran du formateur.</li>
+    <li>Un <b>identifiant technique anonyme</b> (Firebase, connexion anonyme), créé à chaque ouverture du jeu. Il ne contient ni nom ni e-mail et il est supprimé automatiquement après 30 jours.</li>
+    <li>Aucune adresse e-mail, aucun numéro, aucun compte n'est demandé aux stagiaires.</li>
+  </ul>
+  <p>Conseil : utilisez un <b>prénom</b> ou un <b>pseudo</b>, jamais un nom complet.</p></div>
+
+  <h2>2. Formateurs</h2>
+  <div class="box"><ul>
+    <li>Sans connexion : les quiz créés restent <b>dans votre navigateur</b> (stockage local). Rien n'est envoyé.</li>
+    <li>Avec « Se connecter avec Google » : Google nous transmet votre <b>nom</b>, votre <b>e-mail</b> et votre <b>photo de profil</b>, utilisés uniquement pour vous identifier. Vos quiz sont alors enregistrés en ligne pour les retrouver sur vos autres appareils. Personne d'autre ne peut les lire.</li>
+    <li>Le <b>texte des cours</b> que vous déposez dans l'Atelier IA est lu <b>dans votre navigateur</b> et n'est jamais envoyé à Etcho. C'est vous qui copiez la consigne dans ChatGPT, Gemini ou Claude : ces services appliquent leurs propres règles de confidentialité.</li>
+  </ul></div>
+
+  <h2>3. Où sont les données, et combien de temps</h2>
+  <div class="box"><ul>
+    <li><b>Parties en direct</b> : Google Firebase Realtime Database, serveurs en <b>Belgique (Union européenne)</b>. Les données d'une partie sont effacées quand le formateur quitte la partie (menu ☰ → Accueil) ; sinon elles sont remplacées lorsque le code de salle est réutilisé, au plus tard après 12 heures d'inactivité.</li>
+    <li><b>Quiz des formateurs connectés</b> : même base, jusqu'à ce que vous les supprimiez dans « Mes quiz » ou que vous demandiez la suppression de votre compte.</li>
+    <li><b>Statistiques</b> : uniquement des <b>compteurs anonymes</b> par jour (nombre de parties, de joueurs, d'entraînements, de quiz créés). Aucune donnée personnelle.</li>
+    <li><b>Hébergement du site</b> : GitHub Pages. Comme tout hébergeur, GitHub peut conserver des journaux techniques (adresse IP) pour la sécurité.</li>
+  </ul></div>
+
+  <h2>4. Services tiers utilisés</h2>
+  <div class="box"><ul>
+    <li><b>Google Firebase</b> (parties en direct, connexion, quiz en ligne) · <b>GitHub Pages</b> (hébergement)</li>
+    <li><b>Google Fonts</b>, <b>jsDelivr</b> et <b>unpkg</b> (polices et bibliothèques chargées par le navigateur)</li>
+    <li><b>Google reCAPTCHA</b> (Firebase App Check), lorsqu'il est activé, pour protéger la base de données contre les robots</li>
+  </ul>
+  <p>Aucune donnée n'est vendue ni utilisée pour de la publicité.</p></div>
+
+  <h2>5. Vos droits</h2>
+  <div class="box"><p>Vous pouvez demander à consulter, corriger ou supprimer vos données (par exemple la suppression de votre compte formateur et de vos quiz en ligne). Contact : Instagram <a href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener">@etcho.1</a>.</p>
+  <p>Pour les stagiaires mineurs, il revient au formateur ou à l'établissement d'informer les élèves et, si nécessaire, leurs parents.</p></div>
+
+  <h2 class="ar">ملخص بالعربية</h2>
+  <div class="box ar">
+    <p>لا يطلب Etcho Quiz من التلاميذ إلا اسمًا أو لقبًا وشخصية للعب، ويحفظ إجاباتهم أثناء اللعبة فقط. لا بريد ولا رقم هاتف ولا حساب. المعرّف التقني للتلميذ مجهول ويُحذف تلقائيًا بعد 30 يومًا.</p>
+    <p>الأستاذ الذي يسجّل الدخول بـ Google تُحفظ اختباراته في Firebase (خوادم في بلجيكا) ولا يراها أحد غيره. نص الدرس يُقرأ داخل المتصفح ولا يُرسل إلينا.</p>
+    <p>لا إشهار ولا بيع للبيانات. للتواصل أو طلب حذف بياناتك: إنستغرام <a href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener">@etcho.1</a>.</p>
+  </div>
+</main>
+<footer class="foot"><span>© 2026 Etcho</span><a href="./">Jouer</a><a href="./a-propos.html">À propos</a><a href="./confidentialite.html" aria-current="page">Confidentialité</a></footer>
+</body>
+</html>

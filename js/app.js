@@ -3,7 +3,7 @@
 // VIEW est déclaré dans core.js (lu tôt par net.js)
 // chaque changement d'écran passe par topbar() : on y coupe la musique (relancée par les écrans de question)
 function topbar(extra=""){Music.stop();closeMenu();return `<div class="bar"><button class="ibtn" id="menu-btn" title="Menu" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button><img src="${IMG.logo}" alt=""><div class="ttl">Etcho Quiz<small>Quiz multijoueur en classe</small></div><div class="sp"></div>${extra}
- <button class="ibtn" id="mute" title="Son">${Snd.on?"🔊":"🔇"}</button></div>`}
+ <button class="ibtn" id="mute" title="Son" aria-label="Activer ou couper le son">${Snd.on?"🔊":"🔇"}</button></div>`}
 function toggleSound(){Snd.on=!Snd.on;const m=$("#mute");if(m)m.textContent=Snd.on?"🔊":"🔇";
   if(Music.out&&Snd.ctx)Music.out.gain.setValueAtTime(Snd.on?.9:.0001,Snd.ctx.currentTime)}
 function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#menu-btn");if(b)b.onclick=openMenu}
@@ -22,18 +22,21 @@ function menuEl(){let d=document.getElementById("drawer");if(d)return d;
     const it=e.target.closest("[data-go]");if(it){Snd.tap();menuGo(it.dataset.go,false);return}
     const ok=e.target.closest("[data-ok]");if(ok){menuGo(ok.dataset.ok,true);return}
     if(e.target.closest("[data-cancel]")){d.querySelector(".dr-confirm").classList.add("hide")}
-    if(e.target.closest("[data-sound]")){toggleSound();drawMenu()}});
+    if(e.target.closest("[data-sound]")){toggleSound();drawMenu()}
+    if(e.target.closest("[data-lang]")){setLang(LANG==="ar"?"fr":"ar");drawMenu()}});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
   return d}
 function drawMenu(){const d=menuEl();
   const multi=["ok","peer","fb"].includes(NET.status);
   d.querySelector(".dr-list").innerHTML=MENU_ITEMS.map(([k,ic,l])=>`<button class="dr-it ${k==="home"?"main":""}" data-go="${k}" ${(k==="join"||k==="host")&&!multi?"disabled":""}><span>${ic}</span>${l}</button>`).join("")+
-    `<div class="dr-sep"></div><button class="dr-it" data-sound><span>${Snd.on?"🔊":"🔇"}</span>Son : ${Snd.on?"activé":"coupé"}</button>`;
+    `<div class="dr-sep"></div><button class="dr-it" data-sound><span>${Snd.on?"🔊":"🔇"}</span>Son : ${Snd.on?"activé":"coupé"}</button>`+
+    `<button class="dr-it" data-lang><span>🌐</span>${LANG==="ar"?"Français":"العربية"}</button>`+
+    `<div class="dr-sep"></div><a class="dr-it" href="./a-propos.html"><span>ℹ️</span>À propos</a><a class="dr-it" href="./confidentialite.html"><span>🔒</span>Confidentialité</a><a class="dr-it" href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener"><span>📷</span>Instagram @etcho.1</a>`;
   d.querySelector(".dr-confirm").classList.add("hide")}
 function openMenu(){Snd.tap();drawMenu();const d=menuEl();d.classList.add("open");d.setAttribute("aria-hidden","false");setTimeout(()=>d.querySelector(".dr-it")?.focus(),50)}
 function closeMenu(){const d=document.getElementById("drawer");if(d){d.classList.remove("open");d.setAttribute("aria-hidden","true")}}
 // quitte proprement la partie en cours (minuteries, musique, chaleur du fond)
-function leaveGame(){try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv)}catch(e){}
+function leaveGame(){try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
   P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
 function menuGo(k,confirmed){const d=menuEl();
   if(IN_GAME.includes(VIEW)&&!confirmed){const c=d.querySelector(".dr-confirm");const host=VIEW.startsWith("h");
@@ -43,6 +46,8 @@ function menuGo(k,confirmed){const d=menuEl();
   if(IN_GAME.includes(VIEW))leaveGame();
   closeMenu();
   ({home:renderHome,ai:renderStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup})[k]()}
+
+function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener">Instagram @etcho.1</a></footer>`}
 
 /* ================= HOME ================= */
 function renderHome(){VIEW="home";
@@ -60,7 +65,7 @@ function renderHome(){VIEW="home";
      <button class="role" id="r-solo"><div class="ic">🤖</div><div><b>Entraînement solo</b><span>S'entraîner contre 3 robots</span></div></button>
      <button class="role" id="r-ai"><div class="ic">✨</div><div><b>Créer un quiz avec l'IA</b><span>Transformer n'importe quel cours en quiz jouable</span></div></button>
      ${note?`<div class="netnote">${esc(note)}</div>`:""}
-   </div></div></div>`;
+   </div></div></div>${footerHTML()}`;
   bindBar();
   $("#r-join").onclick=renderJoin;$("#r-host").onclick=renderHostSetup;$("#r-solo").onclick=()=>renderProfile("solo");$("#r-ai").onclick=()=>renderStudio();
 }

@@ -6,9 +6,15 @@
         "host": {
           ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && (!data.exists() || data.child('uid').val() === auth.uid || data.child('at').val() < now - 43200000)",
           ".validate": "newData.hasChildren(['uid', 'at']) && newData.child('uid').val() === auth.uid",
-          "uid": { ".validate": "newData.isString()" },
-          "at": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
-          "$other": { ".validate": false }
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
         },
         "st": {
           ".write": "auth != null && root.child('rooms/' + $code + '/host/uid').val() === auth.uid",
@@ -21,7 +27,9 @@
             ".validate": "newData.isString() && newData.val().length < 8000"
           }
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "users": {
@@ -29,7 +37,17 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
         "quizzes": {
-          "$qid": { ".validate": "newData.isString() && newData.val().length < 300000" }
+          "$qid": {
+            ".validate": "newData.isString() && newData.val().length < 300000"
+          }
+        }
+      }
+    },
+    "stats": {
+      "$day": {
+        "$key": {
+          ".write": "auth != null && $day.matches(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/) && $key.matches(/^[a-z_]{1,20}$/)",
+          ".validate": "newData.isNumber() && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 500"
         }
       }
     }

@@ -4,3 +4,6 @@ ascension-m102/
 node_modules/
 .DS_Store
 Thumbs.db
+
+# document de travail (gardé en local, pas publié)
+SPEC-atelier-ia.md

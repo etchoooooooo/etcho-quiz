@@ -1,6 +1,6 @@
 :root{
   --teal:#1FA2B3; --teal-d:#137886; --deep:#0E3B4A; --ink:#0B2A35; --orange:#F26B1D; --orange-l:#FF8A3D;
-  --cream:#FFF8EE; --paper:#ffffff; --muted:#5F7A84; --line:#E3ECEF; --good:#1DB46A; --bad:#E8483B; --gold:#F2B31D;
+  --cream:#FFF8EE; --paper:#ffffff; --muted:#4F6872; --line:#E3ECEF; --good:#1DB46A; --bad:#E8483B; --gold:#F2B31D;
   --c0:#E8483B; --c1:#1FA2B3; --c2:#F2A81D; --c3:#6A4FB6;
   --r:18px;
 }
@@ -506,7 +506,7 @@ body.cooling{animation:cool 1.6s ease}
 .dr-head b{font-family:"Baloo 2";font-size:22px;color:var(--deep);flex:1}
 .dr-x{width:38px;height:38px;border-radius:12px;background:var(--cream);font-size:18px;color:var(--deep)}
 .dr-list{display:flex;flex-direction:column;gap:6px}
-.dr-it{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;font-weight:800;font-size:17px;color:var(--deep);text-align:left;background:#fff;border:2px solid transparent}
+.dr-it{text-decoration:none;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;font-weight:800;font-size:17px;color:var(--deep);text-align:left;background:#fff;border:2px solid transparent}
 .dr-it span{font-size:22px;width:28px;text-align:center}
 .dr-it:hover:not(:disabled),.dr-it:focus-visible{background:var(--cream);border-color:var(--line);outline:none}
 .dr-it.main{background:var(--orange);color:#fff;box-shadow:0 4px 0 #b84c0f}
@@ -515,3 +515,44 @@ body.cooling{animation:cool 1.6s ease}
 .dr-confirm{background:#FFF4CC;border-radius:14px;padding:12px;color:#5b4500}
 .dr-confirm p{margin:0 0 10px;font-weight:700}
 .dr-row{display:flex;gap:8px;flex-wrap:wrap}.dr-row .btn{font-size:16px;padding:10px 14px;flex:1}
+
+/* ===== pages de texte (confidentialité, à propos, 404) + pied de page ===== */
+.doc{max-width:820px;margin:0 auto;padding:22px 18px 40px;line-height:1.65;font-size:17px}
+.doc h1{font-size:clamp(32px,5vw,48px);color:var(--deep);margin:6px 0 14px}
+.doc h2{font-size:24px;color:var(--deep);margin:26px 0 8px}
+.doc p,.doc li{font-weight:600}
+.doc ul{padding-left:22px}
+.doc .lead{font-size:19px;color:var(--muted)}
+.doc .box{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 2px 0 rgba(14,59,74,.06),0 10px 30px rgba(14,59,74,.08);margin:14px 0}
+.doc .ar{direction:rtl;text-align:right;font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
+.doc a{color:var(--teal-d);font-weight:800}
+.doc .muted{font-size:14px}
+.bar a.home-link{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px}
+.foot{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;align-items:center;padding:18px 12px 22px;color:var(--muted);font-weight:700;font-size:14px}
+.foot a{color:var(--teal-d);text-decoration:none;font-weight:800}
+.foot a:hover{text-decoration:underline}
+.nf{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:20px}
+.nf .big{font-family:"Baloo 2";font-size:clamp(80px,18vw,160px);font-weight:800;color:var(--orange);line-height:1}
+
+/* ===== accessibilité ===== */
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px;border-radius:6px}
+.tile:focus-visible,.btn:focus-visible,.role:focus-visible{outline-offset:4px}
+.sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .cloud,.flag,.hero .robot{animation:none!important}
+}
+
+/* ===== interface en arabe (js/i18n.js) ===== */
+html[lang=ar] body,html[lang=ar] button,html[lang=ar] input,html[lang=ar] select,html[lang=ar] textarea{font-family:"Cairo","Nunito",system-ui,sans-serif}
+html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3,html[lang=ar] .disp,html[lang=ar] .ttl,html[lang=ar] .role b,html[lang=ar] .dr-head b,html[lang=ar] .fb h2,
+html[lang=ar] .chests .ct,html[lang=ar] .chest-res b,html[lang=ar] .as-sec h3,html[lang=ar] .qtag{font-family:"Baloo Bhaijaan 2","Cairo","Baloo 2",sans-serif}
+html[dir=rtl] .role,html[dir=rtl] .dr-it,html[dir=rtl] .tile,html[dir=rtl] .slot,html[dir=rtl] .mrow,html[dir=rtl] .parts button{text-align:right}
+html[dir=rtl] .drawer .dr-panel{left:auto;right:0;transform:translateX(105%);box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+html[dir=rtl] .drawer.open .dr-panel{transform:none}
+html[dir=rtl] .bar .ttl small{margin-left:0;margin-right:8px}
+html[dir=rtl] .buddy:not(.l) .bubble::before{left:auto;right:-8px;border-right-color:transparent;border-left:8px solid #fff;border-right:0}
+html[dir=rtl] .qc-btns{margin-left:0;margin-right:auto}
+html[dir=rtl] .tile .cnt{margin-left:0;margin-right:auto}
+html[dir=rtl] .rv .pc{float:left}
+html[dir=rtl] .row .d{text-align:left}

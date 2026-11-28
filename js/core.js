@@ -6,7 +6,7 @@ const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":
 const shuffle = a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const clean = s=>String(s||"").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿]/g,"").trim().slice(0,14);
 const now = ()=>Date.now();
-function toast(msg,ms=2600){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms)}
+function toast(msg,ms=2600){const t=document.createElement("div");t.className="toast";t.setAttribute("role","status");t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms)}
 function banner(txt){const b=document.createElement("div");b.className="banner";b.innerHTML=`<div>${esc(txt)}</div>`;document.body.appendChild(b);setTimeout(()=>b.remove(),1150)}
 function mixColor(set){let c=[255,255,255];for(const k of set){const i=INK[k];c=c.map((v,j)=>Math.round(v*i[j]/255))}return `rgb(${c.join(",")})`}
 let VIEW="home";

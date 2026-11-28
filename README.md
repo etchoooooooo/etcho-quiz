@@ -31,7 +31,7 @@ Le site est 100 % statique : pas de serveur à gérer, pas d'étape de compilati
 
 1. Dans GitHub Desktop : **Repository → View on GitHub**.
 2. Sur le site : **Settings** → **Pages** (menu de gauche).
-3. **Build and deployment → Source** : **Deploy from a branch**. **Branch** : `main` et `/ (root)` → **Save**.
+3. **Build and deployment → Source** : **GitHub Actions** (le fichier `.github/workflows/pages.yml` publie le site à chaque push).
 4. Après 1 à 2 minutes, l'adresse s'affiche en haut : `https://ton-compte.github.io/etcho-quiz/`
 
 C'est ce lien que tu ouvres sur le vidéoprojecteur **et** que les stagiaires ouvrent sur leur téléphone.
@@ -105,7 +105,10 @@ js/widgets.js       widgets des questions (dont « Chasse aux erreurs » dans un
 js/player.js        écrans stagiaire + solo
 js/host.js          écrans formateur
 js/ai-studio.js     Atelier IA
-js/app.js           accueil, profil, démarrage
+js/app.js           accueil, profil, menu latéral, démarrage
+js/i18n.js          interface en arabe
+sw.js, manifest.webmanifest   application installable (PWA)
+confidentialite.html, a-propos.html, 404.html   pages du site
 assets/             logo, mascottes
 tests/              quiz d'exemple, test multijoueur (faux PeerJS), fichiers de cours d'exemple
 ```
@@ -117,3 +120,35 @@ Servis depuis un serveur local (par ex. `npx serve ..` depuis ce dossier, puis o
 - `tests/multijoueur.html` : simule 1 formateur + 2 stagiaires sur le quiz `tests/exemple-quiz.json` et vérifie que les questions arrivent bien chez les stagiaires. Ajoute `?m102` à l'adresse pour tester le cours intégré.
 - `tests/exemple-quiz.json` : contient tous les types générables par l'IA + 1 question volontairement cassée (l'import doit dire « 9 questions importées, 1 ignorée »).
 - `tests/exemple-cours.pptx`, `.pdf`, `.docx` : à déposer dans l'Atelier IA pour tester la lecture des fichiers.
+
+---
+
+## Publication automatique (GitHub Actions)
+
+À chaque **Push origin**, le fichier `.github/workflows/pages.yml` publie le site :
+- seuls les fichiers du site sont mis en ligne (pas `tests/`, ni le README, ni les documents de travail) ;
+- `__V__` dans les liens des fichiers est remplacé par le numéro du commit : les téléphones chargent toujours la **dernière version** complète.
+
+Suivi : onglet **Actions** du dépôt (une coche verte = site publié, en 1 à 2 minutes).
+Réglage nécessaire une seule fois : **Settings → Pages → Source : GitHub Actions**.
+
+## Statistiques (anonymes)
+
+Firebase compte, par jour, le nombre de **parties**, de **joueurs**, d'**entraînements solo** et de **quiz créés**, sans aucune donnée personnelle.
+Pour les voir : console Firebase → **Realtime Database → Données → `stats`**.
+
+## App Check (protection contre les robots) — à faire par le propriétaire
+
+App Check empêche d'autres sites d'utiliser votre base Firebase. La partie code est prête ; il reste la configuration, qui demande d'accepter les conditions reCAPTCHA et de copier une clé secrète :
+1. [google.com/recaptcha/admin/create](https://www.google.com/recaptcha/admin/create) → type **reCAPTCHA v3**, domaines `etchoooooooo.github.io` et `localhost` → **Envoyer**. Note la **clé du site** et la **clé secrète**.
+2. Console Firebase → **App Check** → application web `etcho-quiz` → **reCAPTCHA** → colle la **clé secrète** → **Enregistrer**.
+3. Dans `js/firebase-config.js`, remplace `const RECAPTCHA_SITE_KEY = null;` par la **clé du site** entre guillemets, puis commit + push.
+4. Après quelques jours, si l'onglet App Check montre surtout des requêtes « vérifiées », clique **Appliquer** (Enforce) pour **Realtime Database**.
+
+## Interface en arabe
+
+Menu ☰ → **🌐 العربية** : toute l'interface passe en arabe (de droite à gauche). Le contenu des quiz (questions, réponses) reste dans sa langue d'origine. Les traductions sont dans `js/i18n.js`.
+
+## Installer comme une application
+
+Sur téléphone : ouvrir le site → menu du navigateur → **Ajouter à l'écran d'accueil**. Le mode solo marche alors même sans connexion.

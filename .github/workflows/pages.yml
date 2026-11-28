@@ -1,0 +1,38 @@
+# Publie le site sur GitHub Pages à chaque push sur main.
+# - Seuls les fichiers du site sont publiés (pas tests/, README, SPEC…).
+# - "__V__" est remplacé par le numéro du commit : chaque mise à jour force les téléphones
+#   à recharger les nouveaux fichiers (plus de mélange ancienne / nouvelle version).
+name: Publier le site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer les fichiers publics
+        run: |
+          mkdir _site
+          cp -r index.html 404.html a-propos.html confidentialite.html manifest.webmanifest sw.js sitemap.xml \
+                google5c81614822bee120.html .nojekyll css js assets _site/
+          V="${GITHUB_SHA::8}"
+          grep -rl "__V__" _site | xargs -r sed -i "s/__V__/$V/g"
+          echo "Version $V"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
