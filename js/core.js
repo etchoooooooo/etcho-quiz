@@ -25,6 +25,32 @@ const Snd = {ctx:null,on:true,
 };
 document.addEventListener("pointerdown",()=>Snd.init(),{capture:true});
 
+/* ================= MUSIQUE DE FOND (générée, sans fichier) =================
+   Boucle en la mineur (la – fa – do – sol) : basse, grosse caisse, charleston, arpège.
+   Le tempo monte de 96 à 166 BPM au fil du chrono ; dans les 10 dernières secondes l'arpège monte d'une octave.
+   progress() renvoie {f: part du temps écoulée (0→1), left: secondes restantes}. Coupée par le bouton 🔊. */
+const Music={timer:null,next:0,step:0,prog:null,out:null,noise:null,
+  start(progress){this.stop(true);Snd.init();const ctx=Snd.ctx;if(!ctx)return;this.prog=progress;
+    const g=ctx.createGain();g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.9,ctx.currentTime+.8);g.connect(ctx.destination);this.out=g;
+    if(!this.noise){const b=ctx.createBuffer(1,ctx.sampleRate*.05,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=b}
+    this.next=ctx.currentTime+.08;this.step=0;this.timer=setInterval(()=>this.tick(),25)},
+  stop(fast){if(this.timer){clearInterval(this.timer);this.timer=null}const g=this.out;this.out=null;
+    if(g&&Snd.ctx){const t=Snd.ctx.currentTime;try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(Math.max(.0001,g.gain.value),t);g.gain.exponentialRampToValueAtTime(.0001,t+(fast?.06:.6))}catch(e){}setTimeout(()=>{try{g.disconnect()}catch(e){}},900)}},
+  tick(){const ctx=Snd.ctx;if(!ctx||!this.out)return;let p={f:0,left:60};try{p=this.prog()||p}catch(e){}
+    const f=Math.min(1,Math.max(0,p.f)),bpm=96+70*f,dt=60/bpm/2; // croches
+    while(this.next<ctx.currentTime+.12){if(Snd.on)this.play(this.step,this.next,p.left);this.next+=dt;this.step++}},
+  play(s,t,left){const ctx=Snd.ctx,o=this.out;const hz=m=>440*Math.pow(2,(m-69)/12);
+    const CH=[[45,48,52],[41,45,48],[48,52,55],[43,47,50]];const ch=CH[Math.floor(s/8)%4];
+    const tone=(m,dur,type,vol,at=t)=>{const os=ctx.createOscillator(),g=ctx.createGain();os.type=type;os.frequency.setValueAtTime(hz(m),at);
+      g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.0001,at+dur);os.connect(g).connect(o);os.start(at);os.stop(at+dur+.02)};
+    if(s%4===0){const os=ctx.createOscillator(),g=ctx.createGain();os.frequency.setValueAtTime(130,t);os.frequency.exponentialRampToValueAtTime(42,t+.12); // grosse caisse
+      g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);os.connect(g).connect(o);os.start(t);os.stop(t+.2);
+      tone(ch[0]-12,.28,"triangle",.10)}                                   // basse
+    if(s%2===1){const n=ctx.createBufferSource(),hp=ctx.createBiquadFilter(),g=ctx.createGain();n.buffer=this.noise;hp.type="highpass";hp.frequency.value=7000; // charleston
+      g.gain.setValueAtTime(left<=10?.05:.03,t);g.gain.exponentialRampToValueAtTime(.0001,t+.04);n.connect(hp).connect(g).connect(o);n.start(t)}
+    const arp=[0,1,2,1][s%4];const hi=left<=10?12:0;                       // arpège (+1 octave à la fin)
+    tone(ch[arp]+12+hi,.16,left<=10?"square":"triangle",left<=10?.028:.04)}};
+
 /* ================= CONFETTI ================= */
 function confetti(ms=2600){const cv=$("#confetti"),ctx=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;
   const cols=["#F26B1D","#1FA2B3","#F2B31D","#E8483B","#6A4FB6","#1DB46A"];
@@ -105,10 +131,12 @@ function chestText(code,v,t,blocked,who){const me=who==="tu";
 
 /* ================= ENGINE (runs on the host, or locally in solo) ================= */
 const PRE_MS=3000;
+const QUESTION_TIME=60; // durée par défaut d'une question : 1 minute
 class Engine{
   constructor(sel,mult=1,code=""){this.sel=sel;this.mult=mult;this.code=code;this.g=Math.random().toString(36).slice(2,8);
     this.players=new Map();this.qi=-1;this.ph="lobby";this.seq=0;this.deadline=0;this.qstats=[];this.ev=[];this.evSeq=0;this.onChange=()=>{}}
-  T(){return Math.round(QBY[this.sel[this.qi]].t*this.mult)}
+  // fixT : durée identique pour toutes les questions (ex. 60 s) ; sinon durée propre à la question × rythme
+  T(){return this.fixT?this.fixT:Math.round(QBY[this.sel[this.qi]].t*this.mult)}
   q(){return QBY[this.sel[this.qi]]}
   // question courante envoyée aux élèves quand elle ne fait pas partie du cours intégré (quiz IA)
   cq(){const id=this.sel[this.qi];return this.qi>=0&&this.qi<this.sel.length&&!BUILTIN_IDS.has(id)?QBY[id]:undefined}

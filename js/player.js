@@ -109,6 +109,8 @@ function renderPlayerQuestion(st){VIEW="pq";const q=qOf(st);
    <div class="qtop">${buddy(h>=3?"fire":"idle",line,"s",h)}<div class="qside">${heatMeter(h)}${f&2?`<span class="pw">🚀 ×${jet||2} si tu réponds juste</span>`:""}${f&1?'<span class="pw">🛡️ Protégé</span>':""}<button class="joker hide" id="jk">💡 Joker <small>×${jokers}</small></button></div></div>
    <div class="pq">${esc(q.q)}</div>${q.hint?`<div class="hintline">${esc(q.hint)}</div>`:""}
    <div id="widget"></div></div>`;bindBar();
+  // musique seulement en solo (en classe, elle passe sur le vidéoprojecteur, pas sur 25 téléphones)
+  if(P.mode==="solo")Music.start(()=>{const T=P.st.T*1000,left=Math.max(0,Math.min(T,P.deadline-now()));return {f:1-left/T,left:left/1000}});
   const helper=buildWidget(q,$("#widget"),submit);
   const jk=$("#jk");if(helper&&jokers>0){jk.classList.remove("hide");jk.onclick=()=>{if(usedJoker)return;usedJoker=true;Snd.good();vib(20);jk.disabled=true;jk.innerHTML="💡 Joker utilisé";
     const said=helper();buddySay(said||`Je t'aide ! (−25 % des points)`,"happy")}}
@@ -184,7 +186,7 @@ function renderPlayerEnd(st){VIEW="pend";const r=myRow(st);const rank=r?r.i+1:"�
 function startSolo(prof,sel){
   if(P&&P.iv)clearInterval(P.iv);
   sel=Array.isArray(sel)&&sel.length?sel.slice():PLAY_ORDER.slice();
-  const e=new Engine(sel,1,"solo");
+  const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;
   P={mode:"solo",prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1};
   e.addPlayer("me",prof.n,prof.av);
   const bots=[["Robot Pixel","pixel",.75],["Robot Trame","tampon",.6],["Robot CMJN","goutte",.5]];

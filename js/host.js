@@ -12,7 +12,7 @@ function renderHostSetup(pre){VIEW="hsetup";
      <button data-v="2" class="on"><b>Partie 2</b><span>Fabrication</span></button>
      <button data-v="3" class="on"><b>Partie 3</b><span>Préparation des documents</span></button></div></div>
    <div class="muted" id="s-count" style="font-weight:800"></div>
-   <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="1" class="on">Normal</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
+   <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="0" class="on">⏱ 1 min par question</button><button data-v="1">Selon la question</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
    <div class="err" id="f-err"></div>
    <button class="btn big full" id="go">Ouvrir la salle 🏔️</button></div></div>`;bindBar();
   document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;s.querySelector(".on")?.classList.remove("on");b.classList.add("on")});
@@ -21,13 +21,13 @@ function renderHostSetup(pre){VIEW="hsetup";
   // questions de la source choisie : cours intégré (filtré par parties) ou quiz enregistré
   const pickQs=()=>{if(src()==="m102"){const ps=pickParts();return PLAY_ORDER.filter(id=>ps.includes(String(QBY[id].part))).map(id=>QBY[id])}
     const z=Quizzes.get(src());return z?z.questions:[]};
-  const count=()=>{const qs=pickQs();const mult=+$("#s-pace .on").dataset.v;$("#s-partf").classList.toggle("hide",src()!=="m102");
-    const min=Math.round(qs.reduce((a,q)=>a+q.t*mult+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:(src()==="m102"?"Choisis au moins une partie":"Ce quiz est vide");$("#go").disabled=!qs.length};
+  const count=()=>{const qs=pickQs();const pv=+$("#s-pace .on").dataset.v,mult=pv||1;$("#s-partf").classList.toggle("hide",src()!=="m102");
+    const min=Math.round(qs.reduce((a,q)=>a+(pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:(src()==="m102"?"Choisis au moins une partie":"Ce quiz est vide");$("#go").disabled=!qs.length};
   $("#s-part").onclick=e=>{const b=e.target.closest("button");if(!b)return;Snd.tap();b.classList.toggle("on");count()};
   $("#s-src").onchange=count;
   $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
   $("#bk").onclick=renderHome;
-  $("#go").onclick=async()=>{Snd.start();const part=pickParts(),mult=+$("#s-pace .on").dataset.v;
+  $("#go").onclick=async()=>{Snd.start();const part=pickParts(),pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME;
     let sel,title="";
     if(src()==="m102")sel=PLAY_ORDER.filter(id=>part.includes(String(QBY[id].part)));
     else{const z=Quizzes.get(src());sel=registerQuiz(z);title=z.title}
@@ -38,17 +38,17 @@ function renderHostSetup(pre){VIEW="hsetup";
     if(!conn){$("#f-err").textContent="Impossible d'ouvrir la salle ("+esc((lastErr&&lastErr.type)||"réseau")+"). Vérifie la connexion Internet et réessaie.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}
     if(!conn.peer){try{await conn.r.emit("st",{v:0,c:code,ping:1})}catch(e){
       if(e&&e.code==="not_permitted"){$("#f-err").textContent="Seul le propriétaire (ou un éditeur) de cette page peut animer une partie. Utilise ton propre compte formateur.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}}}
-    startHost(code,sel,mult,conn,title)}}
+    startHost(code,sel,mult,conn,title,fixT)}}
 
-function startHost(code,sel,mult,conn,title){
-  H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||""};
+function startHost(code,sel,mult,conn,title,fixT){
+  H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0};
   newEngine();
   H.r.presence({r:"h",c:code}).catch(()=>{});
   H.r.onPeers(ch=>{syncPeers(ch.peers);if(ch.joined.length)emitState()});
   H.iv=setInterval(()=>{H.engine.tick();syncPeers(H.r.peers());emitState();hostTick()},1000);
   renderHostLobby();
 }
-function newEngine(){const e=new Engine(H.sel,H.mult,H.code);H.engine=e;H.evSeen=0;
+function newEngine(){const e=new Engine(H.sel,H.mult,H.code);e.fixT=H.fixT||0;H.engine=e;H.evSeen=0;
   e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}};
   if(H.r)syncPeers(H.r.peers())}
 function syncPeers(peers){const e=H.engine;const present=new Set();
@@ -136,6 +136,7 @@ function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
      </div>
    </div></div>`;bindHostBar();
   $("#skip").onclick=()=>e.reveal();hostAnswerCount();
+  Music.start(()=>{const T=e.T()*1000,left=Math.max(0,Math.min(T,e.deadline-1500-now()));return {f:1-left/T,left:left/1000}});
   const T=e.T()*1000;let warned=-1;
   (function f(){if(VIEW!=="hq")return;const left=Math.max(0,Math.min(T,e.deadline-1500-now()));const s=Math.ceil(left/1000);
     $("#tn").textContent=s;$("#tr").setAttribute("stroke-dashoffset",264*(1-left/T));

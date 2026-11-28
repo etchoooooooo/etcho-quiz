@@ -23,7 +23,7 @@ const cloneQuiz=z=>JSON.parse(JSON.stringify(z));
 
 /* ================= TYPES GÉNÉRABLES ================= */
 const AI_TYPES=["mcq","tfset","order","match","sort","word","num","slider","errtext"];
-const AI_T={mcq:20,tfset:35,order:40,match:45,sort:45,word:35,num:30,slider:30,errtext:45};
+const AI_T={mcq:60,tfset:60,order:60,match:60,sort:60,word:60,num:60,slider:60,errtext:60}; // 1 minute par question
 const AI_HINT={mcq:"Touche la bonne réponse",tfset:"Vrai ou faux ? Réponds vite à chaque affirmation",order:"Touche les cartes dans le bon ordre",
   match:"Touche un élément, puis ce qui lui correspond",sort:"Une carte à la fois : touche la bonne catégorie",word:"Touche les lettres dans l'ordre",
   num:"Tape ta réponse sur le clavier",slider:"Fais glisser le curseur sur la bonne valeur",errtext:"Touche les 3 mots faux dans le texte"};
@@ -105,16 +105,55 @@ function normQ(r,opt={}){
   return q}
 
 /* ================= IMPORT ROBUSTE ================= */
-function aiParse(txt){let s=String(txt||"").replace(/^﻿/,"");
+// Répare les erreurs fréquentes des chatbots : guillemets " non échappés dans les textes,
+// guillemets typographiques “ ” utilisés comme délimiteurs, commentaires //, retours à la ligne
+// dans les textes, virgules en trop. Une chaîne se ferme seulement si le " est suivi de , : } ] ou de la fin.
+// Aussi : clés sans guillemets {title: …} et textes entre apostrophes {'title': '…'}.
+function jsonRepair(s){let out="",inStr=false,q='"';const n=s.length;
+  const nextSig=k=>{while(k<n&&/\s/.test(s[k]))k++;return k<n?s[k]:""};
+  const isQ=c=>c==='"'||c==="\u201C"||c==="\u201D"||c==="\u201E";
+  const closes=c=>q==="'"?c==="'":isQ(c);
+  for(let k=0;k<n;k++){const c=s[k];
+    if(inStr){
+      if(c==="\\"){const d=s[k+1];if(d==="'"){out+="'";k++}else{out+=c+(k+1<n?d:"");k++}continue}
+      if(closes(c)){const nx=nextSig(k+1);
+        if(nx===""||/[,:}\]]/.test(nx)){out+='"';inStr=false}else out+=c==='"'?'\\"':c;continue}
+      if(c==='"'){out+='\\"';continue}
+      if(c==="\n"){out+="\\n";continue}if(c==="\r"||c==="\t"){out+=" ";continue}
+      out+=c;continue}
+    if(isQ(c)){out+='"';inStr=true;q='"';continue}
+    if(c==="'"){out+='"';inStr=true;q="'";continue}
+    if(c==="/"&&s[k+1]==="/"){while(k<n&&s[k]!=="\n")k++;continue}
+    if(c==="/"&&s[k+1]==="*"){k+=2;while(k<n&&!(s[k]==="*"&&s[k+1]==="/"))k++;k++;continue}
+    // clé sans guillemets après { ou ,
+    const bare=/^[A-Za-z_$][\w$]*(?=\s*:)/.exec(s.slice(k,k+40));
+    if(bare&&/[{,]\s*$/.test(out)){out+='"'+bare[0]+'"';k+=bare[0].length-1;continue}
+    out+=c}
+  if(inStr)out+='"';
+  return out.replace(/,\s*([}\]])/g,"$1")}
+// Réponse coupée (l'IA s'est arrêtée en route) : on garde les questions complètes du tableau "questions".
+function jsonSalvage(s){const m=/"questions"\s*:\s*\[/.exec(s);if(!m)return null;
+  const items=[];let k=m.index+m[0].length,depth=0,start=-1,inStr=false;
+  for(;k<s.length;k++){const c=s[k];
+    if(inStr){if(c==="\\")k++;else if(c==='"')inStr=false;continue}
+    if(c==='"'){inStr=true;continue}
+    if(c==="{"){if(depth===0)start=k;depth++}
+    else if(c==="}"){depth--;if(depth===0&&start>=0){try{items.push(JSON.parse(s.slice(start,k+1)))}catch(e){}start=-1}}
+    else if(c==="]"&&depth===0)break}
+  if(!items.length)return null;
+  const t=/"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(s);
+  return {title:t?t[1]:"",questions:items,_cut:k>=s.length}}
+function aiParse(txt){let s=String(txt||"").replace(/^\uFEFF/,"");
   const fix=x=>x.replace(/,\s*([}\]])/g,"$1");
   const tryParse=x=>{try{return [JSON.parse(fix(x)),null]}catch(e){
-      try{return [JSON.parse(fix(x.replace(/[“”„]/g,'"'))),null]}catch(e2){return [null,e]}}};
+      try{return [JSON.parse(jsonRepair(x)),null]}catch(e2){return [null,e]}}};
   const i=s.indexOf("{"),j=s.lastIndexOf("}"),ai=s.indexOf("["),aj=s.lastIndexOf("]");
   let res=null,err=null;
   if(i>=0&&j>i){[res,err]=tryParse(s.slice(i,j+1))}
   if((!res||!Array.isArray(res.questions))&&ai>=0&&aj>ai&&(i<0||ai<i)){const [r2]=tryParse(s.slice(ai,aj+1));if(Array.isArray(r2))res=r2}
-  if(res===null){if(i<0)throw "Aucun JSON trouvé : vérifie que tu as bien copié toute la réponse de l'IA.";
-    throw "Le JSON est invalide ("+String(err&&err.message||err).slice(0,120)+"). Demande à l'IA : « Renvoie uniquement le JSON valide ».";}
+  if(res===null&&i>=0){res=jsonSalvage(jsonRepair(s.slice(i)))}
+  if(res===null){if(i<0)throw "Aucun JSON trouvé : vérifie que tu as bien copié toute la réponse de l'IA (bouton « Copier » sous le code).";
+    throw "Le JSON est illisible ("+String(err&&err.message||err).slice(0,100)+"). Demande à l'IA : « Renvoie uniquement le JSON complet et valide, dans un bloc de code ».";}
   return res}
 function buildQuiz(obj,fallbackTitle,opts){
   const raws=Array.isArray(obj)?obj:obj&&Array.isArray(obj.questions)?obj.questions:null;
@@ -139,15 +178,15 @@ function aiDistribution(n,types){
   while(sum>n){const big=rows.reduce((a,x)=>x.c>a.c?x:a);big.c--;sum--}
   return rows.filter(x=>x.c>0).map(x=>({k:x.k,c:x.c,label:x.k==="numslider"?(types.has("num")&&types.has("slider")?"num ou slider":types.has("num")?"num":"slider"):x.k}))}
 const AI_EX={
-  mcq:`{"type":"mcq","q":"Quel phénomène transforme l'eau liquide en vapeur ?","opts":["La condensation","L'évaporation","La solidification","La fusion"],"a":1,"ex":"L'évaporation fait passer l'eau de l'état liquide à l'état gazeux.","sl":2,"t":20}`,
-  tfset:`{"type":"tfset","q":"Rafale ! Vrai ou faux sur le cycle de l'eau","st":[["Les nuages sont faits de vapeur invisible.",false,"Non : ils sont faits de fines gouttelettes d'eau."],["La neige est une précipitation.",true,"Oui, comme la pluie et la grêle."],["Le soleil est le moteur du cycle de l'eau.",true,"Oui : sa chaleur provoque l'évaporation."],["L'eau des océans est douce.",false,"Non : elle est salée."]],"ex":"Le cycle de l'eau : évaporation, condensation, précipitations, ruissellement.","sl":3,"t":35}`,
-  order:`{"type":"order","q":"Remets les étapes du cycle de l'eau dans l'ordre","items":[{"t":"Évaporation","s":"L'eau des océans chauffe"},{"t":"Condensation","s":"Les nuages se forment"},{"t":"Précipitations","s":"Pluie ou neige"},{"t":"Ruissellement","s":"Retour vers la mer"}],"ex":"Le cycle recommence sans fin grâce au soleil.","sl":4,"t":40}`,
-  match:`{"type":"match","q":"Relie chaque changement d'état à sa définition","pairs":[["Évaporation","Liquide vers gaz"],["Condensation","Gaz vers liquide"],["Fusion","Solide vers liquide"],["Solidification","Liquide vers solide"]],"ex":"Chaque changement d'état a un nom précis.","sl":5,"t":45}`,
-  sort:`{"type":"sort","q":"Trie ces formes d'eau selon leur état","bins":["Liquide","Solide","Gaz"],"items":[["Pluie",0],["Rosée",0],["Grêle",1],["Neige",1],["Givre",1],["Vapeur d'eau",2]],"ex":"L'eau existe sous trois états : liquide, solide et gazeux.","sl":5,"t":45}`,
-  word:`{"type":"word","q":"Mot mystère : passage de l'eau liquide à la vapeur","word":"EVAPORATION","decoys":"SUT","ex":"L'évaporation est la première étape du cycle.","sl":2,"t":35}`,
-  num:`{"type":"num","q":"À combien de degrés Celsius l'eau pure bout-elle au niveau de la mer ?","a":100,"unit":"°C","help":"Pense à la casserole qui bout","ex":"Au niveau de la mer, l'eau pure bout à 100 °C.","sl":6,"t":30}`,
-  slider:`{"type":"slider","q":"Quel pourcentage de la surface de la Terre est couvert d'eau ?","min":0,"max":100,"step":1,"a":71,"tol":3,"unit":"%","ex":"Environ 71 % de la surface terrestre est couverte d'eau.","sl":1,"t":30}`,
-  errtext:`{"type":"errtext","q":"Chasse aux erreurs : trouve les 3 mots faux","text":"Le soleil chauffe les océans et l'eau se condense. La vapeur monte, refroidit et forme les rivières. Ensuite la pluie tombe : c'est la fusion.","errors":[{"w":"condense","fix":"évapore","why":"La chaleur provoque l'évaporation, pas la condensation."},{"w":"rivières","fix":"nuages","why":"La vapeur refroidie forme les nuages."},{"w":"fusion","fix":"précipitation","why":"La pluie qui tombe est une précipitation."}],"ex":"Évaporation, condensation en nuages, puis précipitations.","sl":4,"t":45}`};
+  mcq:`{"type":"mcq","q":"Quel phénomène transforme l'eau liquide en vapeur ?","opts":["La condensation","L'évaporation","La solidification","La fusion"],"a":1,"ex":"L'évaporation fait passer l'eau de l'état liquide à l'état gazeux.","sl":2,"t":60}`,
+  tfset:`{"type":"tfset","q":"Rafale ! Vrai ou faux sur le cycle de l'eau","st":[["Les nuages sont faits de vapeur invisible.",false,"Non : ils sont faits de fines gouttelettes d'eau."],["La neige est une précipitation.",true,"Oui, comme la pluie et la grêle."],["Le soleil est le moteur du cycle de l'eau.",true,"Oui : sa chaleur provoque l'évaporation."],["L'eau des océans est douce.",false,"Non : elle est salée."]],"ex":"Le cycle de l'eau : évaporation, condensation, précipitations, ruissellement.","sl":3,"t":60}`,
+  order:`{"type":"order","q":"Remets les étapes du cycle de l'eau dans l'ordre","items":[{"t":"Évaporation","s":"L'eau des océans chauffe"},{"t":"Condensation","s":"Les nuages se forment"},{"t":"Précipitations","s":"Pluie ou neige"},{"t":"Ruissellement","s":"Retour vers la mer"}],"ex":"Le cycle recommence sans fin grâce au soleil.","sl":4,"t":60}`,
+  match:`{"type":"match","q":"Relie chaque changement d'état à sa définition","pairs":[["Évaporation","Liquide vers gaz"],["Condensation","Gaz vers liquide"],["Fusion","Solide vers liquide"],["Solidification","Liquide vers solide"]],"ex":"Chaque changement d'état a un nom précis.","sl":5,"t":60}`,
+  sort:`{"type":"sort","q":"Trie ces formes d'eau selon leur état","bins":["Liquide","Solide","Gaz"],"items":[["Pluie",0],["Rosée",0],["Grêle",1],["Neige",1],["Givre",1],["Vapeur d'eau",2]],"ex":"L'eau existe sous trois états : liquide, solide et gazeux.","sl":5,"t":60}`,
+  word:`{"type":"word","q":"Mot mystère : passage de l'eau liquide à la vapeur","word":"EVAPORATION","decoys":"SUT","ex":"L'évaporation est la première étape du cycle.","sl":2,"t":60}`,
+  num:`{"type":"num","q":"À combien de degrés Celsius l'eau pure bout-elle au niveau de la mer ?","a":100,"unit":"°C","help":"Pense à la casserole qui bout","ex":"Au niveau de la mer, l'eau pure bout à 100 °C.","sl":6,"t":60}`,
+  slider:`{"type":"slider","q":"Quel pourcentage de la surface de la Terre est couvert d'eau ?","min":0,"max":100,"step":1,"a":71,"tol":3,"unit":"%","ex":"Environ 71 % de la surface terrestre est couverte d'eau.","sl":1,"t":60}`,
+  errtext:`{"type":"errtext","q":"Chasse aux erreurs : trouve les 3 mots faux","text":"Le soleil chauffe les océans et l'eau se condense. La vapeur monte, refroidit et forme les rivières. Ensuite la pluie tombe : c'est la fusion.","errors":[{"w":"condense","fix":"évapore","why":"La chaleur provoque l'évaporation, pas la condensation."},{"w":"rivières","fix":"nuages","why":"La vapeur refroidie forme les nuages."},{"w":"fusion","fix":"précipitation","why":"La pluie qui tombe est une précipitation."}],"ex":"Évaporation, condensation en nuages, puis précipitations.","sl":4,"t":60}`};
 const AI_RULE={
   mcq:"4 choix dans « opts » ; « a » = index (0 à 3) de la bonne réponse. Varie la position de la bonne réponse d'une question à l'autre. Mauvaises réponses plausibles.",
   tfset:"exactement 4 affirmations dans « st », chacune [texte, true ou false, explication courte]. Mélange vrai et faux.",
@@ -169,17 +208,19 @@ function buildPrompt(o){
 À partir du COURS ci-dessous, crée un quiz de ${o.n} questions en français, niveau ${o.level}.
 
 FORMAT DE SORTIE (TRÈS IMPORTANT)
-- Réponds UNIQUEMENT avec un JSON valide : aucun texte avant ou après, pas de balise \`\`\`.
+- Réponds UNIQUEMENT avec un JSON valide, placé dans UN SEUL bloc de code \`\`\`json … \`\`\`, sans aucun texte avant ou après.
 - Structure exacte : {"title":"${title}","questions":[ ... ]}
+- Toutes les clés et tous les textes sont entre guillemets droits " (jamais “ ” ni ' comme délimiteurs).
 - N'utilise JAMAIS le caractère " à l'intérieur des textes : utilise « » à la place.
-- Pas de virgule après le dernier élément d'une liste.
+- Pas de commentaire, pas de virgule après le dernier élément d'une liste.
+- Écris le JSON en entier, jusqu'au dernier }. S'il est trop long, raccourcis les textes plutôt que de t'arrêter.
 
 CHAMPS COMMUNS À CHAQUE QUESTION
 - "type" : un des types ci-dessous
 - "q" : la question, courte et claire
 - "ex" : une explication courte (1 à 2 phrases), affichée après la réponse
 - "sl" : numéro de la diapo ou de la page du cours d'où vient la question (le cours indique « Diapo N : » ou « Page N : »). Si tu ne le connais pas, n'écris pas ce champ.
-- "t" : durée en secondes (20 pour mcq, 30 à 50 pour les autres types)
+- "t" : durée en secondes, toujours 60
 
 RÉPARTITION OBLIGATOIRE (${o.n} questions au total)
 ${dist.map(d=>`- ${d.c} × ${d.label}`).join("\n")}
@@ -339,7 +380,8 @@ function asImport(){AS.resp=$("#as-resp").value;
   try{const obj=aiParse(AS.resp);const {quiz,bad}=buildQuiz(obj,AS.title||"Quiz IA");
     if(!quiz.questions.length)throw "Aucune question valide : "+reportText(0,bad);
     if(!AS.title)AS.title=quiz.title;
-    AS.draft=quiz;AS.saved=false;AS.editing=-1;AS.report={ok:reportText(quiz.questions.length,bad),bad:bad.length};
+    const cut=obj&&obj._cut?" — ⚠️ La réponse de l'IA était coupée : seules les questions complètes ont été gardées. Pour en avoir plus, demande 10 questions ou écris à l'IA « Continue le JSON ».":"";
+    AS.draft=quiz;AS.saved=false;AS.editing=-1;AS.report={ok:reportText(quiz.questions.length,bad)+cut,bad:bad.length+(cut?1:0)};
     Snd.good();asSay(bad.length?`${quiz.questions.length} questions importées, ${bad.length} ignorées. Ma3lich, vérifie l'aperçu 👀`:`Bsahtek ! ${quiz.questions.length} questions prêtes. Vérifie-les avant de jouer 👀`,"happy");
     asDrawReport();asDrawPreview();asDrawStepper();$("#as-s5").scrollIntoView({behavior:"smooth",block:"start"})}
   catch(e){Snd.bad();AS.report={err:typeof e==="string"?e:String(e&&e.message||e)};asDrawReport();

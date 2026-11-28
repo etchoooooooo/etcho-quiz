@@ -1,9 +1,10 @@
 /* Etcho Quiz · barre du haut, accueil, profil, démarrage */
 /* ================= TOP BAR ================= */
 // VIEW est déclaré dans core.js (lu tôt par net.js)
-function topbar(extra=""){return `<div class="bar"><img src="${IMG.logo}" alt=""><div class="ttl">Etcho Quiz<small>Quiz multijoueur en classe</small></div><div class="sp"></div>${extra}
+// chaque changement d'écran passe par topbar() : on y coupe la musique (relancée par les écrans de question)
+function topbar(extra=""){Music.stop();return `<div class="bar"><img src="${IMG.logo}" alt=""><div class="ttl">Etcho Quiz<small>Quiz multijoueur en classe</small></div><div class="sp"></div>${extra}
  <button class="ibtn" id="mute" title="Son">${Snd.on?"🔊":"🔇"}</button></div>`}
-function bindBar(){const m=$("#mute");if(m)m.onclick=()=>{Snd.on=!Snd.on;m.textContent=Snd.on?"🔊":"🔇"}}
+function bindBar(){const m=$("#mute");if(m)m.onclick=()=>{Snd.on=!Snd.on;m.textContent=Snd.on?"🔊":"🔇";if(!Snd.on&&Music.out)Music.out.gain.setValueAtTime(.0001,Snd.ctx.currentTime);else if(Music.out)Music.out.gain.setValueAtTime(.9,Snd.ctx.currentTime)}}
 
 /* ================= HOME ================= */
 function renderHome(){VIEW="home";
