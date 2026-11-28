@@ -37,7 +37,7 @@ async function fbHostRoom(code){
   const uid=FB.playUid,base=FB.play.database().ref("rooms/"+code);
   const res=await base.child("host").transaction(cur=>{if(cur&&cur.uid!==uid&&cur.at>Date.now()-ROOM_TTL)return;return {uid,at:Date.now()}});
   if(!res.committed)throw {type:"unavailable-id"};
-  await Promise.all([base.child("p").remove(),base.child("st").remove()]).catch(()=>{});
+  await Promise.all([base.child("p").remove(),base.child("st").remove(),base.child("img").remove()]).catch(()=>{});
   const pres=new Map(),ph=[];
   const snap=()=>[...pres.entries()].map(([id,p])=>({peer:id,by:null,isMe:false,sameTab:false,kind:"viewer",guest:false,presence:p,updatedAt:now()}));
   base.child("p").on("value",s=>{const v=s.val()||{};const next=new Map();
@@ -49,13 +49,13 @@ async function fbHostRoom(code){
   let last="",lastAt=0;
   return {
     // l'hôte réémet l'état chaque seconde : on n'écrit que s'il a changé (ou toutes les 5 s pour recaler les chronos)
-    emit:async(topic,data)=>{if(topic!=="st")return;const str=JSON.stringify(data);const key=str.replace(/"left":\d+,/,"");
+    emit:async(topic,data)=>{if(topic==="img"){await base.child("img").set(JSON.stringify(data));return}if(topic!=="st")return;const str=JSON.stringify(data);const key=str.replace(/"left":\d+,/,"");
       if(key===last&&now()-lastAt<5000)return;last=key;lastAt=now();await base.child("st").set(str)},
     on:()=>()=>{},presence:async()=>{},peers:snap,onPeers:f=>{ph.push(f);return()=>{}},join:async()=>{throw 0},
     connected:()=>FB.online,
     // fin de partie : on efface la salle (prénoms, réponses, état) et on libère le code
     close:async()=>{clearInterval(hb);base.child("p").off();
-      await Promise.all([base.child("st").remove(),base.child("p").remove()]).catch(()=>{});await base.child("host").remove().catch(()=>{})}}}
+      await Promise.all([base.child("st").remove(),base.child("p").remove(),base.child("img").remove()]).catch(()=>{});await base.child("host").remove().catch(()=>{})}}}
 
 /* ---------- salle de l'élève : même forme que peerPlayerRoom ---------- */
 async function fbPlayerRoom(code){
@@ -64,6 +64,8 @@ async function fbPlayerRoom(code){
   if(!h||!(h.at>Date.now()-ROOM_TTL))throw {type:"nogame"};
   const meRef=base.child("p/"+uid);let my={};const th={},ph=[];
   const me=()=>[{peer:uid,by:null,isMe:true,sameTab:true,kind:"viewer",guest:false,presence:my,updatedAt:now()}];
+  base.child("img").on("value",s=>{const v=s.val();if(typeof v!=="string")return;let d;try{d=JSON.parse(v)}catch(e){return}
+    (th.img||[]).forEach(f=>{try{f({topic:"img",data:d,peer:"host",isMe:false})}catch(e){}})});
   base.child("st").on("value",s=>{const v=s.val();if(typeof v!=="string")return;let d;try{d=JSON.parse(v)}catch(e){return}
     (th.st||[]).forEach(f=>{try{f({topic:"st",data:d,peer:"host",isMe:false})}catch(e){}})});
   // à chaque (re)connexion : la présence disparaît si l'élève ferme la page, puis on la réécrit
@@ -90,8 +92,15 @@ const Cloud={user:null,lastSync:0,busy:false,
       for(const z of Object.values(rz)){if(!z||!z.id||!Array.isArray(z.questions))continue;const l=byId.get(z.id);if(!l||(z.updated||0)>(l.updated||0)){byId.set(z.id,z);changed=true}}
       const ups={};for(const z of byId.values()){const r=rz[z.id];if(!r||(z.updated||0)>(r.updated||0))ups[z.id]=JSON.stringify(z)}
       if(Object.keys(ups).length)await this.ref().update(ups);
+      // résultats : on récupère ceux des autres appareils
+      try{const rr=(await FB.main.database().ref("users/"+this.user.uid+"/results").get()).val()||{};const loc=Results.list();const ids=new Set(loc.map(x=>x.id));let add=0;
+        for(const s of Object.values(rr)){try{const x=JSON.parse(s);if(x&&x.id&&!ids.has(x.id)){loc.push(x);add++}}catch(e){}}
+        for(const x of loc)if(!rr[x.id])this.putResult(x);if(add)Results.saveAll(loc.sort((a,b)=>b.date-a.date))}catch(e){}
       if(changed)Quizzes.saveAll([...byId.values()].sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0)));
       this.lastSync=Date.now()}
     finally{this.busy=false;if(VIEW==="studio"&&typeof asDrawMine==="function")asDrawMine()}},
+  // résultats des parties : users/{uid}/results/{id}
+  putResult(r){if(this.enabled())FB.main.database().ref("users/"+this.user.uid+"/results/"+r.id).set(JSON.stringify(r)).catch(()=>{})},
+  delResult(id){if(this.enabled())FB.main.database().ref("users/"+this.user.uid+"/results/"+id).remove().catch(()=>{})},
   put(z){if(this.enabled())this.ref().child(z.id).set(JSON.stringify(z)).catch(e=>toast("Sauvegarde en ligne impossible : "+(e.message||e),4500))},
   del(id){if(this.enabled())this.ref().child(id).remove().catch(()=>{})}};

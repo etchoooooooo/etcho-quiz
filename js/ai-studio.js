@@ -43,6 +43,8 @@ function normQ(r,opt={}){
   q.hint=aiStr(r.hint,160)||AI_HINT[type];
   q.ex=aiStr(r.ex,700);
   const sl=Math.round(aiNum(r.sl));if(isFinite(sl)&&sl>0)q.sl=sl;
+  const img=typeof r.img==="string"?r.img.trim():"";
+  if((/^data:image\/(png|jpe?g|webp|gif);base64,/.test(img)&&img.length<900000)||(/^https:\/\/\S+$/.test(img)&&img.length<2000))q.img=img;
   const L=type+" : ";
   switch(type){
     case "mcq":{const opts=(Array.isArray(r.opts)?r.opts:[]).map(o=>aiStr(o,160)).filter(Boolean);
@@ -422,12 +424,13 @@ function editHTML(q){const d=EDIT[q.type];
     <label>Question<textarea data-f="q" rows="2">${esc(q.q)}</textarea></label>
     ${f?`<div class="qc-row">${f}</div>`:""}
     ${d.lines?`<label>${esc(d.lines[0])}<textarea data-f="_lines" rows="${Math.max(3,d.lines[1](q).split("\n").length+1)}">${esc(d.lines[1](q))}</textarea></label>`:""}
+    <div class="qc-img"><span class="qc-imgprev">${q.img?`<img src="${esc(q.img)}" alt="">`:""}</span><label class="sbtn" style="cursor:pointer">🖼 ${q.img?"Changer l'image":"Ajouter une image"}<input type="file" accept="image/*" hidden data-imgfile></label>${q.img?`<button class="sbtn" type="button" data-act="imgdel">Retirer l'image</button>`:""}<input type="hidden" data-f="img" value="${esc(q.img||"")}"></div>
     <label>Explication<textarea data-f="ex" rows="2">${esc(q.ex||"")}</textarea></label>
     <div class="qc-row"><label>Durée (s)<input data-f="t" type="number" min="10" max="180" value="${esc(q.t)}"></label><label>Diapo / page<input data-f="sl" type="number" min="1" value="${esc(q.sl||"")}"></label></div>
     <div class="err" data-f="_err"></div>
     <div class="as-actions"><button class="btn teal" data-act="esave">✔ Enregistrer la question</button><button class="btn ghost" data-act="ecancel">Annuler</button></div></div>`}
 function readEdit(card,q){const d=EDIT[q.type];const g=k=>{const e=card.querySelector(`[data-f="${k}"]`);return e?e.value:""};
-  const r={type:q.type,q:g("q"),ex:g("ex"),t:g("t"),sl:g("sl"),hint:q.hint};
+  const r={type:q.type,q:g("q"),ex:g("ex"),t:g("t"),sl:g("sl"),hint:q.hint,img:g("img")};
   for(const [k,,,set] of (d.fields||[])){if(set)set(g(k),r);else r[k]=g(k)}
   if(d.lines)d.lines[2](g("_lines").split("\n").map(x=>x.trim()).filter(Boolean),r);
   return normQ(r,{shuffle:false})}
@@ -439,13 +442,18 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
    <div class="qcards">${z.questions.map((q,i)=>`<div class="qcard" data-i="${i}">
      <div class="qc-top"><span class="qc-n">${i+1}</span><span class="tybadge">${esc(TYPELABEL[q.type])}</span><span class="as-meta">${q.t} s${q.sl?` · diapo ${q.sl}`:""}</span>
        <span class="qc-btns"><button data-act="edit" title="Modifier">✏️</button><button data-act="up" title="Monter" ${i?"":"disabled"}>⬆</button><button data-act="down" title="Descendre" ${i<z.questions.length-1?"":"disabled"}>⬇</button><button data-act="del" title="Supprimer">🗑</button></span></div>
-     ${AS.editing===i?editHTML(q):`<div class="qc-q">${esc(q.q)}</div><div class="qc-a">${qSummary(q)}</div>${q.ex?`<div class="qc-a">💡 ${esc(q.ex)}</div>`:""}`}
+     ${AS.editing===i?editHTML(q):`${q.img?`<img class="qc-thumb" src="${esc(q.img)}" alt="">`:""}<div class="qc-q">${esc(q.q)}</div><div class="qc-a">${qSummary(q)}</div>${q.ex?`<div class="qc-a">💡 ${esc(q.ex)}</div>`:""}`}
    </div>`).join("")}</div>
    <div class="as-actions as-bottom"><button class="btn ghost" id="as-solo" ${z.questions.length?"":"disabled"}>▶ Tester en solo</button><button class="btn teal" id="as-save">💾 Enregistrer</button><button class="btn" id="as-host" ${multi&&z.questions.length?"":"disabled"}>🏔️ Lancer une partie</button></div>
    ${multi?"":`<div class="as-meta">Le mode multijoueur n'est pas disponible ici (pas de connexion) : le test en solo marche partout.</div>`}`;
+  // image choisie : réduite (900 px max, JPEG) avant d'être gardée dans le quiz
+  box.querySelectorAll("[data-imgfile]").forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];inp.value="";if(!f)return;const card=inp.closest(".qcard");
+    try{const d=await imgToDataURL(f);card.querySelector('[data-f="img"]').value=d;card.querySelector(".qc-imgprev").innerHTML=`<img src="${d}" alt="">`}
+    catch(e){toast("Image illisible")}});
   $("#as-dtitle").oninput=e=>{z.title=e.target.value.slice(0,80)||"Quiz IA";AS.saved=false};
   box.querySelector(".qcards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const card=b.closest(".qcard");const i=+card.dataset.i;const qs=z.questions;Snd.tap();
     const act=b.dataset.act;
+    if(act==="imgdel"){card.querySelector('[data-f="img"]').value="";card.querySelector(".qc-imgprev").innerHTML="";b.remove();return}
     if(act==="edit"){AS.editing=AS.editing===i?-1:i}
     else if(act==="ecancel"){AS.editing=-1}
     else if(act==="esave"){try{const nq=readEdit(card,qs[i]);qs[i]=nq;reId(z);AS.editing=-1;AS.saved=false;asSay("Question modifiée, top !","happy")}
@@ -461,6 +469,33 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
 function asSaveDraft(){const z=AS.draft;if(!z)return;reId(z);
   if(!Quizzes.upsert(z)){toast("Impossible d'enregistrer : la mémoire du navigateur est pleine ou bloquée.",4000);return}
   AS.saved=true;asDrawPreview();asDrawMine();asDrawStepper()}
+
+function imgToDataURL(file,max=900){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.8))};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej("image illisible")};im.src=u})}
+
+/* ---------- partage d'un quiz par lien (Firebase : shared/{id}) ---------- */
+const qhash=z=>{let h=5381;const s=JSON.stringify([z.title,z.questions]);for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36)};
+const shareURL=id=>location.origin+location.pathname+"?quiz="+id;
+async function shareQuiz(z){if(typeof FB==="undefined"||!FB.ready)throw "Le partage par lien a besoin de la connexion en ligne.";
+  const h=qhash(z);if(!(z.share&&z.share.h===h)){const id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-5);
+    await FB.play.database().ref("shared/"+id).set({q:JSON.stringify({title:z.title,questions:z.questions}),at:Date.now()});z.share={id,h};Quizzes.upsert(z)}
+  return shareURL(z.share.id)}
+function shareBoxHTML(url,title){const msg=encodeURIComponent(`Quiz « ${title} » sur Etcho Quiz : ${url}`);
+  return `<div class="share-box"><input readonly value="${esc(url)}" aria-label="Lien de partage"><button class="sbtn" data-copy>📋 Copier</button><a class="sbtn" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">WhatsApp</a>${navigator.share?'<button class="sbtn" data-native>Partager…</button>':""}</div>`}
+// lien ?quiz=… ouvert : proposer d'ajouter le quiz partagé
+async function importShared(id){if(!/^[a-z0-9]{6,20}$/.test(id))return;
+  for(let i=0;i<120&&NET.status==="pending";i++)await new Promise(r=>setTimeout(r,250));
+  if(NET.status!=="fb"){toast("Impossible d'ouvrir le quiz partagé : pas de connexion.",4500);return}
+  let data;try{const v=(await FB.play.database().ref("shared/"+id).get()).val();data=v&&JSON.parse(v.q)}catch(e){data=null}
+  if(!data||!Array.isArray(data.questions)){toast("Ce lien de quiz n'existe pas ou plus.",4500);return}
+  const host=$(".wrap");if(!host)return;const d=document.createElement("div");d.className="card share-in";
+  d.innerHTML=`<b>📥 Quiz partagé avec toi</b><div>« ${esc(data.title||"Quiz")} » · ${data.questions.length} questions</div><div class="as-actions"><button class="btn" data-yes>Ajouter à mes quiz</button><button class="btn ghost" data-no>Ignorer</button></div>`;
+  host.prepend(d);
+  d.querySelector("[data-no]").onclick=()=>d.remove();
+  d.querySelector("[data-yes]").onclick=()=>{const {quiz,bad}=buildQuiz(data,"Quiz partagé",{shuffle:false});if(!quiz.questions.length){toast("Ce quiz ne contient pas de question valide.");return}
+    Quizzes.upsert(quiz);Snd.good();toast("Quiz ajouté à « Mes quiz » ✔");AS.draft=Quizzes.get(quiz.id);AS.saved=true;renderStudio();setTimeout(()=>$("#as-s5")&&$("#as-s5").scrollIntoView({behavior:"smooth"}),300)}}
 
 /* ---------- mes quiz ---------- */
 const slug=s=>deaccent(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"quiz";
@@ -481,7 +516,7 @@ function asDrawMine(){const box=$("#as-myq");if(!box)return;const list=Quizzes.l
   box.innerHTML=cloudBarHTML()+`<div class="myq">${list.length?list.map(z=>`<div class="it" data-id="${esc(z.id)}">
       <b>${esc(z.title)}<br><span class="as-meta">${z.questions.length} questions · ${new Date(z.created||Date.now()).toLocaleDateString("fr-FR")}${AS.draft&&AS.draft.id===z.id?" · ouvert":""}</span></b>
       ${AS.confirmDel===z.id?`<span class="as-meta warn">Supprimer définitivement ?</span><button class="sbtn danger" data-act="delok">Oui, supprimer</button><button class="sbtn" data-act="delno">Annuler</button>`
-       :`<button class="sbtn" data-act="open">Ouvrir</button><button class="sbtn" data-act="dup">Dupliquer</button><button class="sbtn" data-act="dl">⬇ Télécharger .json</button><button class="sbtn" data-act="del">🗑 Supprimer</button>`}
+       :`<button class="sbtn" data-act="open">Ouvrir</button><button class="sbtn" data-act="dup">Dupliquer</button><button class="sbtn" data-act="share">🔗 Partager</button><button class="sbtn" data-act="dl">⬇ Télécharger .json</button><button class="sbtn" data-act="del">🗑 Supprimer</button>`}
     </div>`).join(""):`<p class="muted" style="font-weight:700;margin:0">Aucun quiz enregistré pour l'instant.</p>`}</div>
     <div class="as-actions" style="margin-top:12px"><label class="sbtn" style="cursor:pointer">⬆ Importer .json<input type="file" id="as-jin" accept=".json,application/json" hidden></label></div>`;
   bindCloudBar(box);
@@ -490,6 +525,11 @@ function asDrawMine(){const box=$("#as-myq");if(!box)return;const list=Quizzes.l
       case "open":AS.draft=z;AS.saved=true;AS.editing=-1;AS.report=null;AS.title=z.title;asDrawReport();asDrawPreview();asDrawStepper();asDrawMine();$("#as-s5").scrollIntoView({behavior:"smooth",block:"start"});
         asSay(`« ${z.title} » est ouvert. Tu peux le modifier ou le jouer !`,"happy");break;
       case "dup":{const c=cloneQuiz(z);c.id=Quizzes.newId();c.title=(z.title+" (copie)").slice(0,80);c.created=Date.now();reId(c);Quizzes.upsert(c);toast("Quiz dupliqué ✔");asDrawMine();break}
+      case "share":{const it=b.closest(".it");b.disabled=true;b.textContent="⏳";
+        shareQuiz(z).then(url=>{it.querySelector(".share-box")?.remove();it.insertAdjacentHTML("beforeend",shareBoxHTML(url,z.title));const sb=it.querySelector(".share-box");
+          sb.querySelector("[data-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(url);toast("Lien copié ✔")}catch(e){sb.querySelector("input").select()}};
+          const nb=sb.querySelector("[data-native]");if(nb)nb.onclick=()=>navigator.share({title:z.title,text:"Quiz Etcho Quiz",url}).catch(()=>{});
+          b.disabled=false;b.textContent="🔗 Partager"}).catch(err=>{b.disabled=false;b.textContent="🔗 Partager";toast(typeof err==="string"?err:"Partage impossible : "+(err.message||err),4500)});break}
       case "dl":downloadFile(slug(z.title)+".json",JSON.stringify({title:z.title,created:z.created,questions:z.questions},null,2));break;
       case "del":AS.confirmDel=id;asDrawMine();break;
       case "delno":AS.confirmDel=null;asDrawMine();break;

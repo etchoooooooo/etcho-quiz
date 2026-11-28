@@ -120,6 +120,18 @@ const AR={
   "Touche un élément, puis ce qui lui correspond":"المس عنصرًا، ثم ما يقابله","Une carte à la fois : touche la bonne catégorie":"بطاقة واحدة في كل مرة: المس الفئة الصحيحة",
   "Touche les lettres dans l'ordre":"المس الحروف بالترتيب","Tape ta réponse sur le clavier":"اكتب إجابتك على لوحة المفاتيح","Fais glisser le curseur sur la bonne valeur":"حرّك المؤشر إلى القيمة الصحيحة",
   "Touche les 3 mots faux dans le texte":"المس الكلمات الثلاث الخاطئة في النص",
+  // équipes, résultats, QR, partage, images
+  "Mode de jeu":"نمط اللعب","👤 Chacun pour soi":"👤 كل واحد لنفسه","2 équipes":"فريقان","3 équipes":"3 فرق","4 équipes":"4 فرق",
+  "🏁 Classement des équipes":"🏁 ترتيب الفرق","Score moyen par joueur":"متوسط النقاط لكل لاعب","Violets":"البنفسجيون","Roses":"الورديون","Bleus":"الزرق","Oranges":"البرتقاليون",
+  "📊 Résultats":"📊 النتائج","Résultats":"النتائج","📊 Résultats des parties":"📊 نتائج الألعاب","Pas encore de résultats":"لا توجد نتائج بعد",
+  "Les résultats apparaissent ici à la fin de chaque partie en classe.":"تظهر النتائج هنا في نهاية كل لعبة في القسم.","Voir":"عرض","⬇ Excel":"⬇ إكسل",
+  "⬇ Télécharger pour Excel":"⬇ تحميل لإكسل","Points à revoir":"نقاط للمراجعة","Stagiaires × questions":"المتدربون × الأسئلة","Questions":"الأسئلة","Prénom":"الاسم",
+  "Équipe":"الفريق","Score":"النقاط","Réussite":"النجاح","Tous les résultats":"كل النتائج","Supprimer ?":"حذف؟","Fichier Excel téléchargé ✔":"تم تحميل ملف إكسل ✔",
+  "Scannez le QR code avec l'appareil photo du téléphone":"امسحوا رمز QR بكاميرا الهاتف","Ou ouvrez ce site et touchez « Je suis stagiaire », puis entrez le code":"أو افتحوا هذا الموقع، والمسوا «أنا متدرّب»، ثم أدخلوا الرمز",
+  "Choisissez votre prénom et votre grimpeur":"اختاروا اسمكم وشخصيتكم","QR code pour rejoindre la partie":"رمز QR للانضمام إلى اللعبة",
+  "🔗 Partager":"🔗 مشاركة","📋 Copier":"📋 نسخ","Partager…":"مشاركة…","Lien copié ✔":"نُسخ الرابط ✔","📥 Quiz partagé avec toi":"📥 اختبار شاركه معك أحدهم",
+  "Ajouter à mes quiz":"أضفه إلى اختباراتي","Ignorer":"تجاهل","Quiz ajouté à « Mes quiz » ✔":"أُضيف الاختبار إلى «اختباراتي» ✔","Lien de partage":"رابط المشاركة",
+  "🖼 Ajouter une image":"🖼 إضافة صورة","🖼 Changer l'image":"🖼 تغيير الصورة","Retirer l'image":"إزالة الصورة",
   // personnages
   "Goutte":"قطرة","Pixel":"بكسل","Crayon":"قلم","Bulle":"فقاعة","Rouleau":"أسطوانة","Feuille":"ورقة","Kéo":"كيو","Tampon":"ختم",
   "Une goutte d'encre cyan, rapide comme l'éclair":"قطرة حبر زرقاء، سريعة كالبرق","Un petit robot qui adore les calculs":"روبوت صغير يحب الحساب",
@@ -199,6 +211,8 @@ const AR_PAT=[
   [/^Réponses de la classe :$/,()=>"إجابات القسم:"],
   [/^Moyenne de la classe : (.+?) · (\d+) pile dans le mille$/,(m,a,n)=>`معدل القسم: ${a} · ${n} في الهدف تمامًا`],
   [/^record 🔥(\d+)$/,(m,a)=>`الرقم القياسي 🔥${a}`],
+  [/^Équipe (.+)$/,(m,a)=>`فريق ${trAr(a)||a}`],
+  [/^(\d+) joueurs?$/,(m,a)=>`${a} لاعب`],
   [/^Visez (.+)$/,null]];
 
 function trAr(s){const k=String(s).replace(/\s+/g," ").trim();if(!k)return null;if(AR[k])return AR[k];

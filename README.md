@@ -151,3 +151,14 @@ Menu ☰ → **🌐 العربية** : toute l'interface passe en arabe (de droi
 ## Installer comme une application
 
 Sur téléphone : ouvrir le site → menu du navigateur → **Ajouter à l'écran d'accueil**. Le mode solo marche alors même sans connexion.
+
+## Nouveautés
+
+- **Logo** « degrés EQ » : `assets/logo.svg` (icônes de l'application dans `assets/icons/`).
+- **📊 Résultats** (menu ☰) : à la fin de chaque partie en classe, qui a répondu quoi ; tableau stagiaires × questions, points à revoir, **export Excel** (CSV). Gardés dans le navigateur, et en ligne si le formateur est connecté avec Google.
+- **QR code** dans la salle d'attente : les stagiaires le scannent et arrivent directement sur la page « Rejoindre » avec le code déjà rempli (`?code=1234`).
+- **🔗 Partager un quiz** (« Mes quiz ») : crée un lien `?quiz=…` ; la personne qui l'ouvre peut ajouter le quiz à ses quiz en un clic. Copie, WhatsApp ou partage du téléphone.
+- **Mode équipes** (Créer une partie → Mode de jeu) : 2, 3 ou 4 équipes équilibrées automatiquement ; classement par score moyen.
+- **Images dans les questions** : dans l'aperçu de l'Atelier, ✏️ → « Ajouter une image » (réduite automatiquement). L'image est envoyée une seule fois aux téléphones.
+
+Test des nouveautés : `tests/nouveautes.html` (ajoute `?fb` pour la vraie base Firebase, en local).

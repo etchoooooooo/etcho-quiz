@@ -11,7 +11,7 @@ function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#men
 /* ================= MENU LATÉRAL ================= */
 // écrans où l'on est en pleine partie : on demande confirmation avant de partir
 const IN_GAME=["pwait","pq","psent","prev","pend","hlobby","hq","hrev","hend"];
-const MENU_ITEMS=[["home","🏠","Accueil"],["ai","✨","Créer un quiz avec l'IA"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"]];
+const MENU_ITEMS=[["home","🏠","Accueil"],["ai","✨","Créer un quiz avec l'IA"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
 function menuEl(){let d=document.getElementById("drawer");if(d)return d;
   d=document.createElement("div");d.id="drawer";d.className="drawer";d.setAttribute("aria-hidden","true");
   d.innerHTML=`<div class="dr-back" data-close></div><nav class="dr-panel" role="dialog" aria-label="Menu">
@@ -47,7 +47,7 @@ function menuGo(k,confirmed){const d=menuEl();
     c.classList.remove("hide");return}
   if(IN_GAME.includes(VIEW))leaveGame();
   closeMenu();
-  ({home:renderHome,ai:renderStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup})[k]()}
+  ({home:renderHome,ai:renderStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener">Instagram @etcho.1</a></footer>`}
 
@@ -130,3 +130,8 @@ function renderProfile(mode,pre){VIEW="profile";const needCode=mode==="join";
 /* ================= START ================= */
 new MutationObserver(()=>{document.querySelectorAll(".zbmp:empty").forEach(zoomBmp)}).observe(document.getElementById("app"),{childList:true,subtree:true});
 renderHome();
+// liens directs : ?code=1234 (QR code du formateur) et ?quiz=… (quiz partagé)
+(function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz");
+  if(code&&/^\d{4}$/.test(code)){renderProfile("join");const c=$("#f-code");if(c)c.value=code;const n=$("#f-name");if(n)n.focus()}
+  if(share)importShared(share);
+  if(code||share)history.replaceState(null,"",location.pathname)})();

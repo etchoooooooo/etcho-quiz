@@ -12,6 +12,7 @@ function renderHostSetup(pre){VIEW="hsetup";
    <h2 style="font-size:34px">Créer une partie</h2>
    <label class="field">Quiz<select id="s-src">${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===src0?"selected":""}>✨ ${esc(z.title)} (${z.questions.length} q.)</option>`).join("")}</select></label>
    <div class="muted" id="s-count" style="font-weight:800"></div>
+   <div class="field">Mode de jeu<div class="seg" id="s-teams"><button data-v="0" class="on">👤 Chacun pour soi</button><button data-v="2">2 équipes</button><button data-v="3">3 équipes</button><button data-v="4">4 équipes</button></div></div>
    <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="0" class="on">⏱ 1 min par question</button><button data-v="1">Selon la question</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
    <div class="err" id="f-err"></div>
    <button class="btn big full" id="go">Ouvrir la salle 🏔️</button></div></div>`;bindBar();
@@ -23,7 +24,7 @@ function renderHostSetup(pre){VIEW="hsetup";
   $("#s-src").onchange=count;
   $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
   $("#bk").onclick=renderHome;
-  $("#go").onclick=async()=>{Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME;
+  $("#go").onclick=async()=>{Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME,teams=+$("#s-teams .on").dataset.v;
     const z=Quizzes.get(src());const sel=registerQuiz(z),title=z.title;
     $("#go").disabled=true;$("#go").textContent="Ouverture…";
     let code,conn=null,lastErr=null;
@@ -32,18 +33,25 @@ function renderHostSetup(pre){VIEW="hsetup";
     if(!conn){$("#f-err").textContent="Impossible d'ouvrir la salle ("+esc((lastErr&&lastErr.type)||"réseau")+"). Vérifie la connexion Internet et réessaie.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}
     if(!conn.peer){try{await conn.r.emit("st",{v:0,c:code,ping:1})}catch(e){
       if(e&&e.code==="not_permitted"){$("#f-err").textContent="Seul le propriétaire (ou un éditeur) de cette page peut animer une partie. Utilise ton propre compte formateur.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}}}
-    startHost(code,sel,mult,conn,title,fixT)}}
+    startHost(code,sel,mult,conn,title,fixT,teams)}}
 
-function startHost(code,sel,mult,conn,title,fixT){
-  H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0};
+function startHost(code,sel,mult,conn,title,fixT,teams){
+  H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0,teams:teams||0};
   newEngine();
   H.r.presence({r:"h",c:code}).catch(()=>{});
-  H.r.onPeers(ch=>{syncPeers(ch.peers);if(ch.joined.length)emitState()});
+  H.r.onPeers(ch=>{syncPeers(ch.peers);if(ch.joined.length){emitState();emitImg()}});
   H.iv=setInterval(()=>{H.engine.tick();syncPeers(H.r.peers());emitState();hostTick()},1000);
   renderHostLobby();
 }
-function newEngine(){const e=new Engine(H.sel,H.mult,H.code);e.fixT=H.fixT||0;H.engine=e;H.evSeen=0;
-  e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}};
+// lien direct pour rejoindre (le code est prérempli) et son QR code
+const joinURL=()=>location.origin+location.pathname+"?code="+H.code;
+async function drawJoinQR(){const box=$("#qr");if(!box)return;
+  try{if(!window.qrcode)await loadScriptOnce(["https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
+    const q=qrcode(0,"M");q.addData(joinURL());q.make();if($("#qr")===box)box.innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){box.remove()}}
+// image de la question : envoyée à part (une seule fois), pas dans l'état répété chaque seconde
+function emitImg(){if(!H||!H.engine||H.engine.ph!=="q")return;const q=H.engine.q();if(q&&q.img)H.r.emit("img",{k:H.engine.seq,d:q.img}).catch(()=>{})}
+function newEngine(){const e=new Engine(H.sel,H.mult,H.code);e.fixT=H.fixT||0;e.teams=H.teams||0;H.engine=e;H.evSeen=0;
+  e.onChange=k=>{if(k==="phase"){emitState();emitImg();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}};
   if(H.r)syncPeers(H.r.peers())}
 function syncPeers(peers){const e=H.engine;const present=new Set();
   for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
@@ -65,10 +73,11 @@ function renderHostLobby(){VIEW="hlobby";
    <div class="card" style="display:flex;flex-direction:column;gap:10px">
      <div class="muted" style="font-weight:800;text-align:center">CODE DE LA PARTIE</div>
      <div class="bigcode">${esc(H.code)}</div>
+     <div class="qr" id="qr" aria-label="QR code pour rejoindre la partie"></div>
      <ol class="steps">
-       <li><span class="n">1</span>Ouvrez le même lien que cette page sur votre téléphone</li>
-       <li><span class="n">2</span>Touchez « Je suis stagiaire »</li>
-       <li><span class="n">3</span><span>Entrez le code <b style="color:var(--orange)">${esc(H.code)}</b>, votre prénom et votre grimpeur</span></li>
+       <li><span class="n">1</span>Scannez le QR code avec l'appareil photo du téléphone</li>
+       <li><span class="n">2</span>Ou ouvrez ce site et touchez « Je suis stagiaire », puis entrez le code</li>
+       <li><span class="n">3</span>Choisissez votre prénom et votre grimpeur</li>
      </ol>
      <div style="flex:1"></div>
      <div class="muted" style="font-weight:700;font-size:14px">${H.sel.length} questions · ${H.sel.map(id=>TYPELABEL[QBY[id].type]).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")}</div>
@@ -78,11 +87,11 @@ function renderHostLobby(){VIEW="hlobby";
      <div id="hm"></div>
      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="font-size:24px">Au camp de base</h3><span class="muted" style="font-weight:800" id="lc"></span></div><div class="players" id="pls"></div></div>
    </div></div></div>`;bindHostBar();
-  H.mtn=Mountain($("#hm"),{big:true});drawLobbyPlayers();
+  H.mtn=Mountain($("#hm"),{big:true});drawLobbyPlayers();drawJoinQR();
   $("#start").onclick=()=>{Snd.start();H.engine.start();FB.count("parties");FB.count("joueurs",H.engine.players.size)}}
 function drawLobbyPlayers(){const e=H.engine;const list=[...e.players.values()];
   const box=$("#pls");if(!box)return;
-  box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}">${avHTML(p.av,36)}${esc(p.n)}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;
+  box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}" ${p.team>=0?`style="box-shadow:inset 0 0 0 3px ${TEAMS[p.team].c}" title="${TEAMS[p.team].n}"`:""}>${avHTML(p.av,36)}${esc(p.n)}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;
   $("#lc").textContent=list.length+" connecté"+(list.length>1?"s":"");$("#hb-n").textContent=list.filter(p=>p.online).length;
   $("#start").disabled=!list.length;
   H.mtn&&H.mtn.update(list.map(p=>({id:p.id,n:p.n,av:p.av,prog:0})))}
@@ -120,6 +129,7 @@ function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
    <div class="hq">
      <div class="card" style="display:flex;flex-direction:column;gap:18px">
        <div><div class="qtext">${esc(q.q)}</div>${q.hint?`<div class="qhint">${esc(q.hint)}</div>`:""}</div>
+       ${q.img?`<img class="qimg big" src="${esc(q.img)}" alt="">`:""}
        ${hostPreview(q)}
      </div>
      <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:16px">
@@ -155,14 +165,14 @@ function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.q
    <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${rate} % de réussite</span><span class="qtag" style="background:var(--orange)" id="cc"></span><div style="flex:1"></div><button class="btn big" id="nx">${e.qi+1>=e.sel.length?"Podium final 🏁":"Question suivante ▶"}</button></div>
    <div class="hr">
      <div class="card" style="display:flex;flex-direction:column;gap:14px">
-       <div class="qtext" style="font-size:clamp(22px,2.2vw,32px)">${esc(q.q)}</div>
+       <div class="qtext" style="font-size:clamp(22px,2.2vw,32px)">${esc(q.q)}</div>${q.img?`<img class="qimg" src="${esc(q.img)}" alt="">`:""}
        ${hostAnswerDetail(q,st)}
        ${explainHTML(q)}
      </div>
      <div style="display:flex;flex-direction:column;gap:14px">
        <div id="hm"></div>
        <div class="hgrid"><div class="card feed" id="feed"></div><div class="card top5" id="top5"></div></div>
-       ${heatStrip(e)}
+       ${heatStrip(e)}${teamBoard(e)}
      </div></div></div>`;bindHostBar();hotBanner(e.hot);
   H.mtn=Mountain($("#hm"),{big:true});H.mtn.update(hostClimb(e,true));
   setTimeout(()=>{H.climbed=true;if(VIEW==="hrev")H.mtn.update(hostClimb(e))},700);
@@ -170,10 +180,13 @@ function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.q
   $("#nx").onclick=()=>{Snd.start();e.next()}}
 
 function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
+  // résultats détaillés gardés pour le formateur (écran 📊 Résultats, export Excel)
+  if(!e.resultId){const r=buildResult(e,H.title);e.resultId=r.id;if(r.players.length)Results.add(r)}
   const pod=[rk[1],rk[0],rk[2]].map((p,i)=>p?`<div class="pod hid ${["p2","p1","p3"][i]}" data-r="${[2,1,3][i]}"><div class="e">${charSVG(p.av,"happy",i===1?5:0)}</div><div class="nm">${esc(p.n)}</div><div class="blk"><b>${[2,1,3][i]}</b><span>${p.score} pts</span></div></div>`:"").join("");
   const weak=e.qstats.map((s,i)=>({q:QBY[e.sel[i]],r:s&&s.total?s.sum/s.total:0})).sort((a,b)=>a.r-b.r).slice(0,3);
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div style="display:flex;align-items:center;gap:16px"><div class="end-char" aria-hidden="true">${charSVG(randChar(),"happy",5)}</div><h1 style="font-size:52px;color:var(--deep)" id="endt">Qui atteint le sommet ?</h1><div style="flex:1"></div><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
+   <div style="display:flex;align-items:center;gap:16px"><div class="end-char" aria-hidden="true">${charSVG(randChar(),"happy",5)}</div><h1 style="font-size:52px;color:var(--deep)" id="endt">Qui atteint le sommet ?</h1><div style="flex:1"></div><button class="btn ghost" id="res">📊 Résultats</button><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
+   ${e.teams?`<div class="card">${teamBoard(e,true)}</div>`:""}
    <div class="endgrid">
      <div class="card"><div class="podium">${pod}</div>
        <div class="top5" style="margin-top:16px">${rk.slice(3).map((p,i)=>`<div class="row"><span class="rk">${i+4}</span>${avHTML(p.av,34)}<span class="nm">${esc(p.n)} <small>record 🔥${p.best}</small></span><span class="pts">${p.score}</span></div>`).join("")}</div></div>
@@ -183,4 +196,8 @@ function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
   let t=0;const roll=setInterval(()=>{Snd.tick();if(++t>34)clearInterval(roll)},90);
   setTimeout(()=>{show(3);Snd.good()},1200);setTimeout(()=>{show(2);Snd.good()},2600);
   setTimeout(()=>{show(1);Snd.win();confetti(4500);const h=$("#endt");if(h&&rk[0])h.textContent=`${rk[0].n} atteint le sommet ! 🏔️`},4200);
-  $("#again").onclick=()=>{newEngine();emitState();renderHostLobby()}}
+  $("#again").onclick=()=>{newEngine();emitState();renderHostLobby()};
+  $("#res").onclick=()=>renderResults(Results.get(e.resultId)?e.resultId:undefined)}
+// tableau des équipes (révélation et fin de partie)
+function teamBoard(e,big){if(!e.teams)return "";const ts=teamStats([...e.players.values()].filter(p=>!p.bot),e.teams);
+  return `<div class="teamboard${big?" big":""}"><b>🏁 Classement des équipes</b>${ts.map((t,i)=>`<div class="trow" style="--tc:${TEAMS[t.i].c}"><span class="rk">${i+1}</span><span class="tdot"></span><span class="tn">${esc(TEAMS[t.i].n)}</span><span class="as-meta">${t.k} joueur${t.k>1?"s":""}</span><span class="pts">${t.avg}</span></div>`).join("")}<div class="as-meta">Score moyen par joueur</div></div>`}

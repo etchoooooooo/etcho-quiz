@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Test · équipes, images, résultats, QR</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;padding:10px;background:#2E1065;color:#fff}h1{font-size:18px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}iframe{width:100%;height:520px;border:0;border-radius:10px;background:#fff}
+pre{background:#fff;color:#1F1235;border-radius:10px;padding:10px;max-height:300px;overflow:auto;font-size:12px;white-space:pre-wrap}.ok{color:#15803D}.ko{color:#B91C1C}</style>
+</head>
+<body>
+<h1>Test des nouveautés : mode 2 équipes, image dans la question 1, résultats + export Excel, QR code. (<code>?fb</code> = vraie base Firebase, en local seulement)</h1>
+<div class="row"><iframe id="h"></iframe><iframe id="p1"></iframe><iframe id="p2"></iframe></div>
+<h1 id="verdict">⏳ Test en cours…</h1><pre id="out"></pre>
+<script>
+const FBMODE=/[?&]fb\b/.test(location.search);const SRC=FBMODE?"../index.html":"jeu-mock.html";
+for(const id of ["h","p1","p2"]){const f=document.getElementById(id);f.addEventListener("load",()=>{const w=f.contentWindow;w.__errs=[];w.addEventListener("error",e=>w.__errs.push(id+": "+e.message))});f.src=SRC}
+const out=document.getElementById("out");const log=(m,c)=>{const s=document.createElement("div");if(c)s.className=c;s.textContent=m;out.appendChild(s);out.scrollTop=1e9};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(f,what,t=20000){const t0=Date.now();while(true){let v;try{v=f()}catch(e){v=false}if(v)return v;if(Date.now()-t0>t)throw new Error("délai dépassé : "+what);await sleep(80)}}
+const W=id=>document.getElementById(id).contentWindow,G=(id,x)=>W(id).eval(x);const checks=[];const check=(ok,m)=>{checks.push(!!ok);log((ok?"✔ ":"✘ ")+m,ok?"ok":"ko")};
+(async()=>{try{
+  if(FBMODE&&!["localhost","127.0.0.1"].includes(location.hostname))throw new Error("mode Firebase réservé à un serveur local");
+  const net=FBMODE?"fb":"peer";for(const id of ["h","p1","p2"])await until(()=>W(id).document.readyState==="complete"&&G(id,"NET.status")===net,"chargement "+id,40000);
+  log("3 pages prêtes, transport = "+net);
+  W("h").__txt=await (await fetch("exemple-quiz.json")).text();
+  // quiz d'exemple + une petite image (dessinée) sur la question 1
+  const id=G("h",`(()=>{localStorage.removeItem("m102_quizzes");localStorage.removeItem("etcho_results");const {quiz}=buildQuiz(aiParse(window.__txt),"Test");
+    const c=document.createElement("canvas");c.width=120;c.height=80;const x=c.getContext("2d");x.fillStyle="#7C3AED";x.fillRect(0,0,120,80);x.fillStyle="#fff";x.font="bold 30px sans-serif";x.fillText("IMG",25,52);
+    quiz.questions[0].img=c.toDataURL("image/jpeg",.8);quiz.questions=quiz.questions.slice(0,4);Quizzes.upsert(quiz);return quiz.id})()`);
+  check(G("h",`!!normQ(Object.assign({},Quizzes.get(${JSON.stringify(id)}).questions[0])).img`),"l'image passe la validation des questions");
+  G("h",`renderHostSetup(${JSON.stringify(id)});document.querySelector('#s-teams [data-v="2"]').click();document.getElementById("go").click()`);
+  const code=await until(()=>G("h","H&&H.code"),"ouverture de la salle");
+  check(G("h","H.teams")===2,"mode 2 équipes choisi");
+  await until(()=>G("h","!!document.querySelector('#qr svg')"),"QR code",15000);
+  check(G("h","joinURL()").endsWith("?code="+code),"QR code affiché, lien direct "+G("h","joinURL()").split("/").pop());
+  for(const [p,n] of [["p1","Salma"],["p2","Yassine"]])G(p,`renderProfile("join");document.getElementById("f-code").value=${JSON.stringify(code)};document.getElementById("f-name").value=${JSON.stringify(n)};document.getElementById("go").click()`);
+  await until(()=>G("h","H.engine.players.size")===2,"arrivée des élèves");
+  const teams=G("h","[...H.engine.players.values()].map(p=>p.team).sort().join(',')");check(teams==="0,1","équipes équilibrées : "+teams);
+  G("h",`document.getElementById("start").click()`);
+  const N=G("h","H.engine.sel.length");
+  for(let i=0;i<N;i++){
+    for(const p of ["p1","p2"])await until(()=>G(p,"VIEW")==="pq"&&G(p,"P.st.qi")===i,`question ${i+1} chez ${p}`);
+    if(i===0){await until(()=>G("p1","(document.getElementById('qimg')||{}).src||''").startsWith("data:image"),"image reçue par l'élève",10000);
+      check(true,"Q1 : image reçue à part par l'élève (pas dans l'état répété)");
+      check(G("p1","P.st.cq.im===1&&!('img' in P.st.cq)"),"l'état envoyé chaque seconde ne contient pas l'image");
+      check(G("h","!!document.querySelector('.qimg.big')"),"image affichée en grand sur le vidéoprojecteur");
+      check(/Équipe/.test(G("p1","document.querySelector('.bar').innerText")),"l'élève voit son équipe : "+G("p1","document.querySelector('.bar .chip').innerText"))}
+    G("p1",`(()=>{const q=qOf(P.st);sendAnswer(q.type==="slider"?q.a:randomAnswer(q,true),1500,false);renderSent(q)})()`);
+    G("p2",`(()=>{const q=qOf(P.st);sendAnswer(randomAnswer(q,false),2500,false);renderSent(q)})()`);
+    await until(()=>G("h","VIEW")==="hrev","révélation Q"+(i+1));
+    if(i===0)check(G("h","!!document.querySelector('.teamboard')"),"classement des équipes affiché à la révélation");
+    await sleep(900);G("h",`document.getElementById("nx").click()`)}
+  await until(()=>G("h","VIEW")==="hend","podium");
+  check(G("h","!!document.querySelector('.teamboard.big')"),"classement final des équipes");
+  const res=G("h","Results.list()[0]");check(res&&res.players.length===2&&res.questions.length===N,`résultats enregistrés : ${res&&res.players.length} élèves × ${res&&res.questions.length} questions`);
+  const csv=G("h","resultCSV(Results.list()[0])");check(csv.charCodeAt(0)===0xFEFF&&/Rang;Prénom;Équipe;Score/.test(csv),"export Excel (CSV ; avec BOM) correct");
+  G("h",`document.getElementById("res").click()`);await sleep(300);
+  check(G("h","VIEW")==="results"&&G("h","document.querySelectorAll('.rtab tbody tr').length")===2,"écran Résultats : tableau élèves × questions");
+  const errs=["h","p1","p2"].flatMap(id=>W(id).__errs||[]);check(!errs.length,"aucune erreur JavaScript"+(errs.length?" : "+errs.join(" | "):""));
+}catch(e){check(false,"ÉCHEC : "+e.message)}
+  const pass=checks.length&&checks.every(Boolean);document.getElementById("verdict").textContent=pass?"✅ Nouveautés OK":"❌ Échec";window.__result={pass,n:checks.length}})();
+</script>
+</body>
+</html>

@@ -133,19 +133,22 @@ function chestText(code,v,t,blocked,who){const me=who==="tu";
 const PRE_MS=3000;
 const QUESTION_TIME=60; // durée par défaut d'une question : 1 minute
 class Engine{
-  constructor(sel,mult=1,code=""){this.sel=sel;this.mult=mult;this.code=code;this.g=Math.random().toString(36).slice(2,8);
+  constructor(sel,mult=1,code=""){this.sel=sel;this.mult=mult;this.code=code;this.teams=0;this.g=Math.random().toString(36).slice(2,8);
     this.players=new Map();this.qi=-1;this.ph="lobby";this.seq=0;this.deadline=0;this.qstats=[];this.ev=[];this.evSeq=0;this.onChange=()=>{}}
   // fixT : durée identique pour toutes les questions (ex. 60 s) ; sinon durée propre à la question × rythme
   T(){return this.fixT?this.fixT:Math.round(QBY[this.sel[this.qi]].t*this.mult)}
   q(){return QBY[this.sel[this.qi]]}
   // question courante envoyée aux élèves quand elle ne fait pas partie du cours intégré (quiz IA)
-  cq(){const id=this.sel[this.qi];return this.qi>=0&&this.qi<this.sel.length&&!BUILTIN_IDS.has(id)?QBY[id]:undefined}
+  cq(){const id=this.sel[this.qi];if(!(this.qi>=0&&this.qi<this.sel.length)||BUILTIN_IDS.has(id))return undefined;const q=QBY[id];
+    if(q&&q.img){const c=Object.assign({},q);delete c.img;c.im=1;return c}return q}
   fresh(){return {score:0,last:0,ok:0,ans:{},streak:0,best:0,bonus:0,shield:false,jet:0,jetUsed:0,jokers:1,canChest:0,chestTier:0,chestRes:null}}
   addPlayer(id,n,av,bot=false){let p=this.players.get(id);
     if(!p){for(const [oid,op] of this.players){if(!op.online&&op.n===n&&!op.bot){this.players.delete(oid);op.id=id;this.players.set(id,op);p=op;break}}}
-    if(!p){p=Object.assign({id,n,av,bot,online:true,join:now()},this.fresh());this.players.set(id,p);this.onChange("players")}
+    if(!p){p=Object.assign({id,n,av,bot,online:true,join:now()},this.fresh());p.team=this.teams&&!bot?this.pickTeam():-1;this.players.set(id,p);this.onChange("players")}
     else{const ch=p.n!==n||p.av!==av||!p.online;p.n=n;p.av=av;p.online=true;if(ch)this.onChange("players")}
     return p}
+  // équipe la moins nombreuse
+  pickTeam(){const c=Array(this.teams).fill(0);for(const q of this.players.values())if(q.team>=0&&q.team<this.teams)c[q.team]++;return c.indexOf(Math.min(...c))}
   setOffline(id){const p=this.players.get(id);if(p&&p.online){p.online=false;this.onChange("players")}}
   start(){this.qi=-1;this.ev=[];for(const p of this.players.values())Object.assign(p,this.fresh());this.next()}
   next(){if(this.qi+1>=this.sel.length)return this.end();this.qi++;this.seq++;this.ph="q";
@@ -193,9 +196,15 @@ class Engine{
   ranking(){return [...this.players.values()].sort((a,b)=>b.score-a.score||a.join-b.join)}
   state(lim=60){const pl=this.ranking().slice(0,lim).map(p=>{const r=p.chestRes;
       const flags=(p.shield?1:0)|(p.jet?2:0)|(p.canChest===this.seq&&!r?4:0)|(p.jetUsed?8:0);
-      return [p.id,p.n,p.av,p.score,p.last,p.ok,p.ans[this.qi]?1:0,p.bot?1:0,p.streak,flags,r?r.c:"",r?r.v:0,r?r.t:"",p.bonus,r?r.b:0,p.jet||p.jetUsed,p.jokers,p.chestTier,p.lostStreak||0,p.best]});
-    return {v:3,c:this.code,g:this.g,ph:this.ph,qi:this.qi,n:this.sel.length,sel:this.sel,seq:this.seq,T:this.qi>=0?this.T():0,
+      return [p.id,p.n,p.av,p.score,p.last,p.ok,p.ans[this.qi]?1:0,p.bot?1:0,p.streak,flags,r?r.c:"",r?r.v:0,r?r.t:"",p.bonus,r?r.b:0,p.jet||p.jetUsed,p.jokers,p.chestTier,p.lostStreak||0,p.best,p.team!=null?p.team:-1]});
+    return {v:3,c:this.code,g:this.g,tm:this.teams,ph:this.ph,qi:this.qi,n:this.sel.length,sel:this.sel,seq:this.seq,T:this.qi>=0?this.T():0,
       left:this.ph==="q"?Math.max(0,this.deadline-now()-1500):0,pl,hot:this.ph==="rev"?(this.hot||[]):[],ev:this.ev.slice(-5).map(e=>[e[0],e[1],e[2],e[4],e[3],e[5]]),cq:this.cq()}}
 }
 const MAXPTS = n=>n*1500;
+/* ================= ÉQUIPES ================= */
+const TEAMS=[{n:"Violets",c:"#7C3AED"},{n:"Roses",c:"#DB2777"},{n:"Bleus",c:"#2563EB"},{n:"Oranges",c:"#EA580C"}];
+// classement des équipes : moyenne des scores des membres (juste même si les équipes n'ont pas la même taille)
+function teamStats(players,n){const t=Array.from({length:n},(_,i)=>({i,sum:0,k:0}));
+  for(const p of players)if(p.team>=0&&p.team<n){t[p.team].sum+=p.score;t[p.team].k++}
+  return t.map(x=>Object.assign(x,{avg:x.k?Math.round(x.sum/x.k):0})).sort((a,b)=>b.avg-a.avg)}
 const summit=(n,top)=>Math.max(MAXPTS(n),top*1.03);
