@@ -4,9 +4,9 @@ function Mountain(el,{big=false}={}){
   el.classList.add("mtn");
   el.innerHTML=`<svg viewBox="0 0 1000 560" aria-label="Montagne de la course">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9EDDE6"/><stop offset="1" stop-color="#FFF1DE"/></linearGradient>
-    <linearGradient id="mt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C8A99"/><stop offset="1" stop-color="#174E5E"/></linearGradient>
-    <linearGradient id="mt2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8CCAD3"/><stop offset="1" stop-color="#B9DFE3"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
+    <linearGradient id="mt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--mt1)"/><stop offset="1" style="stop-color:var(--mt2)"/></linearGradient>
+    <linearGradient id="mt2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--mtf1)"/><stop offset="1" style="stop-color:var(--mtf2)"/></linearGradient>
   </defs>
   <rect width="1000" height="560" fill="url(#sky)"/>
   <circle cx="860" cy="92" r="46" fill="#FFD27A"/><circle cx="860" cy="92" r="66" fill="#FFD27A" opacity=".25"/>
@@ -14,7 +14,7 @@ function Mountain(el,{big=false}={}){
   <g class="cloud c2"><ellipse cx="60" cy="200" rx="70" ry="16" fill="#fff" opacity=".75"/><ellipse cx="96" cy="190" rx="34" ry="16" fill="#fff" opacity=".75"/></g>
   <polygon points="0,560 0,410 130,330 250,385 330,320 400,360 470,300 700,250 800,300 900,260 1000,320 1000,560" fill="url(#mt2)"/>
   <polygon points="0,560 120,470 260,380 380,300 470,190 520,92 560,150 640,230 760,330 880,420 1000,560" fill="url(#mt)"/>
-  <polygon points="520,92 560,150 640,230 760,330 880,420 1000,560 640,560 600,420 560,300 545,180" fill="#0B3644" opacity=".35"/>
+  <polygon points="520,92 560,150 640,230 760,330 880,420 1000,560 640,560 600,420 560,300 545,180" fill="#1E0A45" opacity=".35"/>
   <polygon points="470,190 492,148 520,92 548,132 560,150 584,176 562,172 544,188 524,168 504,192 486,182" fill="#fff"/>
   <path class="trail" d="M140,540 C320,535 470,515 380,470 C300,430 560,430 640,400 C720,370 470,350 420,320 C370,290 600,280 620,250 C640,220 500,215 500,190 C500,165 560,150 522,100" fill="none" stroke="#FFF8EE" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13" opacity=".9"/>
   <g class="marks"></g>

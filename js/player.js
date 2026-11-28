@@ -43,7 +43,7 @@ function buddy(mood,text,size="m",heat=0){return `<div class="buddy ${size}" id=
 function buddySay(text,mood){const b=$("#buddy");if(!b)return;const t=$("#bubble",b);t.textContent=text;t.classList.remove("pop");void t.offsetWidth;t.classList.add("pop");
   if(mood){$(".bsvg",b).innerHTML=charSVG(P.prof.av,mood,P.heat||0)}}
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
-function applyHeat(h){h=heatLvl(h);P.heat=h;document.body.dataset.heat=h;document.documentElement.style.setProperty("--heat",HEAT[h]);document.documentElement.style.setProperty("--heat-ink",HEAT_INK[h]);
+function applyHeat(h){h=heatLvl(h);P.heat=h;document.body.dataset.heat=h;const ds=document.documentElement.style;if(h){ds.setProperty("--heat",heatBg(h));ds.setProperty("--heat-ink",document.documentElement.dataset.theme==="dark"?"#ffffff":HEAT_INK[h])}else{ds.removeProperty("--heat");ds.removeProperty("--heat-ink")}
   document.body.classList.toggle("embers",h>=5)}
 function heatMeter(h){return `<div class="heatm"><div class="hm-bar">${[1,2,3,4,5].map(i=>`<i class="${i<=h?"on":""}" style="background:${i<=h?(h>=5?"#FFD23F":HEAT[i]):""}"></i>`).join("")}</div><span>${h?`🔥 ${HEAT_NAME[h]}`:"Série : 0"}</span></div>`}
 function countdown(ms){if(ms<500)return;document.querySelectorAll(".cd").forEach(x=>x.remove());const o=document.createElement("div");o.className="cd";document.body.appendChild(o);
@@ -185,7 +185,8 @@ function renderPlayerEnd(st){VIEW="pend";const r=myRow(st);const rank=r?r.i+1:"�
 /* ================= SOLO ================= */
 function startSolo(prof,sel){
   if(P&&P.iv)clearInterval(P.iv);
-  sel=Array.isArray(sel)&&sel.length?sel.slice():PLAY_ORDER.slice();
+  if(!Array.isArray(sel)||!sel.length){renderProfile("solo");return}
+  sel=sel.slice();
   const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;
   P={mode:"solo",prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1};
   e.addPlayer("me",prof.n,prof.av);

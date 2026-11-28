@@ -346,7 +346,7 @@ function renderStudio(){VIEW="studio";applyHeat0();
   $("#as-imp").onclick=asImport;
 }
 // remet le fond au blanc (sans toucher à la session P du joueur)
-function applyHeat0(){document.body.dataset.heat=0;document.documentElement.style.setProperty("--heat",HEAT[0]);document.documentElement.style.setProperty("--heat-ink",HEAT_INK[0]);document.body.classList.remove("embers")}
+function applyHeat0(){document.body.dataset.heat=0;document.documentElement.style.removeProperty("--heat");document.documentElement.style.removeProperty("--heat-ink");document.body.classList.remove("embers")}
 function asSeg(sel,b){$(sel+" .on")?.classList.remove("on");b.classList.add("on")}
 function asSetCourse(t){t=String(t||"").replace(/\r\n?/g,"\n").replace(/\n{3,}/g,"\n\n").trim();AS.cut=t.length>AI_MAXC;if(AS.cut)t=t.slice(0,AI_MAXC);AS.course=t;
   const ta=$("#as-course");if(ta&&ta.value!==t)ta.value=t;asCourseMeta();asDrawStepper()}

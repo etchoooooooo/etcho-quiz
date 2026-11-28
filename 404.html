@@ -2,17 +2,18 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page introuvable · Etcho Quiz</title>
 <meta name="robots" content="noindex">
 <!-- Cette page peut s'afficher à n'importe quelle profondeur d'URL : chemins absolus vers le site -->
 <link rel="icon" href="/etcho-quiz/assets/icons/favicon-48.png" type="image/png">
-<meta name="theme-color" content="#0E3B4A">
+<meta name="theme-color" content="#2E1065">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/etcho-quiz/css/style.css?v=__V__">
 </head>
 <body>
-<header class="bar"><a class="home-link" href="/etcho-quiz/"><img src="/etcho-quiz/assets/logo.webp" alt=""><span class="ttl">Etcho Quiz</span></a></header>
+<header class="bar"><a class="home-link" href="/etcho-quiz/"><img src="/etcho-quiz/assets/icons/icon-192.png" alt=""><span class="ttl">Etcho Quiz</span></a></header>
 <main class="nf">
   <div class="big">404</div>
   <h1 style="font-size:34px;color:var(--deep)">Oups, ce chemin ne mène pas au sommet</h1>

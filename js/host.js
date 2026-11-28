@@ -4,35 +4,27 @@ let H=null;
 // fermeture de l'onglet du formateur : on efface la salle Firebase (au mieux)
 addEventListener("pagehide",()=>{try{if(H&&H.r&&H.r.close)H.r.close()}catch(e){}});
 function renderHostSetup(pre){VIEW="hsetup";
-  const quizzes=Quizzes.list();const src0=pre&&quizzes.some(z=>z.id===pre)?pre:"m102";
+  const quizzes=Quizzes.list();const src0=pre&&quizzes.some(z=>z.id===pre)?pre:(quizzes[0]&&quizzes[0].id);
+  if(!quizzes.length){app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Créer une partie</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="to-ai">✨ Créer un quiz avec l'IA</button></div></div></div>`;
+    bindBar();$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();return}
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
    <button class="back" id="bk">← Retour</button>
    <h2 style="font-size:34px">Créer une partie</h2>
-   <label class="field">Source<select id="s-src"><option value="m102">Cours M102 (intégré)</option>${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===src0?"selected":""}>✨ ${esc(z.title)} (${z.questions.length} q.)</option>`).join("")}</select></label>
-   <div class="field" id="s-partf">Contenu (choisis une ou plusieurs parties)<div class="parts" id="s-part">
-     <button data-v="1" class="on"><b>Partie 1</b><span>Historique</span></button>
-     <button data-v="2" class="on"><b>Partie 2</b><span>Fabrication</span></button>
-     <button data-v="3" class="on"><b>Partie 3</b><span>Préparation des documents</span></button></div></div>
+   <label class="field">Quiz<select id="s-src">${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===src0?"selected":""}>✨ ${esc(z.title)} (${z.questions.length} q.)</option>`).join("")}</select></label>
    <div class="muted" id="s-count" style="font-weight:800"></div>
    <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="0" class="on">⏱ 1 min par question</button><button data-v="1">Selon la question</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
    <div class="err" id="f-err"></div>
    <button class="btn big full" id="go">Ouvrir la salle 🏔️</button></div></div>`;bindBar();
   document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;s.querySelector(".on")?.classList.remove("on");b.classList.add("on")});
-  const pickParts=()=>[...document.querySelectorAll("#s-part .on")].map(b=>b.dataset.v).join("");
   const src=()=>$("#s-src").value;
-  // questions de la source choisie : cours intégré (filtré par parties) ou quiz enregistré
-  const pickQs=()=>{if(src()==="m102"){const ps=pickParts();return PLAY_ORDER.filter(id=>ps.includes(String(QBY[id].part))).map(id=>QBY[id])}
-    const z=Quizzes.get(src());return z?z.questions:[]};
-  const count=()=>{const qs=pickQs();const pv=+$("#s-pace .on").dataset.v,mult=pv||1;$("#s-partf").classList.toggle("hide",src()!=="m102");
-    const min=Math.round(qs.reduce((a,q)=>a+(pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:(src()==="m102"?"Choisis au moins une partie":"Ce quiz est vide");$("#go").disabled=!qs.length};
-  $("#s-part").onclick=e=>{const b=e.target.closest("button");if(!b)return;Snd.tap();b.classList.toggle("on");count()};
+  const pickQs=()=>{const z=Quizzes.get(src());return z?z.questions:[]};
+  const count=()=>{const qs=pickQs();const pv=+$("#s-pace .on").dataset.v,mult=pv||1;
+    const min=Math.round(qs.reduce((a,q)=>a+(pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:"Ce quiz est vide";$("#go").disabled=!qs.length};
   $("#s-src").onchange=count;
   $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
   $("#bk").onclick=renderHome;
-  $("#go").onclick=async()=>{Snd.start();const part=pickParts(),pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME;
-    let sel,title="";
-    if(src()==="m102")sel=PLAY_ORDER.filter(id=>part.includes(String(QBY[id].part)));
-    else{const z=Quizzes.get(src());sel=registerQuiz(z);title=z.title}
+  $("#go").onclick=async()=>{Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME;
+    const z=Quizzes.get(src());const sel=registerQuiz(z),title=z.title;
     $("#go").disabled=true;$("#go").textContent="Ouverture…";
     let code,conn=null,lastErr=null;
     for(let tries=0;tries<4&&!conn;tries++){code=String(1000+Math.floor(Math.random()*9000));
@@ -134,7 +126,7 @@ function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
        <div class="timer"><svg width="96" height="96"><circle cx="48" cy="48" r="42" stroke="#E3ECEF" stroke-width="10" fill="none"/><circle id="tr" cx="48" cy="48" r="42" stroke="#F26B1D" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="0"/></svg><b id="tn"></b></div>
        <div style="width:100%"><div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px"><span>Réponses</span><span id="ac"></span></div><div class="ansbar"><i id="ab" style="width:0"></i></div></div>
        <div class="answered" id="aw"></div>
-       <img class="side-robot" src="${IMG.hero}" alt="">
+       <div class="side-char" aria-hidden="true">${charSVG(randChar(),"think")}</div>
      </div>
    </div></div>`;bindHostBar();
   $("#skip").onclick=()=>e.reveal();hostAnswerCount();
@@ -181,7 +173,7 @@ function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
   const pod=[rk[1],rk[0],rk[2]].map((p,i)=>p?`<div class="pod hid ${["p2","p1","p3"][i]}" data-r="${[2,1,3][i]}"><div class="e">${charSVG(p.av,"happy",i===1?5:0)}</div><div class="nm">${esc(p.n)}</div><div class="blk"><b>${[2,1,3][i]}</b><span>${p.score} pts</span></div></div>`:"").join("");
   const weak=e.qstats.map((s,i)=>({q:QBY[e.sel[i]],r:s&&s.total?s.sum/s.total:0})).sort((a,b)=>a.r-b.r).slice(0,3);
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div style="display:flex;align-items:center;gap:16px"><img src="${IMG.yay}" style="width:110px" alt=""><h1 style="font-size:52px;color:var(--deep)" id="endt">Qui atteint le sommet ?</h1><div style="flex:1"></div><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
+   <div style="display:flex;align-items:center;gap:16px"><div class="end-char" aria-hidden="true">${charSVG(randChar(),"happy",5)}</div><h1 style="font-size:52px;color:var(--deep)" id="endt">Qui atteint le sommet ?</h1><div style="flex:1"></div><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
    <div class="endgrid">
      <div class="card"><div class="podium">${pod}</div>
        <div class="top5" style="margin-top:16px">${rk.slice(3).map((p,i)=>`<div class="row"><span class="rk">${i+4}</span>${avHTML(p.av,34)}<span class="nm">${esc(p.n)} <small>record 🔥${p.best}</small></span><span class="pts">${p.score}</span></div>`).join("")}</div></div>

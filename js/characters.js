@@ -12,6 +12,8 @@ const CHARS={
 };
 const CHAR_IDS=Object.keys(CHARS);
 const HEAT=["#FFF8EE","#FFF0C9","#FFDB94","#FFB063","#FF7A3D","#E3262B"];
+const HEAT_DARK=["#0B0912","#2B2112","#3A2812","#4D2B12","#7A2A12","#9E0F14"]; // mêmes niveaux, en mode sombre
+const heatBg=h=>(document.documentElement.dataset.theme==="dark"?HEAT_DARK:HEAT)[h];
 const HEAT_INK=["#0B2A35","#0B2A35","#0B2A35","#0B2A35","#ffffff","#ffffff"];
 const HEAT_NAME=["","Ça chauffe","Chaud","Brûlant","Incandescent","EN FEU"];
 const heatLvl=s=>Math.max(0,Math.min(5,s|0));

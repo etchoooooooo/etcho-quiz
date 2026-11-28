@@ -2,11 +2,12 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="robots" content="noindex">
 <base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test · Etcho Quiz avec faux PeerJS</title>
-<link rel="icon" href="./assets/logo.webp" type="image/webp">
+<link rel="icon" href="./assets/icons/icon-192.png" type="image/webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/style.css">
@@ -19,7 +20,7 @@
 <!-- Scripts classiques (pas d'ES modules) : l'ordre compte. -->
 <script src="./js/i18n.js"></script>
 <script src="./js/characters.js"></script>
-<script src="./js/data-m102.js"></script>
+<script src="./js/data.js"></script>
 <script src="./js/core.js"></script>
 <script src="./js/mountain.js"></script>
 <script src="./js/firebase.js"></script>

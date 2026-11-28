@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Etcho Quiz · quiz multijoueur en classe</title>
 <meta name="description" content="Etcho Quiz : jeu de quiz multijoueur pour la classe. Le formateur projette, les stagiaires jouent sur leur téléphone. Crée un quiz à partir de n'importe quel cours avec l'IA (ChatGPT, Gemini, Claude).">
@@ -17,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Etcho Quiz : le quiz multijoueur de la classe">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#0E3B4A">
+<meta name="theme-color" content="#2E1065">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/icons/favicon-48.png" type="image/png">
 <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
@@ -36,7 +37,7 @@
 <!-- Scripts classiques (pas d'ES modules) : l'ordre compte. -->
 <script src="./js/i18n.js?v=__V__"></script>
 <script src="./js/characters.js?v=__V__"></script>
-<script src="./js/data-m102.js?v=__V__"></script>
+<script src="./js/data.js?v=__V__"></script>
 <script src="./js/core.js?v=__V__"></script>
 <script src="./js/mountain.js?v=__V__"></script>
 <script src="./js/firebase-config.js?v=__V__"></script>

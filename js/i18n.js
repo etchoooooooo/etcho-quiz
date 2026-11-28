@@ -21,7 +21,9 @@ const AR={
   "Activer ou couper le son":"تشغيل الصوت أو إيقافه","Plein écran":"ملء الشاشة",
   // accueil
   "Grimpe la montagne du":"اصعد جبل","savoir":"المعرفة",
-  "Réponds juste et vite pour grimper plus haut que les autres. Joue sur le cours M102 intégré, ou transforme n'importe quel cours en quiz avec l'IA.":"أجب بسرعة وبشكل صحيح لتصعد أعلى من الآخرين. العب على درس M102 المدمج، أو حوّل أي درس إلى اختبار بالذكاء الاصطناعي.",
+  "Réponds juste et vite pour grimper plus haut que les autres. Transforme n'importe quel cours en quiz avec l'IA, puis joue en classe ou en solo.":"أجب بسرعة وبشكل صحيح لتصعد أعلى من الآخرين. حوّل أي درس إلى اختبار بالذكاء الاصطناعي، ثم العب في القسم أو وحدك.",
+  "Aucun quiz pour l'instant":"لا يوجد اختبار بعد","Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.":"أنشئ أول اختبار لك من أي درس: سيظهر هنا.",
+  "Mode sombre":"الوضع الداكن","Mode clair":"الوضع الفاتح","Changer de personnage":"تغيير الشخصية",
   "Je suis stagiaire":"أنا متدرّب","Rejoindre une partie avec le code du formateur":"انضم إلى لعبة برمز الأستاذ","Je suis formateur":"أنا أستاذ",
   "Créer une partie et l'afficher au vidéoprojecteur":"أنشئ لعبة واعرضها على جهاز العرض","S'entraîner contre 3 robots":"تدرّب ضد 3 روبوتات",
   "Transformer n'importe quel cours en quiz jouable":"حوّل أي درس إلى اختبار قابل للعب","Connexion au mode multijoueur…":"جارٍ الاتصال بوضع اللعب الجماعي…",

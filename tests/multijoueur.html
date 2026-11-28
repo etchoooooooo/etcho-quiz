@@ -14,7 +14,7 @@ pre{background:#fff;color:#0B2A35;border-radius:10px;padding:10px;max-height:300
 </style>
 </head>
 <body>
-<h1>Test multijoueur (ajoute <code>?m102</code> à l'adresse pour tester le cours intégré) : un hôte et deux élèves reliés par un faux PeerJS (BroadcastChannel). Le quiz de l'hôte vient de <code>exemple-quiz.json</code>.</h1>
+<h1>Test multijoueur : un hôte et deux élèves reliés par un faux PeerJS (BroadcastChannel). Le quiz de l'hôte vient de <code>exemple-quiz.json</code>.</h1>
 <div class="row"><iframe id="h" src="jeu-mock.html"></iframe><iframe id="p1" src="jeu-mock.html"></iframe><iframe id="p2" src="jeu-mock.html"></iframe></div>
 <h1 id="verdict">⏳ Test en cours…</h1>
 <pre id="out"></pre>
@@ -38,7 +38,7 @@ const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+ms
   // hôte : configuration avec la source = le quiz
   if(M102){G("h",`renderHostSetup();document.querySelector('#s-part [data-v="2"]').click();document.querySelector('#s-part [data-v="3"]').click()`)}else G("h",`renderHostSetup(${JSON.stringify(rep.id)})`);
   if(!M102){check(G("h",`document.getElementById("s-src").value`)===rep.id,"sélecteur Source présélectionné sur le quiz");
-  check(G("h",`document.getElementById("s-partf").classList.contains("hide")`),"choix des parties 1/2/3 masqués pour un quiz IA")}
+  check(G("h",`!document.getElementById("s-part")`),"plus de choix de parties (cours M102 retiré)")}
   log("Hôte : "+G("h",`document.getElementById("s-count").textContent`));
   G("h",`document.getElementById("go").click()`);
   const code=await until(()=>G("h","H&&H.code"),"ouverture de la salle");

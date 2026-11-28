@@ -1,11 +1,10 @@
 # Etcho Quiz
 
-Jeu de quiz multijoueur pour la classe (OFPPT). Le cours M102 « La chaîne graphique » est intégré, et l'Atelier IA permet d'en créer d'autres.
+Jeu de quiz multijoueur pour la classe. Les quiz sont créés à partir de n'importe quel cours avec l'Atelier IA.
 Le formateur ouvre une salle sur le vidéoprojecteur, les stagiaires rejoignent avec un code à 4 chiffres depuis leur téléphone (connexion pair-à-pair avec PeerJS).
 
-- **Cours M102 intégré** : 35 questions (parties 1, 2 et 3).
 - **Atelier IA** : transforme n'importe quel cours (PowerPoint, PDF, Word ou texte) en quiz jouable avec ChatGPT, Gemini ou Claude, sans clé API.
-- **Entraînement solo** contre 3 robots, sur le cours M102 ou sur tes quiz.
+- **Entraînement solo** contre 3 robots, sur tes quiz.
 
 Le site est 100 % statique : pas de serveur à gérer, pas d'étape de compilation. Firebase (optionnel) rend le multijoueur plus fiable et sauvegarde les quiz en ligne.
 
@@ -94,7 +93,7 @@ Double-clique sur `index.html` : le mode solo et l'Atelier IA fonctionnent (sauf
 index.html          squelette de la page
 css/style.css       styles
 js/characters.js    personnages, chaleur de série
-js/data-m102.js     cours M102 intégré (questions) et images
+js/data.js          libellés des types de question, icône
 js/core.js          outils, sons, confettis, correction, coffres, moteur de jeu
 js/mountain.js      montagne animée
 js/firebase-config.js  configuration Firebase (à remplir)
@@ -117,7 +116,7 @@ tests/              quiz d'exemple, test multijoueur (faux PeerJS), fichiers de 
 
 Servis depuis un serveur local (par ex. `npx serve ..` depuis ce dossier, puis ouvre le sous-dossier du jeu) :
 
-- `tests/multijoueur.html` : simule 1 formateur + 2 stagiaires sur le quiz `tests/exemple-quiz.json` et vérifie que les questions arrivent bien chez les stagiaires. Ajoute `?m102` à l'adresse pour tester le cours intégré.
+- `tests/multijoueur.html` : simule 1 formateur + 2 stagiaires sur le quiz `tests/exemple-quiz.json` et vérifie que les questions arrivent bien chez les stagiaires.
 - `tests/exemple-quiz.json` : contient tous les types générables par l'IA + 1 question volontairement cassée (l'import doit dire « 9 questions importées, 1 ignorée »).
 - `tests/exemple-cours.pptx`, `.pdf`, `.docx` : à déposer dans l'Atelier IA pour tester la lecture des fichiers.
 
