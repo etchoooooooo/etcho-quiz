@@ -7,10 +7,14 @@ const PEER_PREFIX="etcho-quiz-";
   try{NET.room=window.claude&&window.claude.use?await window.claude.use("room"):null}catch(e){NET.room=null}
   if(NET.room)NET.status="ok";
   else{ // version hébergée : Firebase si configuré (js/firebase-config.js), sinon pair-à-pair avec PeerJS
-    let fbOk=false;
     if(typeof FIREBASE_CONFIG!=="undefined"&&FIREBASE_CONFIG){
-      try{fbOk=await Promise.race([FB.init(),new Promise(r=>setTimeout(()=>r(false),12000))])}catch(e){console.warn("Firebase indisponible, repli sur PeerJS",e);fbOk=false}}
-    if(fbOk)NET.status="fb";
+      // Firebase configuré : pas de repli sur PeerJS, sinon un téléphone lent pourrait se retrouver
+      // sur un autre transport que le formateur. On réessaie (réseau d'école lent) avant d'abandonner.
+      let fbOk=false;
+      for(let t=0;t<3&&!fbOk;t++){
+        try{fbOk=await Promise.race([FB.init(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("délai dépassé")),45000))])}
+        catch(e){console.warn("Firebase : tentative "+(t+1)+" échouée",e);await new Promise(r=>setTimeout(r,2000))}}
+      NET.status=fbOk?"fb":"none"}
     else{for(let i=0;i<60&&!window.Peer;i++)await new Promise(r=>setTimeout(r,100));
       NET.status=window.Peer?"peer":"none"}}
   if(VIEW==="home"&&typeof renderHome==="function")renderHome()})();
