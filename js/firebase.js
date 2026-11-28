@@ -37,7 +37,7 @@ async function fbHostRoom(code){
   const uid=FB.playUid,base=FB.play.database().ref("rooms/"+code);
   const res=await base.child("host").transaction(cur=>{if(cur&&cur.uid!==uid&&cur.at>Date.now()-ROOM_TTL)return;return {uid,at:Date.now()}});
   if(!res.committed)throw {type:"unavailable-id"};
-  await Promise.all([base.child("p").remove(),base.child("st").remove(),base.child("img").remove()]).catch(()=>{});
+  await Promise.all([base.child("p").remove(),base.child("st").remove()]).catch(()=>{});
   const pres=new Map(),ph=[];
   const snap=()=>[...pres.entries()].map(([id,p])=>({peer:id,by:null,isMe:false,sameTab:false,kind:"viewer",guest:false,presence:p,updatedAt:now()}));
   base.child("p").on("value",s=>{const v=s.val()||{};const next=new Map();
@@ -49,13 +49,13 @@ async function fbHostRoom(code){
   let last="",lastAt=0;
   return {
     // l'hôte réémet l'état chaque seconde : on n'écrit que s'il a changé (ou toutes les 5 s pour recaler les chronos)
-    emit:async(topic,data)=>{if(topic==="img"){await base.child("img").set(JSON.stringify(data));return}if(topic!=="st")return;const str=JSON.stringify(data);const key=str.replace(/"left":\d+,/,"");
+    emit:async(topic,data)=>{if(topic!=="st")return;const str=JSON.stringify(data);const key=str.replace(/"left":\d+,/,"");
       if(key===last&&now()-lastAt<5000)return;last=key;lastAt=now();await base.child("st").set(str)},
     on:()=>()=>{},presence:async()=>{},peers:snap,onPeers:f=>{ph.push(f);return()=>{}},join:async()=>{throw 0},
     connected:()=>FB.online,
     // fin de partie : on efface la salle (prénoms, réponses, état) et on libère le code
     close:async()=>{clearInterval(hb);base.child("p").off();
-      await Promise.all([base.child("st").remove(),base.child("p").remove(),base.child("img").remove()]).catch(()=>{});await base.child("host").remove().catch(()=>{})}}}
+      await Promise.all([base.child("st").remove(),base.child("p").remove()]).catch(()=>{});await base.child("host").remove().catch(()=>{})}}}
 
 /* ---------- salle de l'élève : même forme que peerPlayerRoom ---------- */
 async function fbPlayerRoom(code){
@@ -64,8 +64,6 @@ async function fbPlayerRoom(code){
   if(!h||!(h.at>Date.now()-ROOM_TTL))throw {type:"nogame"};
   const meRef=base.child("p/"+uid);let my={};const th={},ph=[];
   const me=()=>[{peer:uid,by:null,isMe:true,sameTab:true,kind:"viewer",guest:false,presence:my,updatedAt:now()}];
-  base.child("img").on("value",s=>{const v=s.val();if(typeof v!=="string")return;let d;try{d=JSON.parse(v)}catch(e){return}
-    (th.img||[]).forEach(f=>{try{f({topic:"img",data:d,peer:"host",isMe:false})}catch(e){}})});
   base.child("st").on("value",s=>{const v=s.val();if(typeof v!=="string")return;let d;try{d=JSON.parse(v)}catch(e){return}
     (th.st||[]).forEach(f=>{try{f({topic:"st",data:d,peer:"host",isMe:false})}catch(e){}})});
   // à chaque (re)connexion : la présence disparaît si l'élève ferme la page, puis on la réécrit

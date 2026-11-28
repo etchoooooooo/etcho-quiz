@@ -8,8 +8,6 @@ async function startPlayer(prof){
   let conn,why="";try{conn=await openGameRoom(prof.code)}catch(e){conn=null;why=e&&e.type}
   if(!conn||!conn.r){$("#f-err").textContent=why==="nogame"?"Aucune partie ouverte avec ce code. Vérifie le code affiché au tableau.":"Connexion impossible. Vérifie Internet et réessaie.";$("#go").disabled=false;$("#go").textContent="C'est parti !";return}
   P={mode:"net",prof,code:prof.code,r:conn.r,filter:conn.filter,me:null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
-  P.img={};P.r.on("img",msg=>{const d=msg.data;if(!d||typeof d.d!=="string")return;P.img[d.k]=d.d;
-    const el=$("#qimg");if(el&&+el.dataset.k===+d.k){el.src=d.d;el.classList.remove("hide")}});
   P.r.on("st",msg=>{const d=msg.data;if(!d||d.v!==3||d.c!==P.code)return;onPlayerState(d)});
   P.r.onPeers(ch=>{const m=ch.peers.find(p=>p.isMe&&p.sameTab);if(m)P.me=m.peer});
   pushPresence();
@@ -101,9 +99,6 @@ function timerLoop(sel,onEnd){const T=P.st.T*1000;let warned=-1,said=false;
     if(s<=5&&s>0&&s!==warned){warned=s;Snd.tick();if(!said){said=true;buddySay(pick(LINES.fast),"think")}}
     if(P.deadline-now()<=0){onEnd();return}requestAnimationFrame(f)})()}
 
-// image de la question : directe (solo) ou reçue à part (partie en classe)
-function qImgHTML(q,st,small){const src=q.img||(q.im&&P.img&&P.img[st.seq]);if(!q.img&&!q.im)return "";
-  return `<img class="qimg${small?" small":""}${src?"":" hide"}" ${small?"":"id=\"qimg\""} data-k="${st.seq}" ${src?`src="${esc(src)}"`:""} alt="">`}
 function renderPlayerQuestion(st){VIEW="pq";const q=qOf(st);
   const pre=Math.max(0,st.left-st.T*1000);if(pre>=500)countdown(pre);else banner(`Question ${st.qi+1}`);
   let answered=false,usedJoker=false;const shown=now()+Math.max(pre,300);
@@ -114,7 +109,7 @@ function renderPlayerQuestion(st){VIEW="pq";const q=qOf(st);
    <div class="pmeta"><span>Question ${st.qi+1}/${st.n} · ${TYPELABEL[q.type]}</span><span id="p-left"></span></div>
    <div class="ptimer"><i id="p-bar"></i></div>
    <div class="qtop">${buddy(h>=3?"fire":"idle",line,"s",h)}<div class="qside">${heatMeter(h)}${f&2?`<span class="pw">🚀 ×${jet||2} si tu réponds juste</span>`:""}${f&1?'<span class="pw">🛡️ Protégé</span>':""}<button class="joker hide" id="jk">💡 Joker <small>×${jokers}</small></button></div></div>
-   <div class="pq">${esc(q.q)}</div>${q.hint?`<div class="hintline">${esc(q.hint)}</div>`:""}${qImgHTML(q,st)}
+   <div class="pq">${esc(q.q)}</div>${q.hint?`<div class="hintline">${esc(q.hint)}</div>`:""}
    <div id="widget"></div></div>`;bindBar();
   // musique seulement en solo (en classe, elle passe sur le vidéoprojecteur, pas sur 25 téléphones)
   if(P.mode==="solo")Music.start(()=>{const T=P.st.T*1000,left=Math.max(0,Math.min(T,P.deadline-now()));return {f:1-left/T,left:left/1000}});
@@ -165,7 +160,7 @@ function renderPlayerReveal(st){VIEW="prev";const q=qOf(st);const r=myRow(st);
     <div id="chest"></div>
     <div id="pm"></div>
     ${reactBar()}
-    <details class="corr" ${ok===2?"":"open"}><summary>Voir la correction</summary>${qImgHTML(q,st,true)}${answerHTML(q,answered?mineRaw:undefined)}${explainHTML(q)}</details>
+    <details class="corr" ${ok===2?"":"open"}><summary>Voir la correction</summary>${answerHTML(q,answered?mineRaw:undefined)}${explainHTML(q)}</details>
     ${P.mode==="solo"?`<button class="btn big full" id="nx">${st.qi+1>=st.n?"Voir le classement 🏁":"Question suivante ▶"}</button>`:`<p class="muted center" style="font-weight:800;flex:0">Regarde l'écran : la montagne bouge !</p>`}
   </div>`;bindBar();bindReacts();
   if(lost&&prevHeat>=2){document.body.classList.add("cooling");setTimeout(()=>document.body.classList.remove("cooling"),1600)}

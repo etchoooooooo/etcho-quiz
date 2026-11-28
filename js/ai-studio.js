@@ -43,8 +43,6 @@ function normQ(r,opt={}){
   q.hint=aiStr(r.hint,160)||AI_HINT[type];
   q.ex=aiStr(r.ex,700);
   const sl=Math.round(aiNum(r.sl));if(isFinite(sl)&&sl>0)q.sl=sl;
-  const img=typeof r.img==="string"?r.img.trim():"";
-  if((/^data:image\/(png|jpe?g|webp|gif);base64,/.test(img)&&img.length<900000)||(/^https:\/\/\S+$/.test(img)&&img.length<2000))q.img=img;
   const L=type+" : ";
   switch(type){
     case "mcq":{const opts=(Array.isArray(r.opts)?r.opts:[]).map(o=>aiStr(o,160)).filter(Boolean);
@@ -207,7 +205,7 @@ function buildPrompt(o){
   const used=new Set(dist.flatMap(d=>d.k==="numslider"?["num","slider"].filter(t=>o.types.has(t)):[d.k]));
   const title=aiStr(o.title,80).replace(/"/g,"'")||"Quiz";
   return `Tu es concepteur de quiz pédagogiques pour un jeu en classe (formation professionnelle).
-À partir du COURS ci-dessous, crée un quiz de ${o.n} questions en français, niveau ${o.level}.
+À partir du COURS ci-dessous, crée un quiz de ${o.n} questions ${o.lang==="ar"?"EN ARABE (arabe standard, الفصحى)":"en français"}, niveau ${o.level}.${o.lang==="ar"?"\nLANGUE : tous les textes (questions, choix, affirmations, cartes, catégories, paires, explications, paragraphe et mots de « errtext ») sont en arabe standard, même si le cours est en français. Seuls les noms des clés JSON et les valeurs de « type » restent tels quels.":""}
 
 FORMAT DE SORTIE (TRÈS IMPORTANT)
 - Réponds UNIQUEMENT avec un JSON valide, placé dans UN SEUL bloc de code \`\`\`json … \`\`\`, sans aucun texte avant ou après.
@@ -276,7 +274,7 @@ async function extractFile(file){const ext=(file.name.split(".").pop()||"").toLo
   throw new Error(ext==="ppt"||ext==="doc"?"ancien format : enregistre-le en ."+ext+"x":"format non pris en charge");}
 
 /* ================= ÉCRAN DE L'ATELIER ================= */
-const AS={course:"",cut:false,fname:"",title:"",n:15,level:"moyen",types:new Set(AI_TYPES),prompt:"",copied:false,resp:"",
+const AS={course:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_TYPES),prompt:"",copied:false,resp:"",
   draft:null,report:null,saved:false,editing:-1,confirmDel:null,say:null};
 const AS_STEPS=["Le cours","Réglages","Consigne","Réponse","Aperçu"];
 function asAv(){const a=ls.get("m102av");return CHARS[a]?a:"pixel"}
@@ -303,6 +301,7 @@ function renderStudio(){VIEW="studio";applyHeat0();
        <label class="field">Titre du quiz<input id="as-title" maxlength="80" placeholder="ex : Les supports d'impression" value="${esc(AS.title)}"></label>
        <div class="field">Nombre de questions<div class="seg" id="as-n">${[10,15,20].map(n=>`<button data-v="${n}" class="${AS.n===n?"on":""}">${n}</button>`).join("")}</div></div>
        <div class="field">Niveau<div class="seg" id="as-lvl">${["facile","moyen","difficile"].map(l=>`<button data-v="${l}" class="${AS.level===l?"on":""}">${l[0].toUpperCase()+l.slice(1)}</button>`).join("")}</div></div>
+       <div class="field">Langue du quiz<div class="seg" id="as-qlang">${[["fr","Français"],["ar","العربية"]].map(([v,l])=>`<button data-v="${v}" class="${AS.qlang===v?"on":""}">${l}</button>`).join("")}</div></div>
      </div>
      <div class="field" style="margin-top:12px">Types de questions à inclure<div class="tchips" id="as-types">${ty}</div></div>
      <div class="as-meta" id="as-dist"></div></section>
@@ -338,6 +337,8 @@ function renderStudio(){VIEW="studio";applyHeat0();
   $("#as-title").oninput=e=>{AS.title=e.target.value};
   $("#as-n").onclick=e=>{const b=e.target.closest("button");if(!b)return;Snd.tap();AS.n=+b.dataset.v;asSeg("#as-n",b);asDistMeta()};
   $("#as-lvl").onclick=e=>{const b=e.target.closest("button");if(!b)return;Snd.tap();AS.level=b.dataset.v;asSeg("#as-lvl",b)};
+  $("#as-qlang").onclick=e=>{const b=e.target.closest("button");if(!b)return;Snd.tap();AS.qlang=b.dataset.v;asSeg("#as-qlang",b);asDistMeta();
+    if(AS.qlang==="ar")asSay("Mzyan ! L'IA écrira tout le quiz en arabe 👌","happy")};
   $("#as-types").onclick=e=>{const b=e.target.closest(".tchip");if(!b)return;Snd.tap();const t=b.dataset.t;
     if(AS.types.has(t)){if(AS.types.size===1){asSay("Garde au moins un type de question, sinon pas de quiz 😅","think");return}AS.types.delete(t)}else AS.types.add(t);
     b.classList.toggle("on",AS.types.has(t));asDistMeta();asDrawStepper()};
@@ -355,8 +356,11 @@ function asSetCourse(t){t=String(t||"").replace(/\r\n?/g,"\n").replace(/\n{3,}/g
 function asCourseMeta(){const m=$("#as-cmeta");if(!m)return;const n=AS.course.length;
   m.className="as-meta"+(AS.cut?" warn":"");
   m.innerHTML=(AS.fname?`📄 ${esc(AS.fname)} · `:"")+`${n.toLocaleString("fr-FR")} caractères`+(AS.cut?` · ⚠️ Cours trop long : seuls les ${AI_MAXC.toLocaleString("fr-FR")} premiers caractères sont gardés.`:"")+(n&&n<40?" · un peu court pour faire un quiz…":"")}
-function asDistMeta(){const m=$("#as-dist");if(!m)return;const d=aiDistribution(AS.n,AS.types);
-  m.textContent="Répartition demandée : "+d.map(x=>`${x.c} ${x.label}`).join(" · ")}
+// types réellement demandés à l'IA : « Mot mystère » impossible en arabe (lettres latines A-Z)
+function asTypes(){const t=new Set(AS.types);if(AS.qlang==="ar")t.delete("word");return t}
+function asDistMeta(){const m=$("#as-dist");if(!m)return;const d=aiDistribution(AS.n,asTypes());
+  document.querySelectorAll("#as-types .tchip").forEach(c=>c.classList.toggle("off",AS.qlang==="ar"&&c.dataset.t==="word"));
+  m.textContent=(d.length?"Répartition demandée : "+d.map(x=>`${x.c} ${x.label}`).join(" · "):"Choisis au moins un type de question")+(AS.qlang==="ar"&&AS.types.has("word")?" · « Mot mystère » n'est pas proposé en arabe (lettres latines)":"")}
 async function asLoadFile(file){Snd.tap();AS.fname=file.name;const m=$("#as-cmeta");if(m){m.className="as-meta";m.textContent="⏳ Lecture de « "+file.name+" »…"}
   asSay("Je lis ton fichier… chwiya sbar ⏳","think");
   try{const t=await extractFile(file);if(!t||!t.trim())throw new Error("aucun texte trouvé (fichier scanné ?)");
@@ -368,7 +372,8 @@ async function asLoadFile(file){Snd.tap();AS.fname=file.name;const m=$("#as-cmet
     asSay("Ma3lich, je n'arrive pas à lire ce fichier. Copie-colle le texte du cours ici.","sad")}}
 async function asCopyPrompt(){const err=$("#as-cerr");err.textContent="";
   if(AS.course.trim().length<40){err.textContent="Ajoute d'abord le cours (étape 1).";asSay("Il me faut le cours d'abord 😉","think");$("#as-s1").scrollIntoView({behavior:"smooth"});return}
-  AS.prompt=buildPrompt({course:AS.course,title:AS.title||"Quiz",n:AS.n,level:AS.level,types:AS.types});
+  if(!asTypes().size){err.textContent="Choisis au moins un type de question utilisable dans cette langue.";return}
+  AS.prompt=buildPrompt({course:AS.course,title:AS.title||"Quiz",n:AS.n,level:AS.level,types:asTypes(),lang:AS.qlang});
   let ok=false;try{await navigator.clipboard.writeText(AS.prompt);ok=true}catch(e){ok=false}
   const fb=$("#as-pfall");
   if(ok){Snd.good();AS.copied=true;fb.innerHTML=`<div class="as-ok">✔ Consigne copiée (${AS.prompt.length.toLocaleString("fr-FR")} caractères). Colle-la dans le chatbot avec Ctrl+V.</div>`;
@@ -424,13 +429,12 @@ function editHTML(q){const d=EDIT[q.type];
     <label>Question<textarea data-f="q" rows="2">${esc(q.q)}</textarea></label>
     ${f?`<div class="qc-row">${f}</div>`:""}
     ${d.lines?`<label>${esc(d.lines[0])}<textarea data-f="_lines" rows="${Math.max(3,d.lines[1](q).split("\n").length+1)}">${esc(d.lines[1](q))}</textarea></label>`:""}
-    <div class="qc-img"><span class="qc-imgprev">${q.img?`<img src="${esc(q.img)}" alt="">`:""}</span><label class="sbtn" style="cursor:pointer">🖼 ${q.img?"Changer l'image":"Ajouter une image"}<input type="file" accept="image/*" hidden data-imgfile></label>${q.img?`<button class="sbtn" type="button" data-act="imgdel">Retirer l'image</button>`:""}<input type="hidden" data-f="img" value="${esc(q.img||"")}"></div>
     <label>Explication<textarea data-f="ex" rows="2">${esc(q.ex||"")}</textarea></label>
     <div class="qc-row"><label>Durée (s)<input data-f="t" type="number" min="10" max="180" value="${esc(q.t)}"></label><label>Diapo / page<input data-f="sl" type="number" min="1" value="${esc(q.sl||"")}"></label></div>
     <div class="err" data-f="_err"></div>
     <div class="as-actions"><button class="btn teal" data-act="esave">✔ Enregistrer la question</button><button class="btn ghost" data-act="ecancel">Annuler</button></div></div>`}
 function readEdit(card,q){const d=EDIT[q.type];const g=k=>{const e=card.querySelector(`[data-f="${k}"]`);return e?e.value:""};
-  const r={type:q.type,q:g("q"),ex:g("ex"),t:g("t"),sl:g("sl"),hint:q.hint,img:g("img")};
+  const r={type:q.type,q:g("q"),ex:g("ex"),t:g("t"),sl:g("sl"),hint:q.hint};
   for(const [k,,,set] of (d.fields||[])){if(set)set(g(k),r);else r[k]=g(k)}
   if(d.lines)d.lines[2](g("_lines").split("\n").map(x=>x.trim()).filter(Boolean),r);
   return normQ(r,{shuffle:false})}
@@ -442,18 +446,13 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
    <div class="qcards">${z.questions.map((q,i)=>`<div class="qcard" data-i="${i}">
      <div class="qc-top"><span class="qc-n">${i+1}</span><span class="tybadge">${esc(TYPELABEL[q.type])}</span><span class="as-meta">${q.t} s${q.sl?` · diapo ${q.sl}`:""}</span>
        <span class="qc-btns"><button data-act="edit" title="Modifier">✏️</button><button data-act="up" title="Monter" ${i?"":"disabled"}>⬆</button><button data-act="down" title="Descendre" ${i<z.questions.length-1?"":"disabled"}>⬇</button><button data-act="del" title="Supprimer">🗑</button></span></div>
-     ${AS.editing===i?editHTML(q):`${q.img?`<img class="qc-thumb" src="${esc(q.img)}" alt="">`:""}<div class="qc-q">${esc(q.q)}</div><div class="qc-a">${qSummary(q)}</div>${q.ex?`<div class="qc-a">💡 ${esc(q.ex)}</div>`:""}`}
+     ${AS.editing===i?editHTML(q):`<div class="qc-q">${esc(q.q)}</div><div class="qc-a">${qSummary(q)}</div>${q.ex?`<div class="qc-a">💡 ${esc(q.ex)}</div>`:""}`}
    </div>`).join("")}</div>
    <div class="as-actions as-bottom"><button class="btn ghost" id="as-solo" ${z.questions.length?"":"disabled"}>▶ Tester en solo</button><button class="btn teal" id="as-save">💾 Enregistrer</button><button class="btn" id="as-host" ${multi&&z.questions.length?"":"disabled"}>🏔️ Lancer une partie</button></div>
    ${multi?"":`<div class="as-meta">Le mode multijoueur n'est pas disponible ici (pas de connexion) : le test en solo marche partout.</div>`}`;
-  // image choisie : réduite (900 px max, JPEG) avant d'être gardée dans le quiz
-  box.querySelectorAll("[data-imgfile]").forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];inp.value="";if(!f)return;const card=inp.closest(".qcard");
-    try{const d=await imgToDataURL(f);card.querySelector('[data-f="img"]').value=d;card.querySelector(".qc-imgprev").innerHTML=`<img src="${d}" alt="">`}
-    catch(e){toast("Image illisible")}});
   $("#as-dtitle").oninput=e=>{z.title=e.target.value.slice(0,80)||"Quiz IA";AS.saved=false};
   box.querySelector(".qcards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const card=b.closest(".qcard");const i=+card.dataset.i;const qs=z.questions;Snd.tap();
     const act=b.dataset.act;
-    if(act==="imgdel"){card.querySelector('[data-f="img"]').value="";card.querySelector(".qc-imgprev").innerHTML="";b.remove();return}
     if(act==="edit"){AS.editing=AS.editing===i?-1:i}
     else if(act==="ecancel"){AS.editing=-1}
     else if(act==="esave"){try{const nq=readEdit(card,qs[i]);qs[i]=nq;reId(z);AS.editing=-1;AS.saved=false;asSay("Question modifiée, top !","happy")}
@@ -470,10 +469,6 @@ function asSaveDraft(){const z=AS.draft;if(!z)return;reId(z);
   if(!Quizzes.upsert(z)){toast("Impossible d'enregistrer : la mémoire du navigateur est pleine ou bloquée.",4000);return}
   AS.saved=true;asDrawPreview();asDrawMine();asDrawStepper()}
 
-function imgToDataURL(file,max=900){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-    const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",.8))};
-  im.onerror=()=>{URL.revokeObjectURL(u);rej("image illisible")};im.src=u})}
 
 /* ---------- partage d'un quiz par lien (Firebase : shared/{id}) ---------- */
 const qhash=z=>{let h=5381;const s=JSON.stringify([z.title,z.questions]);for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36)};

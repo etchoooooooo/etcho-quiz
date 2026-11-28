@@ -131,7 +131,8 @@ const AR={
   "Choisissez votre prénom et votre grimpeur":"اختاروا اسمكم وشخصيتكم","QR code pour rejoindre la partie":"رمز QR للانضمام إلى اللعبة",
   "🔗 Partager":"🔗 مشاركة","📋 Copier":"📋 نسخ","Partager…":"مشاركة…","Lien copié ✔":"نُسخ الرابط ✔","📥 Quiz partagé avec toi":"📥 اختبار شاركه معك أحدهم",
   "Ajouter à mes quiz":"أضفه إلى اختباراتي","Ignorer":"تجاهل","Quiz ajouté à « Mes quiz » ✔":"أُضيف الاختبار إلى «اختباراتي» ✔","Lien de partage":"رابط المشاركة",
-  "🖼 Ajouter une image":"🖼 إضافة صورة","🖼 Changer l'image":"🖼 تغيير الصورة","Retirer l'image":"إزالة الصورة",
+  "Langue du quiz":"لغة الاختبار","Français":"الفرنسية","Choisis au moins un type de question":"اختر نوعًا واحدًا على الأقل من الأسئلة",
+  "Choisis au moins un type de question utilisable dans cette langue.":"اختر نوعًا واحدًا على الأقل يناسب هذه اللغة.",
   // personnages
   "Goutte":"قطرة","Pixel":"بكسل","Crayon":"قلم","Bulle":"فقاعة","Rouleau":"أسطوانة","Feuille":"ورقة","Kéo":"كيو","Tampon":"ختم",
   "Une goutte d'encre cyan, rapide comme l'éclair":"قطرة حبر زرقاء، سريعة كالبرق","Un petit robot qui adore les calculs":"روبوت صغير يحب الحساب",
@@ -180,7 +181,7 @@ const AR_PAT=[
   [/^(\d+) questions? importées?(.*)$/,(m,a,b)=>`استُورد ${a} سؤال${b?" "+b:""}`],
   [/^(\d+) questions · (.+)$/,(m,a,b)=>`${a} سؤال · ${b}`],
   [/^(\d[\d\s ]*) caractères(.*)$/,(m,a,b)=>`${a} حرف${b?" "+b:""}`],
-  [/^Répartition demandée : (.+)$/,(m,a)=>`التوزيع المطلوب: ${a}`],
+  [/^Répartition demandée : (.+?)( · « Mot mystère » n'est pas proposé en arabe \(lettres latines\))?$/,(m,a,b)=>`التوزيع المطلوب: ${a}${b?" · «الكلمة الغامضة» غير متاحة بالعربية (حروف لاتينية)":""}`],
   [/^🔥 (\d+) · (.+)$/,(m,a,b)=>`🔥 ${a} · ${trAr(b)||b}`],
   // fil des événements (coffres) : un emoji peut précéder le message
   [/^(\S+ )?(.+?) trouve une pépite : \+(\d+)$/,(m,e,a,v)=>`${e||""}${a} وجد قطعة ذهب: +${v}`],

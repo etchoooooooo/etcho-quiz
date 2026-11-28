@@ -39,7 +39,7 @@ function startHost(code,sel,mult,conn,title,fixT,teams){
   H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0,teams:teams||0};
   newEngine();
   H.r.presence({r:"h",c:code}).catch(()=>{});
-  H.r.onPeers(ch=>{syncPeers(ch.peers);if(ch.joined.length){emitState();emitImg()}});
+  H.r.onPeers(ch=>{syncPeers(ch.peers);if(ch.joined.length)emitState()});
   H.iv=setInterval(()=>{H.engine.tick();syncPeers(H.r.peers());emitState();hostTick()},1000);
   renderHostLobby();
 }
@@ -48,10 +48,8 @@ const joinURL=()=>location.origin+location.pathname+"?code="+H.code;
 async function drawJoinQR(){const box=$("#qr");if(!box)return;
   try{if(!window.qrcode)await loadScriptOnce(["https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
     const q=qrcode(0,"M");q.addData(joinURL());q.make();if($("#qr")===box)box.innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){box.remove()}}
-// image de la question : envoyée à part (une seule fois), pas dans l'état répété chaque seconde
-function emitImg(){if(!H||!H.engine||H.engine.ph!=="q")return;const q=H.engine.q();if(q&&q.img)H.r.emit("img",{k:H.engine.seq,d:q.img}).catch(()=>{})}
 function newEngine(){const e=new Engine(H.sel,H.mult,H.code);e.fixT=H.fixT||0;e.teams=H.teams||0;H.engine=e;H.evSeen=0;
-  e.onChange=k=>{if(k==="phase"){emitState();emitImg();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}};
+  e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}};
   if(H.r)syncPeers(H.r.peers())}
 function syncPeers(peers){const e=H.engine;const present=new Set();
   for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
@@ -129,7 +127,6 @@ function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
    <div class="hq">
      <div class="card" style="display:flex;flex-direction:column;gap:18px">
        <div><div class="qtext">${esc(q.q)}</div>${q.hint?`<div class="qhint">${esc(q.hint)}</div>`:""}</div>
-       ${q.img?`<img class="qimg big" src="${esc(q.img)}" alt="">`:""}
        ${hostPreview(q)}
      </div>
      <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:16px">
@@ -165,7 +162,7 @@ function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.q
    <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${rate} % de réussite</span><span class="qtag" style="background:var(--orange)" id="cc"></span><div style="flex:1"></div><button class="btn big" id="nx">${e.qi+1>=e.sel.length?"Podium final 🏁":"Question suivante ▶"}</button></div>
    <div class="hr">
      <div class="card" style="display:flex;flex-direction:column;gap:14px">
-       <div class="qtext" style="font-size:clamp(22px,2.2vw,32px)">${esc(q.q)}</div>${q.img?`<img class="qimg" src="${esc(q.img)}" alt="">`:""}
+       <div class="qtext" style="font-size:clamp(22px,2.2vw,32px)">${esc(q.q)}</div>
        ${hostAnswerDetail(q,st)}
        ${explainHTML(q)}
      </div>

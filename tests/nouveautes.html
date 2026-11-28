@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<title>Test · équipes, images, résultats, QR</title>
+<title>Test · équipes, résultats, QR</title>
 <style>body{font-family:system-ui,sans-serif;margin:0;padding:10px;background:#2E1065;color:#fff}h1{font-size:18px;margin:0 0 8px}
 .row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}iframe{width:100%;height:520px;border:0;border-radius:10px;background:#fff}
 pre{background:#fff;color:#1F1235;border-radius:10px;padding:10px;max-height:300px;overflow:auto;font-size:12px;white-space:pre-wrap}.ok{color:#15803D}.ko{color:#B91C1C}</style>
 </head>
 <body>
-<h1>Test des nouveautés : mode 2 équipes, image dans la question 1, résultats + export Excel, QR code. (<code>?fb</code> = vraie base Firebase, en local seulement)</h1>
+<h1>Test des nouveautés : mode 2 équipes, résultats + export Excel, QR code. (<code>?fb</code> = vraie base Firebase, en local seulement)</h1>
 <div class="row"><iframe id="h"></iframe><iframe id="p1"></iframe><iframe id="p2"></iframe></div>
 <h1 id="verdict">⏳ Test en cours…</h1><pre id="out"></pre>
 <script>
@@ -24,11 +24,7 @@ const W=id=>document.getElementById(id).contentWindow,G=(id,x)=>W(id).eval(x);co
   const net=FBMODE?"fb":"peer";for(const id of ["h","p1","p2"])await until(()=>W(id).document.readyState==="complete"&&G(id,"NET.status")===net,"chargement "+id,40000);
   log("3 pages prêtes, transport = "+net);
   W("h").__txt=await (await fetch("exemple-quiz.json")).text();
-  // quiz d'exemple + une petite image (dessinée) sur la question 1
-  const id=G("h",`(()=>{localStorage.removeItem("m102_quizzes");localStorage.removeItem("etcho_results");const {quiz}=buildQuiz(aiParse(window.__txt),"Test");
-    const c=document.createElement("canvas");c.width=120;c.height=80;const x=c.getContext("2d");x.fillStyle="#7C3AED";x.fillRect(0,0,120,80);x.fillStyle="#fff";x.font="bold 30px sans-serif";x.fillText("IMG",25,52);
-    quiz.questions[0].img=c.toDataURL("image/jpeg",.8);quiz.questions=quiz.questions.slice(0,4);Quizzes.upsert(quiz);return quiz.id})()`);
-  check(G("h",`!!normQ(Object.assign({},Quizzes.get(${JSON.stringify(id)}).questions[0])).img`),"l'image passe la validation des questions");
+  const id=G("h",`(()=>{localStorage.removeItem("m102_quizzes");localStorage.removeItem("etcho_results");const {quiz}=buildQuiz(aiParse(window.__txt),"Test");quiz.questions=quiz.questions.slice(0,4);Quizzes.upsert(quiz);return quiz.id})()`);
   G("h",`renderHostSetup(${JSON.stringify(id)});document.querySelector('#s-teams [data-v="2"]').click();document.getElementById("go").click()`);
   const code=await until(()=>G("h","H&&H.code"),"ouverture de la salle");
   check(G("h","H.teams")===2,"mode 2 équipes choisi");
@@ -41,10 +37,7 @@ const W=id=>document.getElementById(id).contentWindow,G=(id,x)=>W(id).eval(x);co
   const N=G("h","H.engine.sel.length");
   for(let i=0;i<N;i++){
     for(const p of ["p1","p2"])await until(()=>G(p,"VIEW")==="pq"&&G(p,"P.st.qi")===i,`question ${i+1} chez ${p}`);
-    if(i===0){await until(()=>G("p1","(document.getElementById('qimg')||{}).src||''").startsWith("data:image"),"image reçue par l'élève",10000);
-      check(true,"Q1 : image reçue à part par l'élève (pas dans l'état répété)");
-      check(G("p1","P.st.cq.im===1&&!('img' in P.st.cq)"),"l'état envoyé chaque seconde ne contient pas l'image");
-      check(G("h","!!document.querySelector('.qimg.big')"),"image affichée en grand sur le vidéoprojecteur");
+    if(i===0){
       check(/Équipe/.test(G("p1","document.querySelector('.bar').innerText")),"l'élève voit son équipe : "+G("p1","document.querySelector('.bar .chip').innerText"))}
     G("p1",`(()=>{const q=qOf(P.st);sendAnswer(q.type==="slider"?q.a:randomAnswer(q,true),1500,false);renderSent(q)})()`);
     G("p2",`(()=>{const q=qOf(P.st);sendAnswer(randomAnswer(q,false),2500,false);renderSent(q)})()`);

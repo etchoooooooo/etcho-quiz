@@ -139,8 +139,7 @@ class Engine{
   T(){return this.fixT?this.fixT:Math.round(QBY[this.sel[this.qi]].t*this.mult)}
   q(){return QBY[this.sel[this.qi]]}
   // question courante envoyée aux élèves quand elle ne fait pas partie du cours intégré (quiz IA)
-  cq(){const id=this.sel[this.qi];if(!(this.qi>=0&&this.qi<this.sel.length)||BUILTIN_IDS.has(id))return undefined;const q=QBY[id];
-    if(q&&q.img){const c=Object.assign({},q);delete c.img;c.im=1;return c}return q}
+  cq(){const id=this.sel[this.qi];return this.qi>=0&&this.qi<this.sel.length&&!BUILTIN_IDS.has(id)?QBY[id]:undefined}
   fresh(){return {score:0,last:0,ok:0,ans:{},streak:0,best:0,bonus:0,shield:false,jet:0,jetUsed:0,jokers:1,canChest:0,chestTier:0,chestRes:null}}
   addPlayer(id,n,av,bot=false){let p=this.players.get(id);
     if(!p){for(const [oid,op] of this.players){if(!op.online&&op.n===n&&!op.bot){this.players.delete(oid);op.id=id;this.players.set(id,op);p=op;break}}}
