@@ -1,0 +1,15 @@
+{
+  "title": "Exemple · Les papiers d'impression",
+  "questions": [
+    {"type":"mcq","q":"Quelle unité exprime le grammage d'un papier ?","opts":["g/m²","mm","DPI","LPI"],"a":0,"ex":"Le grammage est la masse d'un mètre carré de papier, en g/m².","sl":2,"t":20},
+    {"type":"tfset","q":"Rafale ! Vrai ou faux sur les papiers","st":[["Un papier couché a une surface lisse.",true,"Oui : la couche améliore le rendu des images."],["Un papier de 300 g/m² est plus fin qu'un 80 g/m².",false,"Non : plus le grammage est élevé, plus le papier est épais."],["Le papier recyclé est fabriqué à partir de vieux papiers.",true,"Oui, à partir de fibres récupérées."],["Le format A4 est plus grand que le A3.",false,"Non : un A3 vaut deux A4."]],"ex":"Grammage, couchage et formats sont les trois notions de base.","sl":3,"t":35},
+    {"type":"order","q":"Range ces formats du plus petit au plus grand","items":[{"t":"A5","s":"148 × 210 mm"},{"t":"A4","s":"210 × 297 mm"},{"t":"A3","s":"297 × 420 mm"},{"t":"A2","s":"420 × 594 mm"}],"ex":"Chaque format A est le double du suivant.","sl":4,"t":40},
+    {"type":"match","q":"Relie chaque papier à son usage","pairs":[["Papier journal","Presse quotidienne"],["Papier couché brillant","Magazine illustré"],["Carton","Emballage"],["Papier offset 80 g","Photocopies"]],"ex":"On choisit le papier selon l'usage et le budget.","sl":5,"t":45},
+    {"type":"sort","q":"Trie ces papiers : couché ou non couché ?","bins":["Couché","Non couché"],"items":[["Papier glacé de magazine",0],["Papier brillant pour photos",0],["Papier mat couché",0],["Papier journal",1],["Papier offset",1],["Papier kraft",1]],"ex":"Le couchage est une fine couche qui rend la surface lisse.","sl":5,"t":45},
+    {"type":"word","q":"Mot mystère : masse d'un mètre carré de papier","word":"Grammage","ex":"Le grammage se lit en g/m².","sl":2,"t":35},
+    {"type":"num","q":"Combien de feuilles A4 obtient-on en coupant une feuille A3 en deux ?","a":2,"unit":"feuilles","help":"Le A3 est le double du A4","ex":"A3 = 2 × A4.","sl":4,"t":30},
+    {"type":"slider","q":"Quel est le grammage courant d'un papier de photocopie ?","min":40,"max":400,"step":5,"a":80,"tol":5,"unit":"g/m²","ex":"Le papier de bureau standard pèse 80 g/m².","sl":2,"t":30},
+    {"type":"errtext","q":"Chasse aux erreurs : trouve les 3 mots faux","text":"Le grammage s'exprime en mètres. Un papier couché possède une surface rugueuse. Le format A3 est deux fois plus petit que le A4.","errors":[{"w":"mètres","fix":"g/m²","why":"Le grammage est une masse par mètre carré."},{"w":"rugueuse","fix":"lisse","why":"Le couchage rend la surface lisse."},{"w":"petit","fix":"grand","why":"Le A3 vaut deux A4."}],"ex":"Grammage en g/m², papier couché lisse, A3 = 2 × A4.","sl":3,"t":45},
+    {"type":"mcq","q":"QUESTION VOLONTAIREMENT CASSÉE : seulement 3 choix","opts":["Un","Deux","Trois"],"a":0,"ex":"Elle doit être ignorée à l'import."}
+  ]
+}

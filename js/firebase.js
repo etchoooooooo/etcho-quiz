@@ -1,0 +1,87 @@
+/* Etcho Quiz · Firebase (optionnel, activé quand js/firebase-config.js contient une configuration)
+   - Parties en direct par Firebase Realtime Database (remplace PeerJS) :
+       rooms/{code}/host  {uid, at}       → qui anime la salle
+       rooms/{code}/st    "…json…"        → état du jeu écrit par l'hôte (lu par les élèves)
+       rooms/{code}/p/{uid} "…json…"      → présence et réponses de chaque élève
+   - Quiz enregistrés dans le cloud pour le formateur connecté avec Google :
+       users/{uid}/quizzes/{id} "…json…"
+   Les objets sont stockés en texte JSON (évite les pièges de Firebase avec les tableaux et les valeurs vides).
+   Deux "apps" Firebase : "play" (connexion anonyme, une identité par onglet) pour jouer,
+   et l'app par défaut pour la connexion Google du formateur (gardée entre les visites). */
+
+const FB_VERSION="10.14.1";
+const ROOM_TTL=12*3600*1000; // une salle inactive depuis 12 h peut être réutilisée
+const FB={ready:false,online:false,main:null,play:null,playUid:null,
+  async init(){
+    if(typeof FIREBASE_CONFIG==="undefined"||!FIREBASE_CONFIG)return false;
+    const b=`https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
+    for(const f of ["firebase-app-compat.js","firebase-auth-compat.js","firebase-database-compat.js"])await loadScriptOnce([b+f]);
+    this.main=firebase.apps.find(a=>a.name==="[DEFAULT]")||firebase.initializeApp(FIREBASE_CONFIG);
+    this.play=firebase.apps.find(a=>a.name==="play")||firebase.initializeApp(FIREBASE_CONFIG,"play");
+    await this.play.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    const cred=await this.play.auth().signInAnonymously();this.playUid=cred.user.uid;
+    this.play.database().ref(".info/connected").on("value",s=>{this.online=!!s.val()});
+    this.main.auth().onAuthStateChanged(u=>Cloud.onUser(u));
+    this.main.auth().getRedirectResult().catch(e=>toast("Connexion Google impossible : "+(e.message||e.code),4500));
+    this.ready=true;return true}};
+
+/* ---------- salle de l'hôte : même forme que peerHostRoom ---------- */
+async function fbHostRoom(code){
+  const uid=FB.playUid,base=FB.play.database().ref("rooms/"+code);
+  const res=await base.child("host").transaction(cur=>{if(cur&&cur.uid!==uid&&cur.at>Date.now()-ROOM_TTL)return;return {uid,at:Date.now()}});
+  if(!res.committed)throw {type:"unavailable-id"};
+  await Promise.all([base.child("p").remove(),base.child("st").remove()]).catch(()=>{});
+  const pres=new Map(),ph=[];
+  const snap=()=>[...pres.entries()].map(([id,p])=>({peer:id,by:null,isMe:false,sameTab:false,kind:"viewer",guest:false,presence:p,updatedAt:now()}));
+  base.child("p").on("value",s=>{const v=s.val()||{};const next=new Map();
+    for(const [id,str] of Object.entries(v)){try{const p=JSON.parse(str);if(p&&typeof p==="object")next.set(id,p)}catch(e){}}
+    const joined=[...next.keys()].filter(k=>!pres.has(k)).map(peer=>({peer}));
+    pres.clear();next.forEach((p,k)=>pres.set(k,p));const s2=snap();
+    ph.forEach(f=>{try{f({peers:s2,joined,left:[],updated:[]})}catch(e){}})});
+  setInterval(()=>base.child("host/at").set(Date.now()).catch(()=>{}),60000);
+  let last="",lastAt=0;
+  return {
+    // l'hôte réémet l'état chaque seconde : on n'écrit que s'il a changé (ou toutes les 5 s pour recaler les chronos)
+    emit:async(topic,data)=>{if(topic!=="st")return;const str=JSON.stringify(data);const key=str.replace(/"left":\d+,/,"");
+      if(key===last&&now()-lastAt<5000)return;last=key;lastAt=now();await base.child("st").set(str)},
+    on:()=>()=>{},presence:async()=>{},peers:snap,onPeers:f=>{ph.push(f);return()=>{}},join:async()=>{throw 0},
+    connected:()=>FB.online}}
+
+/* ---------- salle de l'élève : même forme que peerPlayerRoom ---------- */
+async function fbPlayerRoom(code){
+  const uid=FB.playUid,db=FB.play.database(),base=db.ref("rooms/"+code);
+  const h=(await base.child("host").get()).val();
+  if(!h||!(h.at>Date.now()-ROOM_TTL))throw {type:"nogame"};
+  const meRef=base.child("p/"+uid);let my={};const th={},ph=[];
+  const me=()=>[{peer:uid,by:null,isMe:true,sameTab:true,kind:"viewer",guest:false,presence:my,updatedAt:now()}];
+  base.child("st").on("value",s=>{const v=s.val();if(typeof v!=="string")return;let d;try{d=JSON.parse(v)}catch(e){return}
+    (th.st||[]).forEach(f=>{try{f({topic:"st",data:d,peer:"host",isMe:false})}catch(e){}})});
+  // à chaque (re)connexion : la présence disparaît si l'élève ferme la page, puis on la réécrit
+  db.ref(".info/connected").on("value",s=>{if(!s.val())return;meRef.onDisconnect().remove();if(Object.keys(my).length)meRef.set(JSON.stringify(my)).catch(()=>{})});
+  return {emit:async()=>{},on:(t,f)=>{(th[t]=th[t]||[]).push(f);return()=>{}},
+    presence:async patch=>{for(const k in patch){if(patch[k]===null)delete my[k];else my[k]=patch[k]}await meRef.set(JSON.stringify(my))},
+    peers:me,onPeers:f=>{ph.push(f);setTimeout(()=>f({peers:me(),joined:me(),left:[],updated:[]}),0);return()=>{}},
+    connected:()=>FB.online}}
+
+/* ---------- quiz dans le cloud (formateur connecté avec Google) ---------- */
+const Cloud={user:null,lastSync:0,busy:false,
+  enabled(){return !!(FB.ready&&this.user)},
+  ref(){return FB.main.database().ref("users/"+this.user.uid+"/quizzes")},
+  async signIn(){const p=new firebase.auth.GoogleAuthProvider();
+    try{await FB.main.auth().signInWithPopup(p)}
+    catch(e){if(e&&/popup-blocked|popup-closed|operation-not-supported/.test(e.code||""))await FB.main.auth().signInWithRedirect(p);else throw e}},
+  signOut(){return FB.main.auth().signOut()},
+  onUser(u){this.user=u||null;if(u)this.sync().catch(e=>{console.warn(e);toast("Synchronisation des quiz impossible : "+(e.message||e),4500)});
+    if(VIEW==="studio"&&typeof asDrawMine==="function")asDrawMine()},
+  // fusion : pour chaque quiz, la version modifiée le plus récemment gagne
+  async sync(){if(!this.enabled())return;this.busy=true;
+    try{const remote=(await this.ref().get()).val()||{};const byId=new Map(Quizzes.list().map(z=>[z.id,z]));let changed=false;
+      const rz={};for(const [id,str] of Object.entries(remote)){try{rz[id]=JSON.parse(str)}catch(e){}}
+      for(const z of Object.values(rz)){if(!z||!z.id||!Array.isArray(z.questions))continue;const l=byId.get(z.id);if(!l||(z.updated||0)>(l.updated||0)){byId.set(z.id,z);changed=true}}
+      const ups={};for(const z of byId.values()){const r=rz[z.id];if(!r||(z.updated||0)>(r.updated||0))ups[z.id]=JSON.stringify(z)}
+      if(Object.keys(ups).length)await this.ref().update(ups);
+      if(changed)Quizzes.saveAll([...byId.values()].sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0)));
+      this.lastSync=Date.now()}
+    finally{this.busy=false;if(VIEW==="studio"&&typeof asDrawMine==="function")asDrawMine()}},
+  put(z){if(this.enabled())this.ref().child(z.id).set(JSON.stringify(z)).catch(e=>toast("Sauvegarde en ligne impossible : "+(e.message||e),4500))},
+  del(id){if(this.enabled())this.ref().child(id).remove().catch(()=>{})}};

@@ -1,0 +1,37 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[0-9]{4}$/)",
+        "host": {
+          ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && (!data.exists() || data.child('uid').val() === auth.uid || data.child('at').val() < now - 43200000)",
+          ".validate": "newData.hasChildren(['uid', 'at']) && newData.child('uid').val() === auth.uid",
+          "uid": { ".validate": "newData.isString()" },
+          "at": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+          "$other": { ".validate": false }
+        },
+        "st": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/host/uid').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length < 100000"
+        },
+        "p": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/host/uid').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length < 8000"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "quizzes": {
+          "$qid": { ".validate": "newData.isString() && newData.val().length < 300000" }
+        }
+      }
+    }
+  }
+}

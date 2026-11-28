@@ -1,0 +1,191 @@
+/* Etcho Quiz · écrans formateur */
+/* ================= HOST (formateur) ================= */
+let H=null;
+function renderHostSetup(pre){VIEW="hsetup";
+  const quizzes=Quizzes.list();const src0=pre&&quizzes.some(z=>z.id===pre)?pre:"m102";
+  app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
+   <button class="back" id="bk">← Retour</button>
+   <h2 style="font-size:34px">Créer une partie</h2>
+   <label class="field">Source<select id="s-src"><option value="m102">Cours M102 (intégré)</option>${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===src0?"selected":""}>✨ ${esc(z.title)} (${z.questions.length} q.)</option>`).join("")}</select></label>
+   <div class="field" id="s-partf">Contenu (choisis une ou plusieurs parties)<div class="parts" id="s-part">
+     <button data-v="1" class="on"><b>Partie 1</b><span>Historique</span></button>
+     <button data-v="2" class="on"><b>Partie 2</b><span>Fabrication</span></button>
+     <button data-v="3" class="on"><b>Partie 3</b><span>Préparation des documents</span></button></div></div>
+   <div class="muted" id="s-count" style="font-weight:800"></div>
+   <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="1" class="on">Normal</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
+   <div class="err" id="f-err"></div>
+   <button class="btn big full" id="go">Ouvrir la salle 🏔️</button></div></div>`;bindBar();
+  document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;s.querySelector(".on")?.classList.remove("on");b.classList.add("on")});
+  const pickParts=()=>[...document.querySelectorAll("#s-part .on")].map(b=>b.dataset.v).join("");
+  const src=()=>$("#s-src").value;
+  // questions de la source choisie : cours intégré (filtré par parties) ou quiz enregistré
+  const pickQs=()=>{if(src()==="m102"){const ps=pickParts();return PLAY_ORDER.filter(id=>ps.includes(String(QBY[id].part))).map(id=>QBY[id])}
+    const z=Quizzes.get(src());return z?z.questions:[]};
+  const count=()=>{const qs=pickQs();const mult=+$("#s-pace .on").dataset.v;$("#s-partf").classList.toggle("hide",src()!=="m102");
+    const min=Math.round(qs.reduce((a,q)=>a+q.t*mult+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:(src()==="m102"?"Choisis au moins une partie":"Ce quiz est vide");$("#go").disabled=!qs.length};
+  $("#s-part").onclick=e=>{const b=e.target.closest("button");if(!b)return;Snd.tap();b.classList.toggle("on");count()};
+  $("#s-src").onchange=count;
+  $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
+  $("#bk").onclick=renderHome;
+  $("#go").onclick=async()=>{Snd.start();const part=pickParts(),mult=+$("#s-pace .on").dataset.v;
+    let sel,title="";
+    if(src()==="m102")sel=PLAY_ORDER.filter(id=>part.includes(String(QBY[id].part)));
+    else{const z=Quizzes.get(src());sel=registerQuiz(z);title=z.title}
+    $("#go").disabled=true;$("#go").textContent="Ouverture…";
+    let code,conn=null,lastErr=null;
+    for(let tries=0;tries<4&&!conn;tries++){code=String(1000+Math.floor(Math.random()*9000));
+      try{conn=await openGameRoom(code,true)}catch(e){lastErr=e;conn=null}}
+    if(!conn){$("#f-err").textContent="Impossible d'ouvrir la salle ("+esc((lastErr&&lastErr.type)||"réseau")+"). Vérifie la connexion Internet et réessaie.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}
+    if(!conn.peer){try{await conn.r.emit("st",{v:0,c:code,ping:1})}catch(e){
+      if(e&&e.code==="not_permitted"){$("#f-err").textContent="Seul le propriétaire (ou un éditeur) de cette page peut animer une partie. Utilise ton propre compte formateur.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}}}
+    startHost(code,sel,mult,conn,title)}}
+
+function startHost(code,sel,mult,conn,title){
+  H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||""};
+  newEngine();
+  H.r.presence({r:"h",c:code}).catch(()=>{});
+  H.r.onPeers(ch=>{syncPeers(ch.peers);if(ch.joined.length)emitState()});
+  H.iv=setInterval(()=>{H.engine.tick();syncPeers(H.r.peers());emitState();hostTick()},1000);
+  renderHostLobby();
+}
+function newEngine(){const e=new Engine(H.sel,H.mult,H.code);H.engine=e;H.evSeen=0;
+  e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}};
+  if(H.r)syncPeers(H.r.peers())}
+function syncPeers(peers){const e=H.engine;const present=new Set();
+  for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
+    const n=clean(ps.n)||"Grimpeur",av=CHARS[ps.av]?ps.av:"pixel";present.add(pr.peer);
+    const pl=e.addPlayer(pr.peer,n,av);
+    if(e.ph==="q"&&ps.g===e.g&&ps.ans&&typeof ps.ans==="object"){const a=ps.ans[String(e.seq)];if(Array.isArray(a))e.submit(pr.peer,e.seq,a[0],a[1],a[2])}
+    if(e.ph==="rev"&&ps.g===e.g&&ps.chest&&ps.chest.s===e.seq)e.chestPick(pr.peer,e.seq);
+    if(ps.react&&typeof ps.react==="object"){const k=ps.react.k;if(pl.rk!==undefined&&k!==pl.rk&&REACTS.includes(ps.react.e))floatEmoji(ps.react.e);pl.rk=k}}
+  for(const p of e.players.values())if(!p.bot&&p.online&&!present.has(p.id))e.setOffline(p.id)}
+function emitState(){if(!H)return;const st=H.engine.state(NET.status==="ok"?28:60);H.r.emit("st",st).catch(()=>{})}
+
+function hostBar(){const e=H.engine;const on=[...e.players.values()].filter(p=>p.online).length;
+  return topbar(`<span class="chip">👥 <span id="hb-n">${on}</span></span><span class="chip code">CODE ${esc(H.code)}</span><button class="ibtn" id="fs" title="Plein écran">⛶</button>`)}
+function bindHostBar(){bindBar();const f=$("#fs");if(f)f.onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}}
+function renderHostPhase(){const ph=H.engine.ph;if(ph==="lobby")renderHostLobby();else if(ph==="q")renderHostQuestion();else if(ph==="rev")renderHostReveal();else renderHostEnd()}
+
+function renderHostLobby(){VIEW="hlobby";
+  app.innerHTML=hostBar()+`<div class="wrap"><div class="lobby">
+   <div class="card" style="display:flex;flex-direction:column;gap:10px">
+     <div class="muted" style="font-weight:800;text-align:center">CODE DE LA PARTIE</div>
+     <div class="bigcode">${esc(H.code)}</div>
+     <ol class="steps">
+       <li><span class="n">1</span>Ouvrez le même lien que cette page sur votre téléphone</li>
+       <li><span class="n">2</span>Touchez « Je suis stagiaire »</li>
+       <li><span class="n">3</span><span>Entrez le code <b style="color:var(--orange)">${esc(H.code)}</b>, votre prénom et votre grimpeur</span></li>
+     </ol>
+     <div style="flex:1"></div>
+     <div class="muted" style="font-weight:700;font-size:14px">${H.sel.length} questions · ${H.sel.map(id=>TYPELABEL[QBY[id].type]).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")}</div>
+     <button class="btn big full" id="start" disabled>Lancer la course ▶</button>
+   </div>
+   <div style="display:flex;flex-direction:column;gap:16px">
+     <div id="hm"></div>
+     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="font-size:24px">Au camp de base</h3><span class="muted" style="font-weight:800" id="lc"></span></div><div class="players" id="pls"></div></div>
+   </div></div></div>`;bindHostBar();
+  H.mtn=Mountain($("#hm"),{big:true});drawLobbyPlayers();
+  $("#start").onclick=()=>{Snd.start();H.engine.start()}}
+function drawLobbyPlayers(){const e=H.engine;const list=[...e.players.values()];
+  const box=$("#pls");if(!box)return;
+  box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}">${avHTML(p.av,36)}${esc(p.n)}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;
+  $("#lc").textContent=list.length+" connecté"+(list.length>1?"s":"");$("#hb-n").textContent=list.filter(p=>p.online).length;
+  $("#start").disabled=!list.length;
+  H.mtn&&H.mtn.update(list.map(p=>({id:p.id,n:p.n,av:p.av,prog:0})))}
+
+function hostPreview(q){
+  {const ai=hostPreviewAI(q);if(ai!==null)return ai}
+  {const v3=hostPreviewV3(q);if(v3!==null)return v3}
+  {const v2=hostPreviewV2(q);if(v2!==null)return v2}
+  if(q.type==="mcq")return `<div class="tiles">${q.opts.map((o,i)=>`<div class="tile k${i}"><span class="sh">${SH[i]}</span>${esc(o)}</div>`).join("")}</div>`;
+  if(q.type==="order")return `<div class="preview-chips">${shuffle(q.items).map(it=>`<span class="pv">${esc(it.t)}</span>`).join("")}</div><p class="muted" style="font-weight:800">📱 Remettez les cartes dans l'ordre sur votre téléphone</p>`;
+  if(q.type==="match")return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div class="preview-chips" style="flex-direction:column">${q.pairs.map(p=>`<span class="pv">${esc(p[0])}</span>`).join("")}</div><div class="preview-chips" style="flex-direction:column">${shuffle(q.pairs).map(p=>`<span class="pv" style="background:#E7F6F8;border-color:#9fd3da">${esc(p[1])}</span>`).join("")}</div></div>`;
+  if(q.type==="mix")return `<div style="display:flex;gap:24px;align-items:center"><div class="swatch" style="width:220px;background:${mixColor(q.target.split(""))}">Objectif : ${esc(q.tname)}</div><div class="inks" style="flex:1">${Object.keys(INK).map(k=>`<div class="ink" style="background:rgb(${INK[k]});color:${k==="J"?"#5b5200":"#fff"}"><b>${k}</b><small>${INKNAME[k]}</small></div>`).join("")}</div></div><p class="muted" style="font-weight:800">📱 Quelles encres faut-il mélanger ?</p>`;
+  if(q.type==="slider")return `<div class="card" style="background:var(--cream)"><div class="yr">${q.min}${esc(q.unit||"")} — ? — ${q.max}${esc(q.unit||"")}</div></div><p class="muted" style="font-weight:800">📱 Visez ${BUILTIN_IDS.has(q.id)?"la bonne année":"la bonne valeur"} : plus vous êtes proches, plus vous grimpez</p>`;
+  if(q.type==="tfset")return `<div class="stlist">${q.st.map((s,i)=>`<div class="st"><span class="b" style="background:var(--deep)">${i+1}</span>${esc(s[0])}</div>`).join("")}</div><p class="muted" style="font-weight:800">📱 Vrai ou faux ? Répondez sur votre téléphone</p>`;
+  return ""}
+function hostTick(){if(VIEW==="hq")hostAnswerCount();const n=$("#hb-n");if(n)n.textContent=[...H.engine.players.values()].filter(p=>p.online).length}
+
+function hostAnswerDetail(q,st){
+  const tot=st.total||1;
+  if(q.type==="mcq")return `<div class="tiles">${q.opts.map((o,i)=>`<div class="tile k${i} ${i===q.a?"good":"dim"}"><span class="sh">${SH[i]}</span>${esc(o)}<span class="cnt">${st.dist[JSON.stringify(i)]||0}</span></div>`).join("")}</div>`;
+  if(q.type==="slider"){const v=st.vals||[];const avg=v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):"–";return answerHTML(q)+`<div class="muted" style="font-weight:800;font-size:18px">Moyenne de la classe : ${avg} · ${v.filter(x=>Math.abs(x-q.a)<=q.tol).length} pile dans le mille</div>`}
+  if(q.type==="num"||q.type==="angle"){const v=st.vals||[];const cnt={};v.forEach(x=>cnt[x]=(cnt[x]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,4);
+    return answerHTML(q)+(top.length?`<div class="muted" style="font-weight:800;font-size:18px">Réponses de la classe : ${top.map(([k,n])=>`<b style="color:${Number(k)===q.a?"var(--good)":"var(--bad)"}">${esc(k)}${q.type==="angle"?"°":""}</b> ×${n}`).join(" · ")}</div>`:"")}
+  return answerHTML(q)}
+function hotBanner(list){if(!list||!list.length)return;const e=H.engine;let d=600;
+  for(const [id,stk] of list){const p=e.players.get(id);if(!p)continue;setTimeout(()=>{const b=document.createElement("div");b.className="hotb"+(stk>=5?" max":"");
+    b.innerHTML=`<div>${charSVG(p.av,"fire",5)}<span><small>${stk>=5?"STREAK MAX":"Série de "+stk}</small>${esc(p.n)} ${stk>=5?"est EN FEU !":"enchaîne "+stk+" bonnes réponses !"}</span></div>`;
+    document.body.appendChild(b);stk>=5?Snd.win():Snd.good();setTimeout(()=>b.remove(),2600)},d);d+=2700}}
+function heatStrip(e){const hot=e.ranking().filter(p=>p.streak>=1).sort((a,b)=>b.streak-a.streak);
+  return hot.length?`<div class="heatstrip"><b>🔥 Séries en cours</b>${hot.map(p=>`<span class="hchip h${heatLvl(p.streak)}">${avHTML(p.av,26)}${esc(p.n)} ×${p.streak}</span>`).join("")}</div>`:""}
+function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
+  countdown(Math.max(0,e.deadline-1500-now()-e.T()*1000));
+  app.innerHTML=hostBar()+`<div class="wrap">
+   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.part?`Partie ${q.part} · ${["","Historique","Fabrication","Préparation"][q.part]}`:esc(H.title||"Quiz IA")}</span><span class="qtag" style="background:var(--orange)">${TYPELABEL[q.type]}</span><div style="flex:1"></div><button class="btn ghost" id="skip">Révéler ⏭</button></div>
+   <div class="hq">
+     <div class="card" style="display:flex;flex-direction:column;gap:18px">
+       <div><div class="qtext">${esc(q.q)}</div>${q.hint?`<div class="qhint">${esc(q.hint)}</div>`:""}</div>
+       ${hostPreview(q)}
+     </div>
+     <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+       <div class="timer"><svg width="96" height="96"><circle cx="48" cy="48" r="42" stroke="#E3ECEF" stroke-width="10" fill="none"/><circle id="tr" cx="48" cy="48" r="42" stroke="#F26B1D" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="0"/></svg><b id="tn"></b></div>
+       <div style="width:100%"><div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px"><span>Réponses</span><span id="ac"></span></div><div class="ansbar"><i id="ab" style="width:0"></i></div></div>
+       <div class="answered" id="aw"></div>
+       <img class="side-robot" src="${IMG.hero}" alt="">
+     </div>
+   </div></div>`;bindHostBar();
+  $("#skip").onclick=()=>e.reveal();hostAnswerCount();
+  const T=e.T()*1000;let warned=-1;
+  (function f(){if(VIEW!=="hq")return;const left=Math.max(0,Math.min(T,e.deadline-1500-now()));const s=Math.ceil(left/1000);
+    $("#tn").textContent=s;$("#tr").setAttribute("stroke-dashoffset",264*(1-left/T));
+    if(s<=5&&s>0&&s!==warned){warned=s;Snd.tick()}requestAnimationFrame(f)})()}
+function hostAnswerCount(){if(VIEW!=="hq")return;const e=H.engine;const a=e.answeredCount(),t=e.activeCount();
+  $("#ac").textContent=a+" / "+t;$("#ab").style.width=(a/t*100)+"%";
+  const aw=$("#aw");if(aw){const h=[...e.players.values()].filter(p=>p.ans[e.qi]).map(p=>`<span title="${esc(p.n)}">${avHTML(p.av,34,p.streak)}</span>`).join("");if(aw.dataset.h!==h){aw.dataset.h=h;aw.innerHTML=h}}}
+
+function feedHTML(e){const ev=e.ev.slice(-5).reverse();return ev.length?ev.map(x=>`<div class="ev"><span>${x[0]}</span>${esc(x[1])}</div>`).join(""):`<div class="muted" style="font-weight:700">Les bonnes réponses ouvrent des coffres… 🎁</div>`}
+function heatRow(p,i,extra=""){const h=heatLvl(p.streak);return `<div class="row heat h${h}"><span class="rk">${i+1}</span>${avHTML(p.av,38,p.streak,h>=3?"fire":"idle")}<span class="nm">${esc(p.n)} <small>${(p.shield?"🛡️":"")+(p.jet?"🚀":"")}</small>${h?`<em class="stk">🔥 ${p.streak} · ${HEAT_NAME[h]}</em>`:""}</span>${extra}<span class="pts">${p.score}</span></div>`}
+function top5HTML(e){return e.ranking().slice(0,5).map((p,i)=>heatRow(p,i,`<span class="d">${p.last?"+"+p.last:""}</span>`)).join("")||'<span class="muted">Aucun joueur</span>'}
+function hostClimb(e,prev){const M=summit(e.sel.length,e.ranking()[0]?e.ranking()[0].score:0);return e.ranking().map(p=>({id:p.id,n:p.n,av:p.av,heat:p.streak,prog:Math.min(1,(prev?p.score-p.last:p.score)/M),bd:(p.streak>=3?"🔥":"")+(p.shield?"🛡️":"")+(p.jet?"🚀":"")}))}
+function updHostReveal(){if(VIEW!=="hrev")return;const e=H.engine;
+  const [a,b]=e.chestsOpen();const cc=$("#cc");if(cc)cc.textContent=b?`🎁 Coffres ouverts : ${a}/${b}`:"";
+  $("#feed").innerHTML=feedHTML(e);$("#top5").innerHTML=top5HTML(e);
+  if(H.mtn&&H.climbed)H.mtn.update(hostClimb(e));
+  for(const x of e.ev)if(x[4]>H.evSeen){H.evSeen=x[4];if(x[2]&&H.mtn)H.mtn.effect(x[2],x[5]==="aval"?"snow":"zap");x[5]==="aval"||x[5]==="steal"?Snd.bad():Snd.good()}}
+function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.qi];
+  const rate=st.n?Math.round(st.sum/st.total*100):0;
+  Snd.good();H.climbed=false;
+  app.innerHTML=hostBar()+`<div class="wrap">
+   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${rate} % de réussite</span><span class="qtag" style="background:var(--orange)" id="cc"></span><div style="flex:1"></div><button class="btn big" id="nx">${e.qi+1>=e.sel.length?"Podium final 🏁":"Question suivante ▶"}</button></div>
+   <div class="hr">
+     <div class="card" style="display:flex;flex-direction:column;gap:14px">
+       <div class="qtext" style="font-size:clamp(22px,2.2vw,32px)">${esc(q.q)}</div>
+       ${hostAnswerDetail(q,st)}
+       ${explainHTML(q)}
+     </div>
+     <div style="display:flex;flex-direction:column;gap:14px">
+       <div id="hm"></div>
+       <div class="hgrid"><div class="card feed" id="feed"></div><div class="card top5" id="top5"></div></div>
+       ${heatStrip(e)}
+     </div></div></div>`;bindHostBar();hotBanner(e.hot);
+  H.mtn=Mountain($("#hm"),{big:true});H.mtn.update(hostClimb(e,true));
+  setTimeout(()=>{H.climbed=true;if(VIEW==="hrev")H.mtn.update(hostClimb(e))},700);
+  updHostReveal();
+  $("#nx").onclick=()=>{Snd.start();e.next()}}
+
+function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
+  const pod=[rk[1],rk[0],rk[2]].map((p,i)=>p?`<div class="pod hid ${["p2","p1","p3"][i]}" data-r="${[2,1,3][i]}"><div class="e">${charSVG(p.av,"happy",i===1?5:0)}</div><div class="nm">${esc(p.n)}</div><div class="blk"><b>${[2,1,3][i]}</b><span>${p.score} pts</span></div></div>`:"").join("");
+  const weak=e.qstats.map((s,i)=>({q:QBY[e.sel[i]],r:s&&s.total?s.sum/s.total:0})).sort((a,b)=>a.r-b.r).slice(0,3);
+  app.innerHTML=hostBar()+`<div class="wrap">
+   <div style="display:flex;align-items:center;gap:16px"><img src="${IMG.yay}" style="width:110px" alt=""><h1 style="font-size:52px;color:var(--deep)" id="endt">Qui atteint le sommet ?</h1><div style="flex:1"></div><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
+   <div class="endgrid">
+     <div class="card"><div class="podium">${pod}</div>
+       <div class="top5" style="margin-top:16px">${rk.slice(3).map((p,i)=>`<div class="row"><span class="rk">${i+4}</span>${avHTML(p.av,34)}<span class="nm">${esc(p.n)} <small>record 🔥${p.best}</small></span><span class="pts">${p.score}</span></div>`).join("")}</div></div>
+     <div class="card"><h3 style="font-size:26px;margin-bottom:12px">📌 Points à revoir ensemble</h3><div class="review">${weak.map(w=>`<div class="rv"><span class="pc">${Math.round(w.r*100)} %</span><b>${esc(w.q.q)}</b>${esc(w.q.ex)}${w.q.sl?`<div class="slideref">Diapo ${esc(w.q.sl)}</div>`:""}</div>`).join("")}</div></div>
+   </div></div>`;bindHostBar();
+  const show=r=>{const el=document.querySelector(`.pod[data-r="${r}"]`);if(el)el.classList.remove("hid")};
+  let t=0;const roll=setInterval(()=>{Snd.tick();if(++t>34)clearInterval(roll)},90);
+  setTimeout(()=>{show(3);Snd.good()},1200);setTimeout(()=>{show(2);Snd.good()},2600);
+  setTimeout(()=>{show(1);Snd.win();confetti(4500);const h=$("#endt");if(h&&rk[0])h.textContent=`${rk[0].n} atteint le sommet ! 🏔️`},4200);
+  $("#again").onclick=()=>{newEngine();emitState();renderHostLobby()}}

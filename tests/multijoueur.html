@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Test · 1 hôte + 2 élèves (faux PeerJS)</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:10px;background:#0E3B4A;color:#fff}
+h1{font-size:18px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+iframe{width:100%;height:520px;border:0;border-radius:10px;background:#fff}
+pre{background:#fff;color:#0B2A35;border-radius:10px;padding:10px;max-height:300px;overflow:auto;font-size:12px;white-space:pre-wrap}
+.ok{color:#1DB46A}.ko{color:#E8483B}
+</style>
+</head>
+<body>
+<h1>Test multijoueur (ajoute <code>?m102</code> à l'adresse pour tester le cours intégré) : un hôte et deux élèves reliés par un faux PeerJS (BroadcastChannel). Le quiz de l'hôte vient de <code>exemple-quiz.json</code>.</h1>
+<div class="row"><iframe id="h" src="jeu-mock.html"></iframe><iframe id="p1" src="jeu-mock.html"></iframe><iframe id="p2" src="jeu-mock.html"></iframe></div>
+<h1 id="verdict">⏳ Test en cours…</h1>
+<pre id="out"></pre>
+<script>
+const out=document.getElementById("out");const log=(m,cls)=>{const s=document.createElement("div");if(cls)s.className=cls;s.textContent=m;out.appendChild(s);out.scrollTop=1e9};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(f,what,t=20000){const t0=Date.now();while(true){let v;try{v=f()}catch(e){v=false}if(v)return v;if(Date.now()-t0>t)throw new Error("délai dépassé : "+what);await sleep(60)}}
+const W=id=>document.getElementById(id).contentWindow;
+// les fonctions/variables globales "let/const" d'une iframe ne sont pas des propriétés de window : on passe par eval
+const G=(id,expr)=>W(id).eval(expr);
+const M102=/[?&]m102\b/.test(location.search); // variante : cours intégré (partie 1)
+const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+msg,ok?"ok":"ko")};
+(async()=>{try{
+  for(const id of ["h","p1","p2"])await until(()=>W(id).document.readyState==="complete"&&G(id,"NET.status")==="peer","chargement "+id);
+  log("3 pages chargées, transport = faux PeerJS");
+  // quiz d'exemple enregistré côté hôte (localStorage partagé par les 3 iframes du même site)
+  const txt=await (await fetch("exemple-quiz.json")).text();
+  W("h").__txt=txt;
+  const rep=G("h",`(()=>{localStorage.removeItem("m102_quizzes");const {quiz,bad}=buildQuiz(aiParse(window.__txt),"Test");Quizzes.upsert(quiz);return {id:quiz.id,n:quiz.questions.length,bad:bad.length}})()`);
+  check(rep.n===9&&rep.bad===1,`import d'exemple-quiz.json : ${rep.n} questions, ${rep.bad} ignorée`);
+  // hôte : configuration avec la source = le quiz
+  if(M102){G("h",`renderHostSetup();document.querySelector('#s-part [data-v="2"]').click();document.querySelector('#s-part [data-v="3"]').click()`)}else G("h",`renderHostSetup(${JSON.stringify(rep.id)})`);
+  if(!M102){check(G("h",`document.getElementById("s-src").value`)===rep.id,"sélecteur Source présélectionné sur le quiz");
+  check(G("h",`document.getElementById("s-partf").classList.contains("hide")`),"choix des parties 1/2/3 masqués pour un quiz IA")}
+  log("Hôte : "+G("h",`document.getElementById("s-count").textContent`));
+  G("h",`document.getElementById("go").click()`);
+  const code=await until(()=>G("h","H&&H.code"),"ouverture de la salle");
+  log("Salle ouverte, code "+code);
+  // élèves
+  for(const [id,name,av] of [["p1","Salma","bulle"],["p2","Yassine","rouleau"]]){
+    G(id,`renderProfile("join");document.getElementById("f-code").value=${JSON.stringify(code)};document.getElementById("f-name").value=${JSON.stringify(name)};document.querySelector('#f-av [data-a="${av}"]').click();document.getElementById("go").click()`);
+  }
+  await until(()=>G("h","H.engine.players.size")===2,"arrivée des 2 élèves");
+  check(true,"2 élèves au camp de base : "+G("h","[...H.engine.players.values()].map(p=>p.n+' ('+p.av+')').join(', ')"));
+  check(G("p1","Object.keys(QBY).some(k=>k.startsWith('qz'))")===false,"les élèves n'ont pas le quiz dans QBY");
+  G("h",`document.getElementById("start").click()`);
+  const N=G("h","H.engine.sel.length");let got=0;
+  for(let i=0;i<N;i++){
+    for(const id of ["p1","p2"])await until(()=>G(id,"VIEW")==="pq"&&G(id,"P.st.qi")===i,`question ${i+1} chez ${id}`);
+    const info=G("p1",`(()=>{const st=P.st;return {cq:!!st.cq,id:st.cq&&st.cq.id,sel:st.sel[st.qi],inQBY:st.sel[st.qi] in QBY,type:qOf(st).type,q:qOf(st).q}})()`);
+    const info2=G("p2",`!!P.st.cq&&P.st.cq.id===P.st.sel[P.st.qi]`);
+    const ok=M102?(!info.cq&&info.inQBY):(info.cq&&info.id===info.sel&&!info.inQBY&&info2);if(ok)got++;
+    check(ok,`Q${i+1} [${info.type}] ${M102?"lue dans le cours intégré (pas de cq)":"reçue via cq par les 2 élèves"} : « ${info.q.slice(0,60)} »`);
+    // l'élève 1 répond juste, l'élève 2 au hasard
+    // (pour slider, randomAnswer "juste" peut viser à +10 comme les robots : on prend la valeur exacte)
+    G("p1",`(()=>{const q=qOf(P.st);sendAnswer(q.type==="slider"?q.a:randomAnswer(q,true),1500,false);renderSent(q)})()`);
+    G("p2",`(()=>{const q=qOf(P.st);sendAnswer(randomAnswer(q,Math.random()<.5),2500,false);renderSent(q)})()`);
+    await until(()=>G("h","VIEW")==="hrev","révélation Q"+(i+1));
+    for(const id of ["p1","p2"])await until(()=>G(id,"VIEW")==="prev","correction chez "+id);
+    const p1ok=G("p1","myRow(P.st).p[5]");check(p1ok===2,`Q${i+1} : réponse juste de Salma notée juste (correction affichée : ${G("p1","!!document.querySelector('details.corr')")})`);
+    // coffres
+    for(const id of ["p1","p2"])G(id,`(()=>{const c=document.querySelector(".chest[data-i]");if(c)c.click()})()`);
+    await sleep(1300);
+    G("h",`document.getElementById("nx").click()`);
+  }
+  await until(()=>G("h","VIEW")==="hend","podium");
+  for(const id of ["p1","p2"])await until(()=>G(id,"VIEW")==="pend","fin chez "+id);
+  check(got===N,`${got}/${N} questions ${M102?"du cours intégré sans cq":"reçues par les élèves via cq"}`);
+  check(G("h","document.querySelectorAll('.pod').length")===2,"podium affiché chez l'hôte");
+  check(G("h","document.querySelectorAll('.review .rv').length")>0,"« Points à revoir ensemble » affiché");
+  log("Classement : "+G("h","H.engine.ranking().map(p=>p.n+' '+p.score+' pts (série max '+p.best+')').join(' · ')"));
+  const errs=["h","p1","p2"].flatMap(id=>W(id).__errs||[]);
+  check(errs.length===0,"aucune erreur JavaScript dans les 3 pages"+(errs.length?" : "+errs.join(" | "):""));
+}catch(e){check(false,"ÉCHEC : "+e.message)}
+  const pass=checks.every(Boolean);document.getElementById("verdict").textContent=pass?"✅ Test multijoueur réussi":"❌ Test multijoueur en échec";window.__result={pass,checks:checks.length,log:out.innerText};
+})();
+// capture des erreurs dans chaque iframe
+for(const id of ["h","p1","p2"]){const f=document.getElementById(id);f.addEventListener("load",()=>{const w=f.contentWindow;w.__errs=[];w.addEventListener("error",e=>w.__errs.push(id+": "+e.message));w.addEventListener("unhandledrejection",e=>w.__errs.push(id+": "+e.reason))})}
+</script>
+</body>
+</html>
