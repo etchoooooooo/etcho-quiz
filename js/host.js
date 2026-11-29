@@ -37,23 +37,41 @@ function renderHostSetup(pre){VIEW="hsetup";
 
 function startHost(code,sel,mult,conn,title,fixT,teams){
   H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0,teams:teams||0};
-  newEngine();
+  newEngine();wireHost();renderHostLobby()}
+function wireHost(){const code=H.code;
   H.r.presence({r:"h",c:code}).catch(()=>{});
   H.r.onPeers(ch=>{syncPeers(ch.peers);if(ch.joined.length)emitState()});
-  H.iv=setInterval(()=>{H.engine.tick();syncPeers(H.r.peers());emitState();hostTick()},1000);
-  renderHostLobby();
+  H.iv=setInterval(()=>{H.engine.tick();syncPeers(H.r.peers());emitState();hostTick();saveHost()},1000);
 }
 // lien direct pour rejoindre (le code est prérempli) et son QR code
 const joinURL=()=>location.origin+location.pathname+"?code="+H.code;
 async function drawJoinQR(){const box=$("#qr");if(!box)return;
   try{if(!window.qrcode)await loadScriptOnce(["https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
     const q=qrcode(0,"M");q.addData(joinURL());q.make();if($("#qr")===box)box.innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){box.remove()}}
-function newEngine(){const e=new Engine(H.sel,H.mult,H.code);e.fixT=H.fixT||0;e.teams=H.teams||0;H.engine=e;H.evSeen=0;
-  e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}};
+function newEngine(e0){const e=e0||new Engine(H.sel,H.mult,H.code);e.fixT=H.fixT||0;e.teams=H.teams||0;H.engine=e;H.evSeen=0;
+  e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}else if(k==="pause"){emitState();updPauseUI()}saveHost()};
   if(H.r)syncPeers(H.r.peers())}
+// pause : bouton et bandeau
+function updPauseUI(){const e=H.engine,b=$("#pause"),z=$("#pz");if(b)b.textContent=e.paused?"▶ Reprendre":"⏸ Pause";if(z)z.classList.toggle("hide",!e.paused)}
+// exclusion depuis la salle d'attente
+function kickPlayer(id){const e=H.engine,p=e.players.get(id);if(!p)return;e.kick(id);toast(`${p.n} a été exclu de la partie`);emitState();if(VIEW==="hlobby")drawLobbyPlayers()}
+/* ---------- reprise après rechargement de la page du formateur ---------- */
+const HOST_KEY="etcho_host";
+function saveHost(){if(!H||!H.engine)return;try{localStorage.setItem(HOST_KEY,JSON.stringify({v:1,at:Date.now(),code:H.code,mult:H.mult,fixT:H.fixT,teams:H.teams,title:H.title,
+  qs:H.engine.sel.map(id=>QBY[id]).filter(Boolean),e:H.engine.toJSON()}))}catch(e){}}
+function savedHost(){try{const o=JSON.parse(localStorage.getItem(HOST_KEY)||"null");return o&&o.v===1&&Date.now()-o.at<3*3600e3?o:null}catch(e){return null}}
+function clearHost(){try{localStorage.removeItem(HOST_KEY)}catch(e){}}
+async function resumeHost(){const o=savedHost();if(!o)return false;for(const q of o.qs)QBY[q.id]=q;
+  let conn=null,err=null;for(let i=0;i<8&&!conn;i++){try{conn=await openGameRoom(o.code,true,{resume:true})}catch(e){err=e;await new Promise(r=>setTimeout(r,2000))}}
+  if(!conn){toast("Impossible de reprendre la partie ("+esc((err&&err.type)||"réseau")+"). Crée une nouvelle partie.",5000);return false}
+  H={code:o.code,sel:o.e.sel,mult:o.mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:o.title,fixT:o.fixT,teams:o.teams};
+  newEngine(Engine.fromJSON(o.e));wireHost();renderHostPhase();toast("Partie reprise ✔ Les stagiaires reviennent automatiquement.",4000);return true}
 function syncPeers(peers){const e=H.engine;const present=new Set();
   for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
-    const n=clean(ps.n)||"Grimpeur",av=CHARS[ps.av]?ps.av:"pixel";present.add(pr.peer);
+    const n=safeName(clean(ps.n)||"Grimpeur"),av=CHARS[ps.av]?ps.av:"pixel";if(e.isBanned(pr.peer,clean(ps.n)))continue;
+    // partie verrouillée : seuls les joueurs déjà inscrits (même identité, ou même prénom hors ligne) peuvent revenir
+    if(e.locked&&!e.players.has(pr.peer)&&![...e.players.values()].some(p=>!p.online&&p.n===n))continue;
+    present.add(pr.peer);
     const pl=e.addPlayer(pr.peer,n,av);
     if(e.ph==="q"&&ps.g===e.g&&ps.ans&&typeof ps.ans==="object"){const a=ps.ans[String(e.seq)];if(Array.isArray(a))e.submit(pr.peer,e.seq,a[0],a[1],a[2])}
     if(e.ph==="rev"&&ps.g===e.g&&ps.chest&&ps.chest.s===e.seq)e.chestPick(pr.peer,e.seq);
@@ -62,8 +80,9 @@ function syncPeers(peers){const e=H.engine;const present=new Set();
 function emitState(){if(!H)return;const st=H.engine.state(NET.status==="ok"?28:60);H.r.emit("st",st).catch(()=>{})}
 
 function hostBar(){const e=H.engine;const on=[...e.players.values()].filter(p=>p.online).length;
-  return topbar(`<span class="chip">👥 <span id="hb-n">${on}</span></span><span class="chip code">CODE ${esc(H.code)}</span><button class="ibtn" id="fs" title="Plein écran" aria-label="Plein écran">⛶</button>`)}
-function bindHostBar(){bindBar();const f=$("#fs");if(f)f.onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}}
+  return topbar(`<span class="chip">👥 <span id="hb-n">${on}</span></span><span class="chip code">CODE ${esc(H.code)}</span><button class="ibtn" id="lock" title="${e.locked?"Partie verrouillée : personne ne peut plus entrer":"Partie ouverte : cliquer pour verrouiller"}" aria-label="Verrouiller ou ouvrir la partie">${e.locked?"🔒":"🔓"}</button><button class="ibtn" id="fs" title="Plein écran" aria-label="Plein écran">⛶</button>`)}
+function bindHostBar(){bindBar();const lk=$("#lock");if(lk)lk.onclick=()=>{const e=H.engine;e.locked=!e.locked;Snd.tap();lk.textContent=e.locked?"🔒":"🔓";
+    lk.title=e.locked?"Partie verrouillée : personne ne peut plus entrer":"Partie ouverte : cliquer pour verrouiller";toast(e.locked?"🔒 Partie verrouillée : plus personne ne peut entrer":"🔓 Partie ouverte");emitState();saveHost()};const f=$("#fs");if(f)f.onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}}
 function renderHostPhase(){const ph=H.engine.ph;if(ph==="lobby")renderHostLobby();else if(ph==="q")renderHostQuestion();else if(ph==="rev")renderHostReveal();else renderHostEnd()}
 
 function renderHostLobby(){VIEW="hlobby";
@@ -86,10 +105,11 @@ function renderHostLobby(){VIEW="hlobby";
      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="font-size:24px">Au camp de base</h3><span class="muted" style="font-weight:800" id="lc"></span></div><div class="players" id="pls"></div></div>
    </div></div></div>`;bindHostBar();
   H.mtn=Mountain($("#hm"),{big:true});drawLobbyPlayers();drawJoinQR();
+  $("#pls").onclick=ev=>{const b=ev.target.closest("[data-kick]");if(b){Snd.tap();kickPlayer(b.dataset.kick)}};
   $("#start").onclick=()=>{Snd.start();H.engine.start();FB.count("parties");FB.count("joueurs",H.engine.players.size)}}
 function drawLobbyPlayers(){const e=H.engine;const list=[...e.players.values()];
   const box=$("#pls");if(!box)return;
-  box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}" ${p.team>=0?`style="box-shadow:inset 0 0 0 3px ${TEAMS[p.team].c}" title="${TEAMS[p.team].n}"`:""}>${avHTML(p.av,36)}${esc(p.n)}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;
+  box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}" ${p.team>=0?`style="box-shadow:inset 0 0 0 3px ${TEAMS[p.team].c}" title="${TEAMS[p.team].n}"`:""}>${avHTML(p.av,36)}${esc(p.n)}${p.bot?"":`<button class="kick" data-kick="${esc(p.id)}" aria-label="Exclure ${esc(p.n)}" title="Exclure">✕</button>`}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;
   $("#lc").textContent=list.length+" connecté"+(list.length>1?"s":"");$("#hb-n").textContent=list.filter(p=>p.online).length;
   $("#start").disabled=!list.length;
   H.mtn&&H.mtn.update(list.map(p=>({id:p.id,n:p.n,av:p.av,prog:0})))}
@@ -123,7 +143,8 @@ function heatStrip(e){const hot=e.ranking().filter(p=>p.streak>=1).sort((a,b)=>b
 function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
   countdown(Math.max(0,e.deadline-1500-now()-e.T()*1000));
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.part?`Partie ${q.part} · ${["","Historique","Fabrication","Préparation"][q.part]}`:esc(H.title||"Quiz IA")}</span><span class="qtag" style="background:var(--orange)">${TYPELABEL[q.type]}</span><div style="flex:1"></div><button class="btn ghost" id="skip">Révéler ⏭</button></div>
+   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.part?`Partie ${q.part} · ${["","Historique","Fabrication","Préparation"][q.part]}`:esc(H.title||"Quiz IA")}</span><span class="qtag" style="background:var(--orange)">${TYPELABEL[q.type]}</span><div style="flex:1"></div><button class="btn ghost" id="pause">${e.paused?"▶ Reprendre":"⏸ Pause"}</button><button class="btn ghost" id="skip">Révéler ⏭</button></div>
+   <div class="pause-banner ${e.paused?"":"hide"}" id="pz">⏸ Partie en pause · le chrono est arrêté</div>
    <div class="hq">
      <div class="card" style="display:flex;flex-direction:column;gap:18px">
        <div><div class="qtext">${esc(q.q)}</div>${q.hint?`<div class="qhint">${esc(q.hint)}</div>`:""}</div>
@@ -136,7 +157,8 @@ function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
        <div class="side-char" aria-hidden="true">${charSVG(randChar(),"think")}</div>
      </div>
    </div></div>`;bindHostBar();
-  $("#skip").onclick=()=>e.reveal();hostAnswerCount();
+  $("#skip").onclick=()=>{if(e.paused)e.resume();e.reveal()};hostAnswerCount();
+  $("#pause").onclick=()=>{Snd.tap();e.paused?e.resume():e.pause()};
   Music.start(()=>{const T=e.T()*1000,left=Math.max(0,Math.min(T,e.deadline-1500-now()));return {f:1-left/T,left:left/1000}});
   const T=e.T()*1000;let warned=-1;
   (function f(){if(VIEW!=="hq")return;const left=Math.max(0,Math.min(T,e.deadline-1500-now()));const s=Math.ceil(left/1000);

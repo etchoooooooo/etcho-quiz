@@ -5,6 +5,11 @@ const app = $("#app");
 const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const shuffle = a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const clean = s=>String(s||"").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿]/g,"").trim().slice(0,14);
+// prénoms grossiers (français, darija, arabe) : refusés côté élève, remplacés côté formateur
+const BAD_WORDS=["putain","pute","salope","connard","connasse","encul","merde","batard","bâtard","nique","niquer","bite","couille","zebi","zeb","zbi","qahba","kahba","9a7ba","zamel","zaml","t9awed","tabon","nik","fdp","pd","con","conne","hmar","7mar","زب","قحبة","زامل","نيك","طبون","حمار"];
+function isBadName(n){const s=String(n||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");const w=s.replace(/[^\p{L}\p{N}]+/gu," ").trim();const words=w.split(" ");const flat=w.replace(/ /g,"");
+  return BAD_WORDS.some(b=>b.length<=3?words.includes(b)||flat===b:flat.includes(b.normalize("NFD").replace(/[\u0300-\u036f]/g,"")))}
+const safeName=n=>isBadName(n)?"Grimpeur "+(10+Math.floor(Math.random()*90)):n;
 const now = ()=>Date.now();
 function toast(msg,ms=2600){const t=document.createElement("div");t.className="toast";t.setAttribute("role","status");t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms)}
 function banner(txt){const b=document.createElement("div");b.className="banner";b.innerHTML=`<div>${esc(txt)}</div>`;document.body.appendChild(b);setTimeout(()=>b.remove(),1150)}
@@ -13,9 +18,12 @@ let VIEW="home";
 const ls = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
 /* ================= SOUND ================= */
-const Snd = {ctx:null,on:true,
+// on = son général (bouton 🔊) ; fx = effets ; music = musique de fond ; vol = volume 0..1 (réglages du menu ☰)
+const SND_PREF=(()=>{try{return JSON.parse(localStorage.getItem("etcho_sound")||"{}")}catch(e){return {}}})();
+const Snd = {ctx:null,on:SND_PREF.on!==false,fx:SND_PREF.fx!==false,music:SND_PREF.music!==false,vol:typeof SND_PREF.vol==="number"?SND_PREF.vol:.8,
+  save(){try{localStorage.setItem("etcho_sound",JSON.stringify({on:this.on,fx:this.fx,music:this.music,vol:this.vol}))}catch(e){}},
   init(){if(!this.ctx){try{this.ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(this.ctx&&this.ctx.state==="suspended")this.ctx.resume().catch(()=>{})},
-  tone(f,d=.12,type="sine",v=.12,delay=0){if(!this.on||!this.ctx)return;try{const t=this.ctx.currentTime+delay;const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(this.ctx.destination);o.start(t);o.stop(t+d+.02)}catch(e){}},
+  tone(f,d=.12,type="sine",v=.12,delay=0){if(!this.on||!this.fx||!this.vol||!this.ctx)return;try{const t=this.ctx.currentTime+delay;const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(Math.max(.0001,v*this.vol),t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(this.ctx.destination);o.start(t);o.stop(t+d+.02)}catch(e){}},
   tap(){this.tone(660,.06,"triangle",.08)},
   tick(){this.tone(1000,.04,"square",.04)},
   good(){[523,659,784,1046].forEach((f,i)=>this.tone(f,.16,"triangle",.11,i*.08))},
@@ -31,14 +39,14 @@ document.addEventListener("pointerdown",()=>Snd.init(),{capture:true});
    progress() renvoie {f: part du temps écoulée (0→1), left: secondes restantes}. Coupée par le bouton 🔊. */
 const Music={timer:null,next:0,step:0,prog:null,out:null,noise:null,
   start(progress){this.stop(true);Snd.init();const ctx=Snd.ctx;if(!ctx)return;this.prog=progress;
-    const g=ctx.createGain();g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.9,ctx.currentTime+.8);g.connect(ctx.destination);this.out=g;
+    const g=ctx.createGain();g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(Math.max(.0001,.9*Snd.vol),ctx.currentTime+.8);g.connect(ctx.destination);this.out=g;
     if(!this.noise){const b=ctx.createBuffer(1,ctx.sampleRate*.05,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;this.noise=b}
     this.next=ctx.currentTime+.08;this.step=0;this.timer=setInterval(()=>this.tick(),25)},
   stop(fast){if(this.timer){clearInterval(this.timer);this.timer=null}const g=this.out;this.out=null;
     if(g&&Snd.ctx){const t=Snd.ctx.currentTime;try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(Math.max(.0001,g.gain.value),t);g.gain.exponentialRampToValueAtTime(.0001,t+(fast?.06:.6))}catch(e){}setTimeout(()=>{try{g.disconnect()}catch(e){}},900)}},
   tick(){const ctx=Snd.ctx;if(!ctx||!this.out)return;let p={f:0,left:60};try{p=this.prog()||p}catch(e){}
     const f=Math.min(1,Math.max(0,p.f)),bpm=96+70*f,dt=60/bpm/2; // croches
-    while(this.next<ctx.currentTime+.12){if(Snd.on)this.play(this.step,this.next,p.left);this.next+=dt;this.step++}},
+    while(this.next<ctx.currentTime+.12){if(Snd.on&&Snd.music&&Snd.vol)this.play(this.step,this.next,p.left);this.next+=dt;this.step++}},
   play(s,t,left){const ctx=Snd.ctx,o=this.out;const hz=m=>440*Math.pow(2,(m-69)/12);
     const CH=[[45,48,52],[41,45,48],[48,52,55],[43,47,50]];const ch=CH[Math.floor(s/8)%4];
     const tone=(m,dur,type,vol,at=t)=>{const os=ctx.createOscillator(),g=ctx.createGain();os.type=type;os.frequency.setValueAtTime(hz(m),at);
@@ -191,12 +199,27 @@ class Engine{
     this.onChange("chest")}
   chestsOpen(){let a=0,b=0;for(const p of this.players.values())if(p.canChest===this.seq){b++;if(p.chestRes)a++}return [a,b]}
   end(){this.ph="end";this.onChange("phase")}
-  tick(){if(this.ph==="q"&&now()>this.deadline)this.reveal()}
+  tick(){if(this.paused){this.deadline=now()+this.pauseLeft;return}if(this.ph==="q"&&now()>this.deadline)this.reveal()}
+  // pause : le chrono est figé (deadline repoussée à chaque tick)
+  pause(){if(this.ph!=="q"||this.paused)return;this.paused=1;this.pauseLeft=Math.max(0,this.deadline-now());this.onChange("pause")}
+  resume(){if(!this.paused)return;this.paused=0;this.deadline=now()+this.pauseLeft;this.onChange("pause")}
+  // exclusion d'un joueur (prénom déplacé…) : il ne peut plus revenir avec la même identité ni le même prénom
+  kick(id){const p=this.players.get(id);if(!p)return;this.banned=this.banned||new Set();this.banned.add(id);this.bannedN=this.bannedN||new Set();this.bannedN.add(p.n.toLowerCase());
+    this.kicked=(this.kicked||[]).concat([id]).slice(-20);this.players.delete(id);this.onChange("players")}
+  isBanned(id,n){return !!((this.banned&&this.banned.has(id))||(this.bannedN&&this.bannedN.has(String(n).toLowerCase())))}
+  // sauvegarde / reprise (rechargement de la page du formateur)
+  toJSON(){return {sel:this.sel,mult:this.mult,code:this.code,teams:this.teams,fixT:this.fixT||0,g:this.g,qi:this.qi,ph:this.ph,seq:this.seq,deadline:this.deadline,
+    qstats:this.qstats,ev:this.ev,evSeq:this.evSeq,hot:this.hot||[],paused:this.paused||0,pauseLeft:this.pauseLeft||0,locked:!!this.locked,
+    banned:[...(this.banned||[])],bannedN:[...(this.bannedN||[])],kicked:this.kicked||[],resultId:this.resultId||null,players:[...this.players.values()]}}
+  static fromJSON(o){const e=new Engine(o.sel,o.mult,o.code);
+    Object.assign(e,{teams:o.teams||0,fixT:o.fixT||0,g:o.g,qi:o.qi,ph:o.ph,seq:o.seq,deadline:o.deadline,qstats:o.qstats||[],ev:o.ev||[],evSeq:o.evSeq||0,hot:o.hot||[],
+      paused:o.paused||0,pauseLeft:o.pauseLeft||0,locked:!!o.locked,banned:new Set(o.banned||[]),bannedN:new Set(o.bannedN||[]),kicked:o.kicked||[],resultId:o.resultId||null});
+    for(const p of o.players||[]){p.online=!!p.bot;e.players.set(p.id,p)}return e}
   ranking(){return [...this.players.values()].sort((a,b)=>b.score-a.score||a.join-b.join)}
   state(lim=60){const pl=this.ranking().slice(0,lim).map(p=>{const r=p.chestRes;
       const flags=(p.shield?1:0)|(p.jet?2:0)|(p.canChest===this.seq&&!r?4:0)|(p.jetUsed?8:0);
       return [p.id,p.n,p.av,p.score,p.last,p.ok,p.ans[this.qi]?1:0,p.bot?1:0,p.streak,flags,r?r.c:"",r?r.v:0,r?r.t:"",p.bonus,r?r.b:0,p.jet||p.jetUsed,p.jokers,p.chestTier,p.lostStreak||0,p.best,p.team!=null?p.team:-1]});
-    return {v:3,c:this.code,g:this.g,tm:this.teams,ph:this.ph,qi:this.qi,n:this.sel.length,sel:this.sel,seq:this.seq,T:this.qi>=0?this.T():0,
+    return {v:3,c:this.code,g:this.g,tm:this.teams,pz:this.paused?1:0,lk:this.locked?1:0,kk:this.kicked||[],ph:this.ph,qi:this.qi,n:this.sel.length,sel:this.sel,seq:this.seq,T:this.qi>=0?this.T():0,
       left:this.ph==="q"?Math.max(0,this.deadline-now()-1500):0,pl,hot:this.ph==="rev"?(this.hot||[]):[],ev:this.ev.slice(-5).map(e=>[e[0],e[1],e[2],e[4],e[3],e[5]]),cq:this.cq()}}
 }
 const MAXPTS = n=>n*1500;

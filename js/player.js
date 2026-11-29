@@ -3,10 +3,20 @@
 let P=null; // player session
 // question courante : envoyée par l'hôte (cq) pour un quiz IA, sinon lue dans le cours intégré
 const qOf=st=>st.cq||QBY[st.sel[st.qi]];
+// message clair selon la cause de l'échec
+function joinError(why){if(!navigator.onLine)return "Ce téléphone n'est pas connecté à Internet. Active le Wi-Fi ou les données mobiles.";
+  if(why==="nogame")return "Aucune partie ouverte avec ce code. Vérifie le code affiché au tableau : la partie est peut-être terminée.";
+  if(why==="timeout")return "Le réseau ne répond pas. Sur le Wi-Fi de l'école, essaie avec les données mobiles (4G).";
+  return "Connexion impossible. Vérifie Internet et réessaie."}
+// élève : se souvenir de la partie en cours (onglet) pour la rejoindre après un rechargement
+const PL_KEY="etcho_player";
+function savedPlayer(){try{const o=JSON.parse(sessionStorage.getItem(PL_KEY)||"null");return o&&Date.now()-o.at<3*3600e3?o:null}catch(e){return null}}
+function clearPlayer(){try{sessionStorage.removeItem(PL_KEY)}catch(e){}}
 async function startPlayer(prof){
-  $("#go").disabled=true;$("#go").textContent="Connexion…";
+  const go=$("#go");if(go){go.disabled=true;go.textContent="Connexion…"}
   let conn,why="";try{conn=await openGameRoom(prof.code)}catch(e){conn=null;why=e&&e.type}
-  if(!conn||!conn.r){$("#f-err").textContent=why==="nogame"?"Aucune partie ouverte avec ce code. Vérifie le code affiché au tableau.":"Connexion impossible. Vérifie Internet et réessaie.";$("#go").disabled=false;$("#go").textContent="C'est parti !";return}
+  if(!conn||!conn.r){const fe=$("#f-err");if(fe){fe.textContent=joinError(why);go.disabled=false;go.textContent="C'est parti !"}else{clearPlayer();toast(joinError(why),5000);renderHome()}return}
+  try{sessionStorage.setItem(PL_KEY,JSON.stringify({code:prof.code,n:prof.n,av:prof.av,at:Date.now()}))}catch(e){}
   P={mode:"net",prof,code:prof.code,r:conn.r,filter:conn.filter,me:null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
   P.r.on("st",msg=>{const d=msg.data;if(!d||d.v!==3||d.c!==P.code)return;onPlayerState(d)});
   P.r.onPeers(ch=>{const m=ch.peers.find(p=>p.isMe&&p.sameTab);if(m)P.me=m.peer});
@@ -59,7 +69,10 @@ function handleEvents(st){const id=P.mode==="solo"?"me":P.me;const ev=st.ev||[];
   for(const e of ev)if(e[3]>P.evSeen&&String(e[2]).split(",").includes(id)&&e[4]!==id){toast(e[0]+" "+e[1],3600);if(!/bouclier/.test(e[1])){Snd.bad();vib([60,40,60])}}
   P.evSeen=Math.max(P.evSeen,mx)}
 function onPlayerState(st){
-  P.heard++;
+  P.heard++;P.lastSt=now();
+  // exclu par le formateur
+  if(P.me&&(st.kk||[]).includes(P.me)){if(!P.kicked){P.kicked=1;clearPlayer();pauseOverlay(0);app.innerHTML=playerHeader()+`<div class="pwrap"><div class="center"><div class="bigemo">🚫</div><h2>Le formateur t'a retiré de la partie</h2><p class="muted" style="font-weight:700">Choisis un prénom correct si tu veux rejouer.</p><button class="btn" id="kh">Accueil</button></div></div>`;VIEW="kicked";bindBar();$("#kh").onclick=()=>{leaveGame();renderHome()}}return}
+  pauseOverlay(st.ph==="q"&&st.pz);
   if(st.g!==P.g){P.g=st.g;P.ans={};P.chestPick=null;P.evSeen=undefined;pushPresence()}
   P.st=st;handleEvents(st);
   const key=st.g+"|"+st.ph+"|"+st.seq;
@@ -77,6 +90,9 @@ function onPlayerState(st){
 // équipe du joueur (mode équipes)
 function myTeam(){const r=P&&P.st&&myRow(P.st);const t=r?r.p[20]:-1;return t>=0&&TEAMS[t]?t:-1}
 function playerHeader(){const t=myTeam();return topbar(`${t>=0?`<span class="chip" style="background:${TEAMS[t].c}">Équipe ${esc(TEAMS[t].n)}</span>`:""}<span class="chip">${avHTML(P.prof.av,24)} ${esc(P.prof.n)}</span>${P.mode==="net"?`<span class="chip code">${esc(P.code)}</span>`:""}`)}
+// pause demandée par le formateur : voile sur l'écran de l'élève
+function pauseOverlay(on){let o=document.getElementById("pz-ov");if(on&&!o){o=document.createElement("div");o.id="pz-ov";o.className="pause-ov";o.setAttribute("role","status");
+    o.innerHTML="<div><b>⏸</b><span>Pause</span><small>Le formateur a mis la partie en pause</small></div>";document.body.appendChild(o)}else if(!on&&o)o.remove()}
 function renderPlayerWait(){VIEW="pwait";
   app.innerHTML=playerHeader()+`<div class="pwrap"><div class="center">
    ${buddy("happy",pick(LINES.hello(P.prof.n)),"l")}
@@ -90,7 +106,7 @@ function renderPlayerWait(){VIEW="pwait";
      🌨️ Avalanches, ⛈️ tempêtes, 🪝 grappins, 🛡️ boucliers… attention !</div>
    ${reactBar()}
   </div></div>`;bindBar();bindReacts();if(P.st)updWaitCount(P.st)}
-function updWaitCount(st){const e=$("#pw-count");if(e)e.textContent=st.pl.length+" grimpeur"+(st.pl.length>1?"s":"")+" au camp de base";
+function updWaitCount(st){const e=$("#pw-count");if(st.lk&&!myRow(st)){const n=$("#pw-note");if(n)n.innerHTML="🔒 La partie est verrouillée par le formateur : impossible d'entrer.";return}if(e)e.textContent=st.pl.length+" grimpeur"+(st.pl.length>1?"s":"")+" au camp de base";
   const n=$("#pw-note");if(n&&P.heard)n.innerHTML='<span class="waitdots">Le formateur va lancer la course</span>'}
 
 function timerLoop(sel,onEnd){const T=P.st.T*1000;let warned=-1,said=false;
@@ -167,7 +183,7 @@ function renderPlayerReveal(st){VIEW="prev";const q=qOf(st);const r=myRow(st);
   P.mtn=Mountain($("#pm"));updPlayerReveal(st,true);
   if(P.mode==="solo")$("#nx").onclick=()=>P.engine.next()}
 
-function renderPlayerEnd(st){VIEW="pend";const r=myRow(st);const rank=r?r.i+1:"–";applyHeat(0);
+function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r=myRow(st);const rank=r?r.i+1:"–";applyHeat(0);
   Snd.win();if(r&&r.i<3)confetti(3500);
   let recap="";
   if(P.mode==="solo"){const me=P.engine.players.get("me");recap=st.sel.map((id,i)=>{const q=QBY[id],a=me.ans[i];const ql=a?grade(q,a.v):0;return `<div class="rv"><span class="pc" style="color:${ql>=.999?"var(--good)":ql>0?"var(--gold)":"var(--bad)"}">${ql>=.999?"✔":ql>0?"½":"✗"}</span><b>${esc(q.q)}</b>${ql<.999?`<span class="muted">${esc(q.ex)}</span>`:""}</div>`}).join("")}

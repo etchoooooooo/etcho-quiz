@@ -162,3 +162,13 @@ Sur téléphone : ouvrir le site → menu du navigateur → **Ajouter à l'écra
 - **Mode équipes** (Créer une partie → Mode de jeu) : 2, 3 ou 4 équipes équilibrées automatiquement ; classement par score moyen.
 
 Test des nouveautés (équipes, résultats, QR) : `tests/nouveautes.html` (ajoute `?fb` pour la vraie base Firebase, en local).
+
+## Confort et robustesse
+
+- **Reprendre une partie** : si la page du formateur est rechargée ou fermée par erreur, l'accueil propose « Reprendre » (même code, mêmes scores). Un stagiaire qui recharge sa page voit « Rejoindre à nouveau » et garde ses points.
+- **Contrôle de la classe** : ✕ sur un prénom dans la salle d'attente pour exclure un joueur ; prénoms grossiers refusés ; ⏸ Pause pendant une question ; 🔒 pour verrouiller la partie (plus personne n'entre).
+- **Connexion** : bandeau « Connexion perdue… » et messages d'erreur qui expliquent quoi faire.
+- **Premier lancement** : carte de bienvenue en 3 étapes.
+- **Menu ☰** : effets sonores, musique et volume séparés ; texte plus grand.
+- **Atelier IA** : brouillon gardé automatiquement ; glisser-déposer des questions (ordinateur) ; « Annuler » après une suppression.
+- **Excel** : le bouton télécharge un vrai fichier `.xlsx` mis en forme (feuilles Résultats, Questions, Équipes ; couleurs, %, en-tête figé, filtres). Exemple : `tests/exemple-resultats.xlsx`.

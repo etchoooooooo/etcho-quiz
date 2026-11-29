@@ -283,6 +283,11 @@ function asSay(text,mood="happy"){AS.say=[text,mood];const b=$("#as-buddy");if(!
 function asStepState(){return [AS.course.trim().length>=40,AS.types.size>0&&AS.course.trim().length>=40,AS.copied,!!AS.draft,AS.saved]}
 function asDrawStepper(){const s=$("#as-stepper");if(!s)return;const st=asStepState();const cur=st.indexOf(false);
   s.innerHTML=AS_STEPS.map((t,i)=>`<a href="#as-s${i+1}" data-go="${i+1}" class="${st[i]?"done":""} ${i===cur?"cur":""}"><span class="n">${st[i]?"✓":i+1}</span><span class="lb">${t}</span></a>`).join("")}
+// brouillon de l'atelier gardé dans ce navigateur (cours, réglages, réponse de l'IA, quiz non enregistré)
+const AS_KEY="etcho_studio";
+function asSaveDraft2(){clearTimeout(AS._t);AS._t=setTimeout(()=>{try{localStorage.setItem(AS_KEY,JSON.stringify({course:AS.course,cut:AS.cut,fname:AS.fname,title:AS.title,n:AS.n,level:AS.level,qlang:AS.qlang,
+  types:[...AS.types],resp:AS.resp,draft:AS.draft,saved:AS.saved,copied:AS.copied}))}catch(e){}},400)}
+(function asRestore(){try{const o=JSON.parse(localStorage.getItem(AS_KEY)||"null");if(!o)return;Object.assign(AS,o,{types:new Set(Array.isArray(o.types)&&o.types.length?o.types:AI_TYPES)})}catch(e){}})();
 function renderStudio(){VIEW="studio";applyHeat0();
   const ty=AI_TYPES.map(t=>`<button class="tchip ${AS.types.has(t)?"on":""}" data-t="${t}">${esc(TYPELABEL[t])}</button>`).join("");
   app.innerHTML=topbar()+`<div class="wrap studio">
@@ -328,7 +333,7 @@ function renderStudio(){VIEW="studio";applyHeat0();
   $("#bk").onclick=renderHome;
   $("#as-stepper").onclick=e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();$("#as-s"+a.dataset.go).scrollIntoView({behavior:"smooth",block:"start"})};
   // 1. cours
-  const ta=$("#as-course");ta.oninput=()=>{AS.course=ta.value;AS.cut=false;AS.fname="";if(AS.course.length>AI_MAXC)asSetCourse(AS.course);asCourseMeta();asDrawStepper()};
+  const ta=$("#as-course");ta.oninput=()=>{asSaveDraft2();AS.course=ta.value;AS.cut=false;AS.fname="";if(AS.course.length>AI_MAXC)asSetCourse(AS.course);asCourseMeta();asDrawStepper()};
   const fi=$("#as-file"),drop=$("#as-drop");fi.onchange=()=>{if(fi.files[0])asLoadFile(fi.files[0]);fi.value=""};
   ["dragenter","dragover"].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.add("over")}));
   ["dragleave","drop"].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.remove("over")}));
@@ -345,7 +350,9 @@ function renderStudio(){VIEW="studio";applyHeat0();
   // 3. consigne
   $("#as-copy").onclick=asCopyPrompt;
   // 4. réponse
-  const rs=$("#as-resp");rs.oninput=()=>{AS.resp=rs.value};
+  const rs=$("#as-resp");rs.oninput=()=>{AS.resp=rs.value;asSaveDraft2()};
+  // tout changement de réglage est gardé dans le brouillon
+  app.querySelector(".studio").addEventListener("click",()=>setTimeout(asSaveDraft2,50));app.querySelector(".studio").addEventListener("input",()=>setTimeout(asSaveDraft2,50));
   $("#as-imp").onclick=asImport;
 }
 // remet le fond au blanc (sans toucher à la session P du joueur)
@@ -390,7 +397,7 @@ function asImport(){AS.resp=$("#as-resp").value;
     const cut=obj&&obj._cut?" — ⚠️ La réponse de l'IA était coupée : seules les questions complètes ont été gardées. Pour en avoir plus, demande 10 questions ou écris à l'IA « Continue le JSON ».":"";
     FB.count("quiz_crees");AS.draft=quiz;AS.saved=false;AS.editing=-1;AS.report={ok:reportText(quiz.questions.length,bad)+cut,bad:bad.length+(cut?1:0)};
     Snd.good();asSay(bad.length?`${quiz.questions.length} questions importées, ${bad.length} ignorées. Ma3lich, vérifie l'aperçu 👀`:`Bsahtek ! ${quiz.questions.length} questions prêtes. Vérifie-les avant de jouer 👀`,"happy");
-    asDrawReport();asDrawPreview();asDrawStepper();$("#as-s5").scrollIntoView({behavior:"smooth",block:"start"})}
+    asDrawReport();asDrawPreview();asDrawStepper();asSaveDraft2();$("#as-s5").scrollIntoView({behavior:"smooth",block:"start"})}
   catch(e){Snd.bad();AS.report={err:typeof e==="string"?e:String(e&&e.message||e)};asDrawReport();
     asSay("Hmm, je n'arrive pas à lire cette réponse. Copie bien TOUTE la réponse de l'IA.","sad")}}
 function asDrawReport(){const r=$("#as-report");if(!r)return;const x=AS.report;
@@ -443,7 +450,7 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
   const multi=NET.status==="ok"||NET.status==="peer"||NET.status==="fb";
   box.innerHTML=`<label class="field" style="margin-bottom:12px">Titre<input id="as-dtitle" maxlength="80" value="${esc(z.title)}"></label>
    <div class="as-meta" style="margin-bottom:8px">${z.questions.length} questions · environ ${Math.round(z.questions.reduce((a,q)=>a+q.t+20,0)/60)} min${AS.saved?" · ✔ enregistré":" · pas encore enregistré"}</div>
-   <div class="qcards">${z.questions.map((q,i)=>`<div class="qcard" data-i="${i}">
+   <div class="qcards">${z.questions.map((q,i)=>`<div class="qcard" data-i="${i}" ${AS.editing===i?"":"draggable=\"true\""}>
      <div class="qc-top"><span class="qc-n">${i+1}</span><span class="tybadge">${esc(TYPELABEL[q.type])}</span><span class="as-meta">${q.t} s${q.sl?` · diapo ${q.sl}`:""}</span>
        <span class="qc-btns"><button data-act="edit" title="Modifier">✏️</button><button data-act="up" title="Monter" ${i?"":"disabled"}>⬆</button><button data-act="down" title="Descendre" ${i<z.questions.length-1?"":"disabled"}>⬇</button><button data-act="del" title="Supprimer">🗑</button></span></div>
      ${AS.editing===i?editHTML(q):`<div class="qc-q">${esc(q.q)}</div><div class="qc-a">${qSummary(q)}</div>${q.ex?`<div class="qc-a">💡 ${esc(q.ex)}</div>`:""}`}
@@ -451,6 +458,13 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
    <div class="as-actions as-bottom"><button class="btn ghost" id="as-solo" ${z.questions.length?"":"disabled"}>▶ Tester en solo</button><button class="btn teal" id="as-save">💾 Enregistrer</button><button class="btn" id="as-host" ${multi&&z.questions.length?"":"disabled"}>🏔️ Lancer une partie</button></div>
    ${multi?"":`<div class="as-meta">Le mode multijoueur n'est pas disponible ici (pas de connexion) : le test en solo marche partout.</div>`}`;
   $("#as-dtitle").oninput=e=>{z.title=e.target.value.slice(0,80)||"Quiz IA";AS.saved=false};
+  // glisser-déposer pour réordonner (ordinateur) ; les flèches ⬆ ⬇ restent pour le téléphone
+  const qc=box.querySelector(".qcards");let dragI=-1;
+  qc.ondragstart=e=>{const c=e.target.closest(".qcard");if(!c)return;dragI=+c.dataset.i;c.classList.add("dragging");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",String(dragI))}catch(_){}};
+  qc.ondragover=e=>{if(dragI<0)return;e.preventDefault();const c=e.target.closest(".qcard");qc.querySelectorAll(".drop-here").forEach(x=>x.classList.remove("drop-here"));if(c&&+c.dataset.i!==dragI)c.classList.add("drop-here")};
+  qc.ondragend=()=>{dragI=-1;qc.querySelectorAll(".dragging,.drop-here").forEach(x=>x.classList.remove("dragging","drop-here"))};
+  qc.ondrop=e=>{e.preventDefault();const c=e.target.closest(".qcard");if(!c||dragI<0)return;const j=+c.dataset.i;if(j===dragI)return;
+    const [m]=z.questions.splice(dragI,1);z.questions.splice(j,0,m);dragI=-1;reId(z);AS.editing=-1;AS.saved=false;Snd.tap();asDrawPreview();asDrawStepper();asSaveDraft2()};
   box.querySelector(".qcards").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const card=b.closest(".qcard");const i=+card.dataset.i;const qs=z.questions;Snd.tap();
     const act=b.dataset.act;
     if(act==="edit"){AS.editing=AS.editing===i?-1:i}
@@ -459,7 +473,7 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
       catch(err){card.querySelector('[data-f="_err"]').textContent="⚠️ "+(typeof err==="string"?err:err.message);return}}
     else if(act==="up"&&i>0){[qs[i-1],qs[i]]=[qs[i],qs[i-1]];AS.editing=-1;AS.saved=false}
     else if(act==="down"&&i<qs.length-1){[qs[i+1],qs[i]]=[qs[i],qs[i+1]];AS.editing=-1;AS.saved=false}
-    else if(act==="del"){qs.splice(i,1);AS.editing=-1;AS.saved=false}
+    else if(act==="del"){const [gone]=qs.splice(i,1);AS.editing=-1;AS.saved=false;undoBar(()=>{qs.splice(Math.min(i,qs.length),0,gone);reId(z);AS.saved=false;asDrawPreview();asDrawStepper();asSaveDraft2()})}
     reId(z);asDrawPreview();asDrawStepper()};
   $("#as-save").onclick=()=>{asSaveDraft();Snd.good();toast("Quiz enregistré ✔");asSay("C'est enregistré ! Tu le retrouves dans « Mes quiz ».","happy")};
   $("#as-solo").onclick=()=>{Snd.start();renderProfile("solo",cloneQuiz(z))};
@@ -491,6 +505,11 @@ async function importShared(id){if(!/^[a-z0-9]{6,20}$/.test(id))return;
   d.querySelector("[data-no]").onclick=()=>d.remove();
   d.querySelector("[data-yes]").onclick=()=>{const {quiz,bad}=buildQuiz(data,"Quiz partagé",{shuffle:false});if(!quiz.questions.length){toast("Ce quiz ne contient pas de question valide.");return}
     Quizzes.upsert(quiz);Snd.good();toast("Quiz ajouté à « Mes quiz » ✔");AS.draft=Quizzes.get(quiz.id);AS.saved=true;renderStudio();setTimeout(()=>$("#as-s5")&&$("#as-s5").scrollIntoView({behavior:"smooth"}),300)}}
+
+// bandeau « Question supprimée · Annuler » (6 s)
+function undoBar(undo){document.querySelectorAll(".undo-bar").forEach(x=>x.remove());const d=document.createElement("div");d.className="undo-bar";d.setAttribute("role","status");
+  d.innerHTML='<span>Question supprimée</span><button class="sbtn">↩ Annuler</button>';document.body.appendChild(d);
+  const t=setTimeout(()=>d.remove(),6000);d.querySelector("button").onclick=()=>{clearTimeout(t);d.remove();Snd.tap();undo()}}
 
 /* ---------- mes quiz ---------- */
 const slug=s=>deaccent(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"quiz";

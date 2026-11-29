@@ -4,8 +4,10 @@
 // chaque changement d'écran passe par topbar() : on y coupe la musique (relancée par les écrans de question)
 function topbar(extra=""){Music.stop();closeMenu();return `<div class="bar"><button class="ibtn" id="menu-btn" title="Menu" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button><img src="${IMG.logo}" alt=""><div class="ttl">Etcho Quiz<small>Quiz multijoueur en classe</small></div><div class="sp"></div>${extra}
  <button class="ibtn" id="mute" title="Son" aria-label="Activer ou couper le son">${Snd.on?"🔊":"🔇"}</button></div>`}
-function toggleSound(){Snd.on=!Snd.on;const m=$("#mute");if(m)m.textContent=Snd.on?"🔊":"🔇";
-  if(Music.out&&Snd.ctx)Music.out.gain.setValueAtTime(Snd.on?.9:.0001,Snd.ctx.currentTime)}
+function toggleSound(){Snd.on=!Snd.on;Snd.save();const m=$("#mute");if(m)m.textContent=Snd.on?"🔊":"🔇";musicLevel()}
+function musicLevel(){if(Music.out&&Snd.ctx)Music.out.gain.setValueAtTime(Snd.on&&Snd.music?Math.max(.0001,.9*Snd.vol):.0001,Snd.ctx.currentTime)}
+// texte plus grand (lisibilité, vidéoprojecteur éloigné)
+function setBig(on){document.documentElement.toggleAttribute("data-big",!!on);try{localStorage.setItem("etcho_big",on?"1":"")}catch(e){}}
 function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#menu-btn");if(b)b.onclick=openMenu}
 
 /* ================= MENU LATÉRAL ================= */
@@ -18,11 +20,16 @@ function menuEl(){let d=document.getElementById("drawer");if(d)return d;
     <div class="dr-head"><img src="${IMG.logo}" alt=""><b>Etcho Quiz</b><button class="dr-x" data-close aria-label="Fermer">✕</button></div>
     <div class="dr-list"></div><div class="dr-confirm hide"></div></nav>`;
   document.body.appendChild(d);
+  d.addEventListener("input",e=>{if(e.target.matches("[data-vol]")){Snd.vol=+e.target.value/100;Snd.save();musicLevel()}});
+  d.addEventListener("change",e=>{if(e.target.matches("[data-vol]"))Snd.tap()});
   d.addEventListener("click",e=>{if(e.target.closest("[data-close]")){closeMenu();return}
     const it=e.target.closest("[data-go]");if(it){Snd.tap();menuGo(it.dataset.go,false);return}
     const ok=e.target.closest("[data-ok]");if(ok){menuGo(ok.dataset.ok,true);return}
     if(e.target.closest("[data-cancel]")){d.querySelector(".dr-confirm").classList.add("hide")}
     if(e.target.closest("[data-sound]")){toggleSound();drawMenu()}
+    if(e.target.closest("[data-fx]")){Snd.fx=!Snd.fx;Snd.save();Snd.tap();drawMenu()}
+    if(e.target.closest("[data-music]")){Snd.music=!Snd.music;Snd.save();musicLevel();drawMenu()}
+    if(e.target.closest("[data-big]")){setBig(!document.documentElement.hasAttribute("data-big"));drawMenu()}
     if(e.target.closest("[data-lang]")){setLang(LANG==="ar"?"fr":"ar");drawMenu()}
     if(e.target.closest("[data-theme-btn]")){setTheme(THEME==="dark"?"light":"dark");drawMenu()}});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
@@ -31,6 +38,9 @@ function drawMenu(){const d=menuEl();
   const multi=["ok","peer","fb"].includes(NET.status);
   d.querySelector(".dr-list").innerHTML=MENU_ITEMS.map(([k,ic,l])=>`<button class="dr-it ${k==="home"?"main":""}" data-go="${k}" ${(k==="join"||k==="host")&&!multi?"disabled":""}><span>${ic}</span>${l}</button>`).join("")+
     `<div class="dr-sep"></div><button class="dr-it" data-sound><span>${Snd.on?"🔊":"🔇"}</span>Son : ${Snd.on?"activé":"coupé"}</button>`+
+    `<button class="dr-it sub" data-fx><span>🔔</span>Effets sonores : ${Snd.fx?"oui":"non"}</button><button class="dr-it sub" data-music><span>🎵</span>Musique : ${Snd.music?"oui":"non"}</button>`+
+    `<label class="dr-vol"><span>🔉 Volume</span><input type="range" min="0" max="100" step="5" value="${Math.round(Snd.vol*100)}" data-vol aria-label="Volume"></label>`+
+    `<button class="dr-it" data-big><span>🔠</span>${document.documentElement.hasAttribute("data-big")?"Texte normal":"Texte plus grand"}</button>`+
     `<button class="dr-it" data-lang><span>🌐</span>${LANG==="ar"?"Français":"العربية"}</button>`+
     `<button class="dr-it" data-theme-btn><span>${THEME==="dark"?"☀️":"🌙"}</span>${THEME==="dark"?"Mode clair":"Mode sombre"}</button>`+
     `<div class="dr-sep"></div><a class="dr-it" href="./a-propos.html"><span>ℹ️</span>À propos</a><a class="dr-it" href="./confidentialite.html"><span>🔒</span>Confidentialité</a><a class="dr-it" href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener"><span>📷</span>Instagram @etcho.1</a>`;
@@ -38,7 +48,7 @@ function drawMenu(){const d=menuEl();
 function openMenu(){Snd.tap();drawMenu();const d=menuEl();d.classList.add("open");d.setAttribute("aria-hidden","false");setTimeout(()=>d.querySelector(".dr-it")?.focus(),50)}
 function closeMenu(){const d=document.getElementById("drawer");if(d){d.classList.remove("open");d.setAttribute("aria-hidden","true")}}
 // quitte proprement la partie en cours (minuteries, musique, chaleur du fond)
-function leaveGame(){try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
+function leaveGame(){try{clearHost();clearPlayer();pauseOverlay(0)}catch(e){}try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
   P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
 function menuGo(k,confirmed){const d=menuEl();
   if(IN_GAME.includes(VIEW)&&!confirmed){const c=d.querySelector(".dr-confirm");const host=VIEW.startsWith("h");
@@ -50,6 +60,14 @@ function menuGo(k,confirmed){const d=menuEl();
   ({home:renderHome,ai:renderStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener">Instagram @etcho.1</a></footer>`}
+
+/* ================= BANDEAU « CONNEXION PERDUE » ================= */
+setInterval(()=>{let bad=!navigator.onLine;
+  if(!bad&&typeof P!=="undefined"&&P&&P.mode==="net"&&P.lastSt&&!P.kicked&&!["pend","home","kicked"].includes(VIEW)&&now()-P.lastSt>9000)bad=true;
+  if(!bad&&typeof H!=="undefined"&&H&&NET.status==="fb"&&FB.ready&&!FB.online)bad=true;
+  const b=document.getElementById("netban");
+  if(bad&&!b){const d=document.createElement("div");d.id="netban";d.className="netban";d.setAttribute("role","status");d.textContent="📡 Connexion perdue… reconnexion en cours";document.body.appendChild(d)}
+  else if(!bad&&b)b.remove()},1500);
 
 /* ================= THÈME (blanc & violet / noir & violet) ================= */
 // THEME est fixé dès le chargement par le petit script du <head> (pas de flash de couleur)
@@ -73,7 +91,11 @@ const randChar=()=>CHAR_IDS[Math.random()*CHAR_IDS.length|0];
 function renderHome(){VIEW="home";
   const net=NET.status;const dis=!(net==="ok"||net==="peer"||net==="fb");
   const note=net==="pending"?"Connexion au mode multijoueur…":net==="none"?"Le mode multijoueur n'est pas disponible ici (pas de connexion). Le mode entraînement fonctionne partout.":"";
-  app.innerHTML=topbar()+`<div class="wrap"><div class="home">
+  const sh=typeof savedHost==="function"&&savedHost(),sp=typeof savedPlayer==="function"&&savedPlayer();
+  const resume=(sh&&!sp)?`<div class="card resume-card"><div><b>⏯ Une partie est en cours</b><span>Code ${esc(sh.code)} · ${sh.e.ph==="lobby"?"salle d'attente":sh.e.ph==="end"?"podium":`question ${sh.e.qi+1}/${sh.e.sel.length}`}</span></div><button class="btn" id="rs-host">Reprendre</button><button class="btn ghost" id="rs-drop">Terminer</button></div>`
+    :sp?`<div class="card resume-card"><div><b>🎒 Tu étais dans la partie ${esc(sp.code)}</b><span>${esc(sp.n)}</span></div><button class="btn" id="rs-pl">Rejoindre à nouveau</button><button class="btn ghost" id="rs-pdrop">Non merci</button></div>`:"";
+  let welcome="";try{welcome=!resume&&!localStorage.getItem("etcho_welcome")?`<div class="card welcome"><b>👋 Bienvenue sur Etcho Quiz !</b><ol><li><span>✨</span><div><b>Crée un quiz</b> à partir de ton cours avec l'IA (2 minutes)</div></li><li><span>🧑‍🏫</span><div><b>Ouvre une partie</b> et affiche-la au vidéoprojecteur</div></li><li><span>📱</span><div><b>Les stagiaires scannent le QR code</b> et jouent sur leur téléphone</div></li></ol><div class="as-actions"><button class="btn" id="wl-go">✨ Créer mon premier quiz</button><button class="btn ghost" id="wl-ok">J'ai compris</button></div></div>`:""}catch(e){}
+  app.innerHTML=topbar()+`<div class="wrap">${resume}${welcome}<div class="home">
    <div class="hero">
      <button class="hero-char" id="hero-char" aria-label="Changer de personnage"></button><div class="hero-cap" id="hero-cap" aria-live="polite"></div>
      <h1>Grimpe la montagne du <span>savoir</span></h1>
@@ -87,6 +109,9 @@ function renderHome(){VIEW="home";
      ${note?`<div class="netnote">${esc(note)}</div>`:""}
    </div></div></div>${footerHTML()}`;
   bindBar();heroStart();
+  const wl=()=>{try{localStorage.setItem("etcho_welcome","1")}catch(e){}};if($("#wl-ok")){$("#wl-ok").onclick=()=>{wl();$(".welcome").remove()};$("#wl-go").onclick=()=>{wl();renderStudio()}}
+  const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}
+  const rp=$("#rs-pl");if(rp){rp.onclick=()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}const s=savedPlayer();rp.disabled=true;rp.textContent="Connexion…";startPlayer({n:s.n,av:s.av,code:s.code})};$("#rs-pdrop").onclick=()=>{clearPlayer();renderHome()}}
   $("#r-join").onclick=renderJoin;$("#r-host").onclick=renderHostSetup;$("#r-solo").onclick=()=>renderProfile("solo");$("#r-ai").onclick=()=>renderStudio();
 }
 
@@ -105,6 +130,7 @@ function bindProfile(){$("#f-av").onclick=e=>{const b=e.target.closest(".av");if
 function readProfile(needCode){const n=clean($("#f-name").value),av=$("#f-av .on")?.dataset.a||AV[0];const code=needCode?$("#f-code").value:"";
   if(needCode&&!/^\d{4}$/.test(code)){$("#f-err").textContent="Le code contient 4 chiffres.";return null}
   if(!n){$("#f-err").textContent="Écris ton prénom.";return null}
+  if(isBadName(n)){$("#f-err").textContent="Ce prénom n'est pas accepté. Choisis-en un autre.";return null}
   ls.set("m102name",n);ls.set("m102av",av);return {n,av,code}}
 function renderJoin(){renderProfile("join")}
 // pre (solo) : id d'un quiz enregistré, ou brouillon {id,title,questions} venant de l'Atelier IA

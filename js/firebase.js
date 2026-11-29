@@ -17,11 +17,15 @@ const FB={ready:false,online:false,main:null,play:null,playUid:null,
     const b=`https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
     for(const f of ["firebase-app-compat.js","firebase-auth-compat.js","firebase-database-compat.js"])await loadScriptOnce([b+f]);
     this.main=firebase.apps.find(a=>a.name==="[DEFAULT]")||firebase.initializeApp(FIREBASE_CONFIG);
-    this.play=firebase.apps.find(a=>a.name==="play")||firebase.initializeApp(FIREBASE_CONFIG,"play");
+    // dans une iframe (pages de test : plusieurs joueurs dans un même onglet) : instance à part, sans identité héritée
+    const pn=window.top!==window?"play-"+Math.random().toString(36).slice(2,8):"play";
+    this.play=firebase.apps.find(a=>a.name===pn)||firebase.initializeApp(FIREBASE_CONFIG,pn);
     // App Check (reCAPTCHA v3) : seules les pages du site peuvent utiliser la base (clé dans firebase-config.js)
     if(typeof RECAPTCHA_SITE_KEY!=="undefined"&&RECAPTCHA_SITE_KEY){try{await loadScriptOnce([b+"firebase-app-check-compat.js"]);
       for(const a of [this.main,this.play])firebase.appCheck(a).activate(new firebase.appCheck.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),true)}catch(e){console.warn("App Check indisponible",e)}}
-    await this.play.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    // une identité par onglet (gardée si on recharge la page : le formateur retrouve sa salle, l'élève son score) ;
+    // dans une iframe (pages de test : 3 joueurs dans un même onglet) chacun garde une identité à part
+    await this.play.auth().setPersistence(window.top!==window?firebase.auth.Auth.Persistence.NONE:firebase.auth.Auth.Persistence.SESSION);
     const cred=await this.play.auth().signInAnonymously();this.playUid=cred.user.uid;
     this.play.database().ref(".info/connected").on("value",s=>{this.online=!!s.val()});
     this.main.auth().onAuthStateChanged(u=>Cloud.onUser(u));
@@ -33,11 +37,11 @@ const FB={ready:false,online:false,main:null,play:null,playUid:null,
     this.play.database().ref(`stats/${d}/${key}`).set(firebase.database.ServerValue.increment(n)).catch(()=>{})}};
 
 /* ---------- salle de l'hôte : même forme que peerHostRoom ---------- */
-async function fbHostRoom(code){
+async function fbHostRoom(code,opts){
   const uid=FB.playUid,base=FB.play.database().ref("rooms/"+code);
   const res=await base.child("host").transaction(cur=>{if(cur&&cur.uid!==uid&&cur.at>Date.now()-ROOM_TTL)return;return {uid,at:Date.now()}});
   if(!res.committed)throw {type:"unavailable-id"};
-  await Promise.all([base.child("p").remove(),base.child("st").remove()]).catch(()=>{});
+  if(!(opts&&opts.resume))await Promise.all([base.child("p").remove(),base.child("st").remove()]).catch(()=>{});
   const pres=new Map(),ph=[];
   const snap=()=>[...pres.entries()].map(([id,p])=>({peer:id,by:null,isMe:false,sameTab:false,kind:"viewer",guest:false,presence:p,updatedAt:now()}));
   base.child("p").on("value",s=>{const v=s.val()||{};const next=new Map();

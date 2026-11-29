@@ -52,7 +52,7 @@ function peerPlayerRoom(code){return new Promise((res,rej)=>{
   peer.on("error",e=>{if(!done&&e&&e.type==="peer-unavailable"){stopped=true;rej({type:"nogame"})}else if(!done&&e&&e.type!=="peer-unavailable"){/* keep trying */}});
   setTimeout(()=>{if(!done){stopped=true;rej({type:"timeout"})}},15000)})}
 
-async function openGameRoom(code,asHost=false){
-  if(NET.status==="fb"){const r=asHost?await fbHostRoom(code):await fbPlayerRoom(code);return {r,filter:false,peer:true}}
+async function openGameRoom(code,asHost=false,opts){
+  if(NET.status==="fb"){const r=asHost?await fbHostRoom(code,opts):await fbPlayerRoom(code);return {r,filter:false,peer:true}}
   if(NET.status==="peer"){const r=asHost?await peerHostRoom(code):await peerPlayerRoom(code);return {r,filter:false,peer:true}}
   const r=NET.room;try{const nr=await r.join("m102-"+code);return {r:nr,filter:false}}catch(e){return {r,filter:true}}}

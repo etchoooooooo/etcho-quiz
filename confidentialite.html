@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(localStorage.getItem("etcho_big"))document.documentElement.setAttribute("data-big","")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Confidentialité · Etcho Quiz</title>
 <meta name="description" content="Quelles données Etcho Quiz utilise, où elles sont stockées, combien de temps, et comment les faire supprimer.">
