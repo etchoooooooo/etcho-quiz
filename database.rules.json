@@ -70,6 +70,44 @@
           ".validate": false
         }
       }
+    },
+    "hw": {
+      "$hid": {
+        ".read": "auth != null",
+        ".write": "auth != null && $hid.matches(/^[a-z0-9]{6,20}$/) && ((!data.exists() && newData.child(\"o\").val() === auth.uid) || (data.exists() && data.child(\"o\").val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren([\"o\",\"t\",\"q\",\"at\",\"end\"])",
+        "o": {
+          ".validate": "newData.isString()"
+        },
+        "t": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "q": {
+          ".validate": "newData.isString() && newData.val().length < 5000000"
+        },
+        "sh": {
+          ".validate": "newData.isNumber()"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "end": {
+          ".validate": "newData.isNumber() && newData.val() > now && newData.val() < now + 2678400000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "hwr": {
+      "$hid": {
+        ".read": "auth != null && root.child(\"hw/\" + $hid + \"/o\").val() === auth.uid",
+        ".write": "auth != null && root.child(\"hw/\" + $hid + \"/o\").val() === auth.uid && !newData.exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child(\"hw/\" + $hid).exists() && root.child(\"hw/\" + $hid + \"/end\").val() > now",
+          ".validate": "newData.isString() && newData.val().length < 20000"
+        }
+      }
     }
   }
 }

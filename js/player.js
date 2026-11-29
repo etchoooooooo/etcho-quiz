@@ -28,7 +28,7 @@ function pushPresence(){if(!P||P.mode!=="net")return;
   P.r.presence({r:"p",c:P.code,n:P.prof.n,av:P.prof.av,g:P.g||"",ans:P.ans}).catch(()=>{})}
 function sendAnswer(v,t,j){
   if(P.mode==="solo"){P.engine.submit("me",P.st.seq,v,t,j);return}
-  P.ans[String(P.st.seq)]=[v,Math.round(t),j?1:0];
+  P.ans[String(P.st.seq)]=[v,Math.round(t),j?1:0];(P.mine=P.mine||{})[P.st.qi]=v;
   const keys=Object.keys(P.ans);if(keys.length>8)delete P.ans[keys[0]];
   pushPresence()}
 function myRow(st){const id=P.mode==="solo"?"me":P.me;const i=st.pl.findIndex(p=>p[0]===id);return i<0?null:{i,p:st.pl[i]}}
@@ -73,7 +73,7 @@ function onPlayerState(st){
   // exclu par le formateur
   if(P.me&&(st.kk||[]).includes(P.me)){if(!P.kicked){P.kicked=1;clearPlayer();pauseOverlay(0);app.innerHTML=playerHeader()+`<div class="pwrap"><div class="center"><div class="bigemo">🚫</div><h2>Le formateur t'a retiré de la partie</h2><p class="muted" style="font-weight:700">Choisis un prénom correct si tu veux rejouer.</p><button class="btn" id="kh">Accueil</button></div></div>`;VIEW="kicked";bindBar();$("#kh").onclick=()=>{leaveGame();renderHome()}}return}
   pauseOverlay(st.ph==="q"&&st.pz);
-  if(st.g!==P.g){P.g=st.g;P.ans={};P.chestPick=null;P.evSeen=undefined;pushPresence()}
+  if(st.g!==P.g){P.g=st.g;P.ans={};P.mine={};P.qs=[];P.chestPick=null;P.evSeen=undefined;pushPresence()}
   P.st=st;handleEvents(st);
   const key=st.g+"|"+st.ph+"|"+st.seq;
   if(key!==P.lastKey){P.lastKey=key;
@@ -115,27 +115,27 @@ function timerLoop(sel,onEnd){const T=P.st.T*1000;let warned=-1,said=false;
     if(s<=5&&s>0&&s!==warned){warned=s;Snd.tick();if(!said){said=true;buddySay(pick(LINES.fast),"think")}}
     if(P.deadline-now()<=0){onEnd();return}requestAnimationFrame(f)})()}
 
-function renderPlayerQuestion(st){VIEW="pq";const q=qOf(st);
+function renderPlayerQuestion(st){VIEW="pq";const q=qOf(st);(P.qs=P.qs||[])[st.qi]=q;
   const pre=Math.max(0,st.left-st.T*1000);if(pre>=500)countdown(pre);else banner(`Question ${st.qi+1}`);
   let answered=false,usedJoker=false;const shown=now()+Math.max(pre,300);
   const r=myRow(st);const f=r?r.p[9]:0,stk=r?r.p[8]:0,jet=r?r.p[15]:0,jokers=r?r.p[16]:(P.mode==="solo"?1:0);const h=heatLvl(stk);applyHeat(h);
   const submit=v=>{if(answered)return;answered=true;Snd.tap();vib(30);const t=Math.max(0,now()-shown);sendAnswer(v,t,usedJoker);renderSent(q)};
   const line=h>=5?pick(LINES.qmax):h>=3?pick(LINES.qhot):pick(LINES.q);
   app.innerHTML=playerHeader()+`<div class="pwrap">
-   <div class="pmeta"><span>Question ${st.qi+1}/${st.n} · ${TYPELABEL[q.type]}</span><span id="p-left"></span></div>
+   <div class="pmeta"><span>Question ${st.qi+1}/${st.n} · ${TYPELABEL[q.type]}${q.dbl?' <b class="x2">×2</b>':""}</span>${canSpeak()?'<button class="say" id="say" aria-label="Lire la question à voix haute" title="Lire à voix haute">🔈</button>':""}<span id="p-left"></span></div>
    <div class="ptimer"><i id="p-bar"></i></div>
    <div class="qtop">${buddy(h>=3?"fire":"idle",line,"s",h)}<div class="qside">${heatMeter(h)}${f&2?`<span class="pw">🚀 ×${jet||2} si tu réponds juste</span>`:""}${f&1?'<span class="pw">🛡️ Protégé</span>':""}<button class="joker hide" id="jk">💡 Joker <small>×${jokers}</small></button></div></div>
    <div class="pq">${esc(q.q)}</div>${q.hint?`<div class="hintline">${esc(q.hint)}</div>`:""}
    <div id="widget"></div></div>`;bindBar();
   // musique seulement en solo (en classe, elle passe sur le vidéoprojecteur, pas sur 25 téléphones)
   if(P.mode==="solo")Music.start(()=>{const T=P.st.T*1000,left=Math.max(0,Math.min(T,P.deadline-now()));return {f:1-left/T,left:left/1000}});
-  const helper=buildWidget(q,$("#widget"),submit);
+  const helper=buildWidget(q,$("#widget"),submit);const say=$("#say");if(say)say.onclick=()=>speakQ(q);
   const jk=$("#jk");if(helper&&jokers>0){jk.classList.remove("hide");jk.onclick=()=>{if(usedJoker)return;usedJoker=true;Snd.good();vib(20);jk.disabled=true;jk.innerHTML="💡 Joker utilisé";
     const said=helper();buddySay(said||`Je t'aide ! (−25 % des points)`,"happy")}}
   timerLoop("#p-bar",()=>{if(!answered){answered=true;VIEW="psent";
     app.innerHTML=playerHeader()+`<div class="pwrap"><div class="center">${buddy("sad",pick(LINES.none),"l",P.heat)}<h2 style="font-size:32px">Temps écoulé ⏰</h2><p class="muted" style="font-weight:800">Regarde l'écran du formateur…</p></div></div>`;bindBar()}});
 }
-function renderSent(q){VIEW="psent";
+function renderSent(q){VIEW="psent";stopSpeak();
   app.innerHTML=playerHeader()+`<div class="pwrap"><div class="center">
    ${buddy("think",pick(LINES.sent),"l",P.heat)}
    <h2 style="font-size:28px">Réponse envoyée ✔</h2>
@@ -159,7 +159,8 @@ function updPlayerReveal(st,force){if(VIEW!=="prev")return;
       bad?(Snd.bad(),buddySay("Bof… la prochaine sera meilleure !","sad")):(Snd.good(),vib([40,30,80]),buddySay(c==="storm"?"Quelle tempête ! ⚡":c==="tele"?"Direction le sommet ! 🚡":c==="joker"?"Je garde ce joker pour toi 💡":"Super cadeau ! 🎁","happy"),["gold","steal","tele","storm"].includes(c)?confetti(900):0)}}}
   const rl=$("#rkline");if(rl)rl.textContent=rankLine(st);
   if(P.mtn)P.mtn.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me)}
-function renderPlayerReveal(st){VIEW="prev";const q=qOf(st);const r=myRow(st);
+function renderPlayerReveal(st){VIEW="prev";stopSpeak();const q=qOf(st);const r=myRow(st);
+  if(q.type==="poll")return renderPollReveal(st,q);
   const mineRaw=P.mode==="solo"?P.engine.players.get("me").ans[st.qi]?.v:(P.ans[String(st.seq)]||[])[0];
   const answered=mineRaw!==undefined;
   const ok=r?r.p[5]:0,pts=r?r.p[4]:0,bonus=r?r.p[13]:0,stk=r?r.p[8]:0,jet=r?(r.p[9]&8?r.p[15]:0):0,lost=r?r.p[18]:0;
@@ -185,8 +186,7 @@ function renderPlayerReveal(st){VIEW="prev";const q=qOf(st);const r=myRow(st);
 
 function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r=myRow(st);const rank=r?r.i+1:"–";applyHeat(0);
   Snd.win();if(r&&r.i<3)confetti(3500);
-  let recap="";
-  if(P.mode==="solo"){const me=P.engine.players.get("me");recap=st.sel.map((id,i)=>{const q=QBY[id],a=me.ans[i];const ql=a?grade(q,a.v):0;return `<div class="rv"><span class="pc" style="color:${ql>=.999?"var(--good)":ql>0?"var(--gold)":"var(--bad)"}">${ql>=.999?"✔":ql>0?"½":"✗"}</span><b>${esc(q.q)}</b>${ql<.999?`<span class="muted">${esc(q.ex)}</span>`:""}</div>`}).join("")}
+  const recap=recapHTML(st);if(P.hw)hwSubmit(st);
   const best=r?r.p[19]:0;
   app.innerHTML=playerHeader()+`<div class="pwrap">
    <div class="center" style="flex:0">
@@ -195,20 +195,39 @@ function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r
      <div class="fb ${r&&r.i<3?"good":"part"}" style="width:100%"><h2>${rank}${rank===1?"er":"e"} / ${st.pl.length}</h2><div class="pts">${r?r.p[3]:0} points</div><div class="streak">🔥 Meilleure série : ${best}</div></div>
    </div>
    <div id="pm"></div>${reactBar()}
-   ${P.mode==="solo"?`<h3 style="font-size:24px">Ton récap</h3><div class="review">${recap}</div><button class="btn big full" id="again">Rejouer 🔁</button><button class="btn ghost full" id="home">Accueil</button>`:`<p class="muted" style="text-align:center;font-weight:800">Bravo à tous ! Le formateur affiche le podium.</p>`}
+   ${P.hw?`<div class="hw-sent" id="hw-sent"><span class="waitdots">Envoi de ton devoir au formateur</span></div>`:""}
+   ${P.mode==="solo"?"":`<p class="muted" style="text-align:center;font-weight:800">Bravo à tous ! Le formateur affiche le podium.</p>`}
+   ${recap?`<h3 style="font-size:24px">Ton récap</h3><div class="review">${recap}</div>`:""}
+   ${P.mode==="solo"?`${P.hw?"":'<button class="btn big full" id="again">Rejouer 🔁</button>'}<button class="btn ghost full" id="home">Accueil</button>`:`<button class="btn ghost full" id="home">Accueil</button>`}
   </div>`;bindBar();bindReacts();
   const m=Mountain($("#pm"));m.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me);
-  if(P.mode==="solo"){$("#again").onclick=()=>startSolo(P.prof,P.engine.sel);$("#home").onclick=()=>{clearInterval(P.iv);applyHeat(0);renderHome()}}}
+  const ag=$("#again");if(ag)ag.onclick=()=>startSolo(P.prof,P.engine.sel);
+  $("#home").onclick=()=>{if(P.mode==="solo")clearInterval(P.iv);else leaveGame();applyHeat(0);renderHome()}}
+// récap des questions (solo, devoir et partie en classe) : ✔ ½ ✗ et l'explication des erreurs
+function recapHTML(st){let rows=[];
+  if(P.mode==="solo"){const me=P.engine.players.get("me");rows=st.sel.map((id,i)=>({q:QBY[id],a:me.ans[i]?me.ans[i].v:undefined}))}
+  else rows=(P.qs||[]).map((q,i)=>({q,a:(P.mine||{})[i]})).filter(x=>x.q);
+  return rows.map(({q,a})=>{if(q.type==="poll")return `<div class="rv"><span class="pc">🗳️</span><b>${esc(q.q)}</b><span class="muted">${a!==undefined&&q.opts[a]!==undefined?"Ton vote : "+esc(q.opts[a]):"Pas de vote"}</span></div>`;
+    const ql=a!==undefined?grade(q,a):0;return `<div class="rv"><span class="pc" style="color:${ql>=.999?"var(--good)":ql>0?"var(--gold)":"var(--bad)"}">${ql>=.999?"✔":ql>0?"½":"✗"}</span><b>${esc(q.q)}</b>${ql<.999?`<span class="muted">${esc(q.ex)}</span>`:""}</div>`}).join("")}
+// sondage : merci pour le vote (pas de points, pas de coffre)
+function renderPollReveal(st,q){VIEW="prev";const mine=P.mode==="solo"?P.engine.players.get("me").ans[st.qi]?.v:(P.mine||{})[st.qi];Snd.good();
+  app.innerHTML=playerHeader()+`<div class="pwrap">
+    <div class="fb part"><h2>${mine!==undefined?"Merci pour ton vote ! 🗳️":"Pas de vote…"}</h2><div style="font-weight:800;margin-top:4px">${mine!==undefined&&q.opts[mine]!==undefined?"Ton choix : "+esc(q.opts[mine]):"Sondage : pas de points"}</div></div>
+    ${buddy("happy","Ton avis compte !","m",P.heat||0)}
+    <div id="pm"></div>${reactBar()}
+    ${P.mode==="solo"?`<button class="btn big full" id="nx">${st.qi+1>=st.n?"Voir le classement 🏁":"Question suivante ▶"}</button>`:`<p class="muted center" style="font-weight:800;flex:0">Regarde l'écran : les résultats du sondage s'affichent !</p>`}
+  </div>`;bindBar();bindReacts();P.mtn=Mountain($("#pm"));P.mtn.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me);
+  if(P.mode==="solo")$("#nx").onclick=()=>P.engine.next()}
 
 /* ================= SOLO ================= */
-function startSolo(prof,sel){
+function startSolo(prof,sel,opt={}){
   if(P&&P.iv)clearInterval(P.iv);
   if(!Array.isArray(sel)||!sel.length){renderProfile("solo");return}
   sel=sel.slice();
   const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;
-  P={mode:"solo",prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1};
+  P={mode:"solo",prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1,hw:opt.hw||null};
   e.addPlayer("me",prof.n,prof.av);
-  const bots=[["Robot Pixel","pixel",.75],["Robot Trame","tampon",.6],["Robot CMJN","goutte",.5]];
+  const bots=opt.hw?[]:[["Robot Pixel","pixel",.75],["Robot Trame","tampon",.6],["Robot CMJN","goutte",.5]];
   bots.forEach((b,i)=>e.addPlayer("bot"+i,b[0],b[1],true));
   const push=()=>onPlayerState(e.state());
   e.onChange=k=>{if(k==="phase"||k==="chest")push();
@@ -218,5 +237,5 @@ function startSolo(prof,sel){
     if(k==="answer"&&e.ph==="q"){const me=e.players.get("me");if(me.ans[e.qi]){
         const q=e.q();bots.forEach((b,i)=>{const p=e.players.get("bot"+i);if(!p.ans[e.qi])e.submit("bot"+i,e.seq,randomAnswer(q,Math.random()<b[2]),2000+Math.random()*e.T()*700)})}}};
   P.iv=setInterval(()=>e.tick(),250);
-  e.start();FB.count("solo");
+  e.start();FB.count(opt.hw?"hw_play":"solo");
 }

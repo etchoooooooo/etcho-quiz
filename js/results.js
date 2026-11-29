@@ -11,9 +11,9 @@ const Results={
   get(id){return this.list().find(x=>x.id===id)||null}};
 
 // résumé d'une partie terminée (moteur côté formateur)
-function buildResult(e,title){const qs=e.sel.map(id=>QBY[id]).filter(Boolean);
+function buildResult(e,title){const all=e.sel.map(id=>QBY[id]);const ks=all.map((q,k)=>q&&q.type!=="poll"?k:-1).filter(k=>k>=0);const qs=ks.map(k=>all[k]);
   const players=e.ranking().filter(p=>!p.bot).map((p,i)=>({rank:i+1,n:p.n,score:p.score,best:p.best||0,team:p.team!=null?p.team:-1,
-    r:qs.map((q,k)=>{const a=p.ans[k];return a?Math.round(grade(q,a.v)*100)/100:null})}));
+    r:ks.map(k=>{const q=all[k],a=p.ans[k];return a?Math.round(grade(q,a.v)*100)/100:null})}));
   return {id:"r"+Date.now().toString(36),quiz:title||"Quiz",date:Date.now(),teams:e.teams||0,
     questions:qs.map(q=>({q:q.q,type:q.type})),players}}
 const pct=x=>x==null?"–":Math.round(x*100)+" %";
@@ -34,8 +34,9 @@ function renderResults(openId){VIEW="results";const list=Results.list();const r=
   if(!r){app.innerHTML=topbar()+`<div class="wrap studio"><div class="as-head">${back}<h2>📊 Résultats des parties</h2></div>
     <section class="card as-sec">${list.length?`<div class="myq">${list.map(x=>`<div class="it"><b>${esc(x.quiz)}<br><span class="as-meta">${new Date(x.date).toLocaleString(LANG==="ar"?"ar-MA":"fr-FR",{dateStyle:"medium",timeStyle:"short"})} · ${x.players.length} stagiaire${x.players.length>1?"s":""} · réussite ${pct(x.players.length?x.players.reduce((a,p)=>a+playerRate(p),0)/x.players.length:0)}</span></b>
       <button class="sbtn" data-open="${esc(x.id)}">Voir</button><button class="sbtn" data-csv="${esc(x.id)}">⬇ Excel</button><button class="sbtn" data-del="${esc(x.id)}">🗑</button></div>`).join("")}</div>`
-      :`<div class="empty-q"><div style="font-size:44px">📊</div><b>Pas encore de résultats</b><p>Les résultats apparaissent ici à la fin de chaque partie en classe.</p></div>`}</section></div>`;
-    bindBar();$("#bk").onclick=renderHome;
+      :`<div class="empty-q"><div style="font-size:44px">📊</div><b>Pas encore de résultats</b><p>Les résultats apparaissent ici à la fin de chaque partie en classe.</p></div>`}</section>
+    <section class="card as-sec" id="hw-list"></section></div>`;
+    bindBar();$("#bk").onclick=renderHome;if(typeof hwDrawList==="function")hwDrawList($("#hw-list"));
     app.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{Snd.tap();renderResults(b.dataset.open)});
     app.querySelectorAll("[data-csv]").forEach(b=>b.onclick=()=>resDownload(Results.get(b.dataset.csv)));
     app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(b.dataset.sure){Results.remove(b.dataset.del);renderResults()}else{b.dataset.sure=1;b.textContent="Supprimer ?";b.classList.add("danger")}});

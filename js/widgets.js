@@ -141,6 +141,17 @@ function hostPreviewV2(q){
 
 /* ---------- Atelier IA : "Chasse aux erreurs" dans un texte (errtext) ---------- */
 function buildWidgetAI(q,el,submit){
+  if(q.type==="text"){
+    el.innerHTML=`<div class="card txtans"><input id="ta" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Écris ta réponse…" dir="auto"></div>
+      <button class="btn big full" id="ok" style="margin-top:14px" disabled>Valider ✔</button>`;
+    const ta=$("#ta",el),ok=$("#ok",el);ta.oninput=()=>{ok.disabled=!ta.value.trim()};
+    ta.onkeydown=e=>{if(e.key==="Enter"&&ta.value.trim())submit(ta.value.trim().slice(0,40))};
+    ok.onclick=()=>submit(ta.value.trim().slice(0,40));setTimeout(()=>ta.focus(),50);
+    return ()=>{const a=String(q.a[0]);return `Indice : ça commence par « ${a.slice(0,1).toUpperCase()} » et ça fait ${[...a].length} caractères.`}}
+  if(q.type==="poll"){
+    el.innerHTML=`<div class="ptiles">${q.opts.map((o,i)=>`<button class="tile k${i}" data-i="${i}"><span class="sh">${SH[i]}</span>${esc(o)}</button>`).join("")}</div>
+      <p class="muted" style="text-align:center;font-weight:800">🗳️ Sondage : pas de bonne ou de mauvaise réponse</p>`;
+    el.onclick=e=>{const b=e.target.closest(".tile");if(b)submit(+b.dataset.i)};return}
   if(q.type==="errtext"){
     const ws=errWords(q),need=(q.errors||[]).length||3;let sel=[];
     const draw=()=>{el.innerHTML=`<div class="etext">${ws.map((w,i)=>`<button class="ew ${sel.includes(i)?"on":""}" data-w="${i}">${esc(w)}</button>`).join(" ")}</div>
@@ -153,6 +164,9 @@ function buildWidgetAI(q,el,submit){
       if(z!==undefined){sel=sel.filter(i=>bad.includes(i));if(sel.length>=need)sel.shift();sel.push(z);draw()}return "Je t'entoure une erreur !"}}
   return false}
 function answerHTMLAI(q,mine){
+  if(q.type==="text"){const m=mine!==undefined&&mine!==null&&mine!=="";
+    return `<div class="answer-box">✔ ${esc(q.a[0])}${q.a.length>1?` <span class="muted" style="font-size:16px">· accepté aussi : ${q.a.slice(1).map(esc).join(", ")}</span>`:""}${m?`<div class="muted" style="font-size:16px">Ta réponse : ${esc(mine)}</div>`:""}</div>`}
+  if(q.type==="poll")return `<div class="answer-box">🗳️ Sondage : toutes les réponses comptent${mine!==undefined&&q.opts[mine]!==undefined?` · ton vote : ${esc(q.opts[mine])}`:""}</div>`;
   if(q.type==="errtext"){const ws=errWords(q),idx=errIdx(q),m=new Set(Array.isArray(mine)?mine.map(Number):[]);
     const fixOf=i=>{const k=idx.indexOf(i);return k>=0?q.errors[k]:null};
     return `<div class="etext ans">${ws.map((w,i)=>{const e=fixOf(i);
@@ -161,6 +175,8 @@ function answerHTMLAI(q,mine){
       <div class="stlist">${q.errors.map(e=>`<div class="st"><span class="b" style="background:var(--good)">${esc(e.fix)}</span><div><s>${esc(e.w)}</s>${e.why?`<div class="muted" style="font-size:14px">${esc(e.why)}</div>`:""}</div></div>`).join("")}</div>`}
   return null}
 function hostPreviewAI(q){
+  if(q.type==="text")return `<div class="card txtans big"><span>✍️ ______________</span></div><p class="muted" style="font-weight:800">📱 Écrivez votre réponse sur votre téléphone</p>`;
+  if(q.type==="poll")return `<div class="tiles">${q.opts.map((o,i)=>`<div class="tile k${i}"><span class="sh">${SH[i]}</span>${esc(o)}</div>`).join("")}</div><p class="muted" style="font-weight:800">🗳️ Sondage : votez sur votre téléphone</p>`;
   if(q.type==="errtext")return `<div class="etext big">${errWords(q).map(w=>esc(w)).join(" ")}</div><p class="muted" style="font-weight:800">📱 Trouvez les ${(q.errors||[]).length||3} mots faux sur votre téléphone</p>`;
   return null}
 

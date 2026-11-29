@@ -14,8 +14,11 @@ function renderHostSetup(pre){VIEW="hsetup";
    <div class="muted" id="s-count" style="font-weight:800"></div>
    <div class="field">Mode de jeu<div class="seg" id="s-teams"><button data-v="0" class="on">👤 Chacun pour soi</button><button data-v="2">2 équipes</button><button data-v="3">3 équipes</button><button data-v="4">4 équipes</button></div></div>
    <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="0" class="on">⏱ 1 min par question</button><button data-v="1">Selon la question</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
+   <label class="chk"><input type="checkbox" id="s-shuf"> 🔀 Mélanger l'ordre des questions</label>
    <div class="err" id="f-err"></div>
-   <button class="btn big full" id="go">Ouvrir la salle 🏔️</button></div></div>`;bindBar();
+   <button class="btn big full" id="go">Ouvrir la salle 🏔️</button>
+   <div class="or-sep"><span>ou</span></div>
+   <button class="btn ghost full" id="hw">📝 Donner en devoir (chacun à son rythme, avec date limite)</button></div></div>`;bindBar();
   document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;s.querySelector(".on")?.classList.remove("on");b.classList.add("on")});
   const src=()=>$("#s-src").value;
   const pickQs=()=>{const z=Quizzes.get(src());return z?z.questions:[]};
@@ -24,8 +27,9 @@ function renderHostSetup(pre){VIEW="hsetup";
   $("#s-src").onchange=count;
   $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
   $("#bk").onclick=renderHome;
+  $("#hw").onclick=()=>{Snd.tap();const z=Quizzes.get(src());if(z)renderHwCreate(z,$("#s-shuf").checked)};
   $("#go").onclick=async()=>{Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME,teams=+$("#s-teams .on").dataset.v;
-    const z=Quizzes.get(src());const sel=registerQuiz(z),title=z.title;
+    const z=Quizzes.get(src());let sel=registerQuiz(z);const title=z.title;if($("#s-shuf").checked)sel=shuffle(sel);
     $("#go").disabled=true;$("#go").textContent="Ouverture…";
     let code,conn=null,lastErr=null;
     for(let tries=0;tries<4&&!conn;tries++){code=String(1000+Math.floor(Math.random()*9000));
@@ -129,6 +133,9 @@ function hostTick(){if(VIEW==="hq")hostAnswerCount();const n=$("#hb-n");if(n)n.t
 
 function hostAnswerDetail(q,st){
   const tot=st.total||1;
+  if(q.type==="poll"){const n=st.n||0;return `<div class="pollbars">${q.opts.map((o,i)=>{const c=st.dist[JSON.stringify(i)]||0,p=n?Math.round(c/n*100):0;return `<div class="pb k${i}"><span class="sh">${SH[i]}</span><span class="pt">${esc(o)}</span><span class="pbar"><i style="width:${p}%"></i></span><b>${c} · ${p} %</b></div>`}).join("")}</div>`}
+  if(q.type==="text"){const top=Object.entries(st.dist).map(([k,c])=>{let v="";try{v=JSON.parse(k)}catch(e){}return [String(v),c]}).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    return answerHTML(q)+(top.length?`<div class="preview-chips">${top.map(([v,c])=>`<span class="pv" style="border-color:${textOk(q,v)?"var(--good)":"var(--bad)"}">${esc(v)} ×${c}</span>`).join("")}</div>`:"")}
   if(q.type==="mcq")return `<div class="tiles">${q.opts.map((o,i)=>`<div class="tile k${i} ${i===q.a?"good":"dim"}"><span class="sh">${SH[i]}</span>${esc(o)}<span class="cnt">${st.dist[JSON.stringify(i)]||0}</span></div>`).join("")}</div>`;
   if(q.type==="slider"){const v=st.vals||[];const avg=v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):"–";return answerHTML(q)+`<div class="muted" style="font-weight:800;font-size:18px">Moyenne de la classe : ${avg} · ${v.filter(x=>Math.abs(x-q.a)<=q.tol).length} pile dans le mille</div>`}
   if(q.type==="num"||q.type==="angle"){const v=st.vals||[];const cnt={};v.forEach(x=>cnt[x]=(cnt[x]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,4);
@@ -143,7 +150,7 @@ function heatStrip(e){const hot=e.ranking().filter(p=>p.streak>=1).sort((a,b)=>b
 function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
   countdown(Math.max(0,e.deadline-1500-now()-e.T()*1000));
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.part?`Partie ${q.part} · ${["","Historique","Fabrication","Préparation"][q.part]}`:esc(H.title||"Quiz IA")}</span><span class="qtag" style="background:var(--orange)">${TYPELABEL[q.type]}</span><div style="flex:1"></div><button class="btn ghost" id="pause">${e.paused?"▶ Reprendre":"⏸ Pause"}</button><button class="btn ghost" id="skip">Révéler ⏭</button></div>
+   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.part?`Partie ${q.part} · ${["","Historique","Fabrication","Préparation"][q.part]}`:esc(H.title||"Quiz IA")}</span><span class="qtag" style="background:var(--orange)">${TYPELABEL[q.type]}</span>${q.dbl?'<span class="qtag x2">×2 points</span>':""}<div style="flex:1"></div>${canSpeak()?'<button class="btn ghost" id="say" title="Lire la question à voix haute">🔈 Lire</button>':""}<button class="btn ghost" id="pause">${e.paused?"▶ Reprendre":"⏸ Pause"}</button><button class="btn ghost" id="skip">Révéler ⏭</button></div>
    <div class="pause-banner ${e.paused?"":"hide"}" id="pz">⏸ Partie en pause · le chrono est arrêté</div>
    <div class="hq">
      <div class="card" style="display:flex;flex-direction:column;gap:18px">
@@ -158,6 +165,7 @@ function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
      </div>
    </div></div>`;bindHostBar();
   $("#skip").onclick=()=>{if(e.paused)e.resume();e.reveal()};hostAnswerCount();
+  const say=$("#say");if(say)say.onclick=()=>speakQ(q);
   $("#pause").onclick=()=>{Snd.tap();e.paused?e.resume():e.pause()};
   Music.start(()=>{const T=e.T()*1000,left=Math.max(0,Math.min(T,e.deadline-1500-now()));return {f:1-left/T,left:left/1000}});
   const T=e.T()*1000;let warned=-1;
@@ -181,7 +189,7 @@ function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.q
   const rate=st.n?Math.round(st.sum/st.total*100):0;
   Snd.good();H.climbed=false;
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${rate} % de réussite</span><span class="qtag" style="background:var(--orange)" id="cc"></span><div style="flex:1"></div><button class="btn big" id="nx">${e.qi+1>=e.sel.length?"Podium final 🏁":"Question suivante ▶"}</button></div>
+   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.type==="poll"?`🗳️ ${st.n} vote${st.n>1?"s":""}`:rate+" % de réussite"}</span><span class="qtag" style="background:var(--orange)" id="cc"></span><div style="flex:1"></div><button class="btn big" id="nx">${e.qi+1>=e.sel.length?"Podium final 🏁":"Question suivante ▶"}</button></div>
    <div class="hr">
      <div class="card" style="display:flex;flex-direction:column;gap:14px">
        <div class="qtext" style="font-size:clamp(22px,2.2vw,32px)">${esc(q.q)}</div>
@@ -202,7 +210,7 @@ function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
   // résultats détaillés gardés pour le formateur (écran 📊 Résultats, export Excel)
   if(!e.resultId){const r=buildResult(e,H.title);e.resultId=r.id;if(r.players.length)Results.add(r)}
   const pod=[rk[1],rk[0],rk[2]].map((p,i)=>p?`<div class="pod hid ${["p2","p1","p3"][i]}" data-r="${[2,1,3][i]}"><div class="e">${charSVG(p.av,"happy",i===1?5:0)}</div><div class="nm">${esc(p.n)}</div><div class="blk"><b>${[2,1,3][i]}</b><span>${p.score} pts</span></div></div>`:"").join("");
-  const weak=e.qstats.map((s,i)=>({q:QBY[e.sel[i]],r:s&&s.total?s.sum/s.total:0})).sort((a,b)=>a.r-b.r).slice(0,3);
+  const weak=e.qstats.map((s,i)=>({q:QBY[e.sel[i]],r:s&&s.total?s.sum/s.total:0})).filter(w=>w.q&&w.q.type!=="poll").sort((a,b)=>a.r-b.r).slice(0,3);
   app.innerHTML=hostBar()+`<div class="wrap">
    <div style="display:flex;align-items:center;gap:16px"><div class="end-char" aria-hidden="true">${charSVG(randChar(),"happy",5)}</div><h1 style="font-size:52px;color:var(--deep)" id="endt">Qui atteint le sommet ?</h1><div style="flex:1"></div><button class="btn ghost" id="res">📊 Résultats</button><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
    ${e.teams?`<div class="card">${teamBoard(e,true)}</div>`:""}

@@ -43,7 +43,7 @@ function drawMenu(){const d=menuEl();
     `<button class="dr-it" data-big><span>🔠</span>${document.documentElement.hasAttribute("data-big")?"Texte normal":"Texte plus grand"}</button>`+
     `<button class="dr-it" data-lang><span>🌐</span>${LANG==="ar"?"Français":"العربية"}</button>`+
     `<button class="dr-it" data-theme-btn><span>${THEME==="dark"?"☀️":"🌙"}</span>${THEME==="dark"?"Mode clair":"Mode sombre"}</button>`+
-    `<div class="dr-sep"></div><a class="dr-it" href="./a-propos.html"><span>ℹ️</span>À propos</a><a class="dr-it" href="./confidentialite.html"><span>🔒</span>Confidentialité</a><a class="dr-it" href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener"><span>📷</span>Instagram @etcho.1</a>`;
+    `<div class="dr-sep"></div><a class="dr-it" href="./a-propos.html"><span>ℹ️</span>À propos</a><a class="dr-it" href="./confidentialite.html"><span>🔒</span>Confidentialité</a><a class="dr-it" href="https://www.instagram.com/etchoo_2/" target="_blank" rel="noopener"><span>📷</span>Instagram @etchoo_2</a>`;
   d.querySelector(".dr-confirm").classList.add("hide")}
 function openMenu(){Snd.tap();drawMenu();const d=menuEl();d.classList.add("open");d.setAttribute("aria-hidden","false");setTimeout(()=>d.querySelector(".dr-it")?.focus(),50)}
 function closeMenu(){const d=document.getElementById("drawer");if(d){d.classList.remove("open");d.setAttribute("aria-hidden","true")}}
@@ -59,7 +59,7 @@ function menuGo(k,confirmed){const d=menuEl();
   closeMenu();
   ({home:renderHome,ai:renderStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
 
-function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etcho.1/" target="_blank" rel="noopener">Instagram @etcho.1</a></footer>`}
+function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchoo_2/" target="_blank" rel="noopener">Instagram @etchoo_2</a></footer>`}
 
 /* ================= BANDEAU « CONNEXION PERDUE » ================= */
 setInterval(()=>{let bad=!navigator.onLine;
@@ -116,16 +116,21 @@ function renderHome(){VIEW="home";
 }
 
 /* ================= PROFILE / JOIN ================= */
+// pseudo au hasard (bouton 🎲) : animal + qualité, 14 caractères au plus
+const NICK_A=["Lynx","Aigle","Panda","Renard","Koala","Tigre","Faucon","Dauphin","Hibou","Loup","Lion","Gazelle","Castor","Zèbre","Fennec","Chamois"];
+const NICK_B=["Agile","Rapide","Malin","Génial","Futé","Zen","Cool","Sage","Brave","Vif","Rusé","Joyeux","Super","Turbo"];
+function randNick(){for(let i=0;i<30;i++){const n=NICK_A[Math.random()*NICK_A.length|0]+" "+NICK_B[Math.random()*NICK_B.length|0];if(n.length<=14)return n}return "Lynx Agile"}
 function profileFields(needCode){
   const name=ls.get("m102name")||"";let av=ls.get("m102av");if(!CHARS[av])av=AV[Math.random()*AV.length|0];
   return `${needCode?`<label class="field">Code de la partie<input id="f-code" class="code-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"></label>`:""}
-  <label class="field">Ton prénom<input id="f-name" maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"></label>
+  <label class="field">Ton prénom<span class="namerow"><input id="f-name" maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
   <div class="field">Choisis ton personnage : il grimpera et t'encouragera !
     <div class="pickrow"><div class="pickprev" id="f-prev">${charSVG(av,"happy")}</div><div class="pickinfo"><b id="f-pn">${CHARS[av].n}</b><span id="f-pt">${CHARS[av].tag}</span></div></div>
     <div class="avgrid chars" id="f-av">${AV.map(a=>`<button class="av ${a===av?"on":""}" data-a="${a}" title="${CHARS[a].n}">${charSVG(a,"idle")}<small>${CHARS[a].n}</small></button>`).join("")}</div></div>
   <div class="err" id="f-err"></div>`}
 function bindProfile(){$("#f-av").onclick=e=>{const b=e.target.closest(".av");if(!b)return;Snd.tap();$("#f-av .on")?.classList.remove("on");b.classList.add("on");
     const a=b.dataset.a;$("#f-prev").innerHTML=charSVG(a,"happy");$("#f-pn").textContent=CHARS[a].n;$("#f-pt").textContent=CHARS[a].tag;$("#f-prev").classList.remove("jump");void $("#f-prev").offsetWidth;$("#f-prev").classList.add("jump")};
+  const dz=$("#f-dice");if(dz)dz.onclick=e=>{e.preventDefault();Snd.tap();const n=$("#f-name");n.value=randNick();n.classList.remove("jump");void n.offsetWidth;n.classList.add("jump")};
   const c=$("#f-code");if(c)c.oninput=()=>{c.value=c.value.replace(/\D/g,"").slice(0,4)}}
 function readProfile(needCode){const n=clean($("#f-name").value),av=$("#f-av .on")?.dataset.a||AV[0];const code=needCode?$("#f-code").value:"";
   if(needCode&&!/^\d{4}$/.test(code)){$("#f-err").textContent="Le code contient 4 chiffres.";return null}
@@ -157,7 +162,8 @@ function renderProfile(mode,pre){VIEW="profile";const needCode=mode==="join";
 new MutationObserver(()=>{document.querySelectorAll(".zbmp:empty").forEach(zoomBmp)}).observe(document.getElementById("app"),{childList:true,subtree:true});
 renderHome();
 // liens directs : ?code=1234 (QR code du formateur) et ?quiz=… (quiz partagé)
-(function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz");
+(function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz"),hw=q.get("hw");
+  if(hw)openHw(hw);
   if(code&&/^\d{4}$/.test(code)){renderProfile("join");const c=$("#f-code");if(c)c.value=code;const n=$("#f-name");if(n)n.focus()}
   if(share)importShared(share);
-  if(code||share)history.replaceState(null,"",location.pathname)})();
+  if(code||share||hw)history.replaceState(null,"",location.pathname)})();

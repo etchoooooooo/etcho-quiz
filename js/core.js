@@ -59,6 +59,15 @@ const Music={timer:null,next:0,step:0,prog:null,out:null,noise:null,
     const arp=[0,1,2,1][s%4];const hi=left<=10?12:0;                       // arpège (+1 octave à la fin)
     tone(ch[arp]+12+hi,.16,left<=10?"square":"triangle",left<=10?.028:.04)}};
 
+/* ================= LECTURE À VOIX HAUTE (synthèse vocale du navigateur) ================= */
+const canSpeak=()=>"speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";
+function speakQ(q){if(!canSpeak()||!q)return;const ss=window.speechSynthesis;
+  if(ss.speaking){ss.cancel();return} // deuxième appui : arrêter
+  let t=q.q;if((q.type==="mcq"||q.type==="poll")&&q.opts)t+=". "+q.opts.map((o,i)=>(i+1)+" : "+o).join(". ");
+  const ar=/[\u0600-\u06ff]/.test(t),u=new SpeechSynthesisUtterance(t);u.lang=ar?"ar-SA":"fr-FR";u.rate=.95;u.volume=Math.max(.2,Snd.vol);
+  const v=ss.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith(ar?"ar":"fr"));if(v)u.voice=v;ss.speak(u)}
+function stopSpeak(){try{if(canSpeak())window.speechSynthesis.cancel()}catch(e){}}
+
 /* ================= CONFETTI ================= */
 function confetti(ms=2600){const cv=$("#confetti"),ctx=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;
   const cols=["#F26B1D","#1FA2B3","#F2B31D","#E8483B","#6A4FB6","#1DB46A"];
@@ -77,6 +86,13 @@ function errIdx(q){const ws=errWords(q),used=new Set(),out=[];
     if(k<0)k=ws.findIndex((x,i)=>!used.has(i)&&String(x).split(/['’]/).some(part=>errNorm(part)===w));
     if(k>=0)used.add(k);out.push(k)}
   return out}
+// "Réponse libre" (text) : comparaison sans accents, majuscules, ponctuation ni signes diacritiques arabes ;
+// une petite faute de frappe est acceptée sur les mots longs.
+const txtNorm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\u064b-\u0652\u0640]/g,"").replace(/[\u0623\u0625\u0622]/g,"\u0627").replace(/\u0649/g,"\u064a").replace(/\u0629/g,"\u0647")
+  .replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/^(le|la|les|l|un|une|des|du|de|d|the|a|an) /,"").replace(/(^| )\u0627\u0644(?=\p{L}{2})/gu,"$1");
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=Array.from({length:b.length+1},(_,j)=>j);
+  for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+function textOk(q,v){const m=txtNorm(v);if(!m)return false;return (q.a||[]).some(x=>{const g=txtNorm(x);if(!g)return false;if(g===m)return true;const d=lev(g,m);return g.length>=10?d<=2:g.length>=5?d<=1:false})}
 function grade(q,v){
   if(v===undefined||v===null)return 0;
   switch(q.type){
@@ -88,6 +104,8 @@ function grade(q,v){
     case "sort": {if(!Array.isArray(v))return 0;let k=0;q.items.forEach((it,i)=>{if(v[i]===it[1])k++});return k/q.items.length}
     case "spot": {if(!Array.isArray(v))return 0;const errs=q.zones.filter(z=>z.err).length;const sel=[...new Set(v)].slice(0,errs);return sel.filter(i=>q.zones[i]&&q.zones[i].err).length/errs}
     case "zoom": return v===1?1:0;
+    case "text": return textOk(q,v)?1:0;
+    case "poll": return 0;
     case "num": return Number(v)===q.a?1:0;
     case "angle": {let d=Math.abs(((Number(v)-q.a)%180+180)%180);if(!isFinite(d))return 0;d=Math.min(d,180-d);if(d<=q.tol)return 1;return Math.max(0,1-(d-q.tol)/30)}
     case "word": {const w=String(v);let k=0;for(let i=0;i<q.word.length;i++)if(w[i]===q.word[i])k++;return k===q.word.length?1:k/q.word.length*.6}
@@ -108,6 +126,8 @@ function randomAnswer(q,good){
     case "spot": return good?q.zones.map((z,i)=>z.err?i:-1).filter(i=>i>=0):shuffle(q.zones.map((_,i)=>i)).slice(0,3);
     case "word": return good?q.word:shuffle(q.word.split("")).join("");
     case "zoom": return good?1:0;
+    case "text": return good?q.a[0]:["?","je ne sais pas",q.a[0].slice(0,2)][Math.random()*3|0];
+    case "poll": return Math.random()*q.opts.length|0;
     case "num": return good?q.a:q.a+[-44,12,100,-128][Math.random()*4|0];
     case "angle": return good?q.a+[-3,0,2][Math.random()*3|0]:[105,75,90,0,15][Math.random()*5|0];
     case "errtext": {const bad=errIdx(q).filter(i=>i>=0);return good?bad:shuffle(errWords(q).map((_,i)=>i)).slice(0,bad.length||3)}
@@ -169,7 +189,10 @@ class Engine{
   activeCount(){let k=0;for(const p of this.players.values())if(p.online||p.bot)k++;return Math.max(1,k)}
   reveal(){if(this.ph!=="q")return;this.ph="rev";const q=this.q(),T=this.T(),st=this.qstats[this.qi];this.hot=[];
     for(const p of this.players.values()){const a=p.ans[this.qi];let qual=0,pts=0;p.jetUsed=0;
-      if(a){qual=grade(q,a.v);pts=points(q,qual,a.t,T);if(a.j)pts=Math.round(pts*.75);st.n++;st.sum+=qual;const key=JSON.stringify(a.v);
+      // sondage : pas de bonne réponse, pas de points, la série n'est pas touchée
+      if(q.type==="poll"){if(a){st.n++;const key=JSON.stringify(a.v);st.dist[key]=(st.dist[key]||0)+1}
+        p.jetUsed=0;p.bonus=0;p.last=0;p.ok=a?3:0;p.lastQual=0;p.lostStreak=0;p.canChest=0;p.chestTier=0;p.chestRes=null;continue}
+      if(a){qual=grade(q,a.v);pts=points(q,qual,a.t,T)*(q.dbl?2:1);if(a.j)pts=Math.round(pts*.75);st.n++;st.sum+=qual;const key=JSON.stringify(a.v);
         if(q.type==="slider"||q.type==="num"||q.type==="angle"){st.vals=(st.vals||[]);st.vals.push(Number(a.v))}else st.dist[key]=(st.dist[key]||0)+1;
         if(p.jet&&pts>0){p.jetUsed=p.jet;pts*=p.jet}p.jet=0}
       const ok=okLevel(qual);const before=p.streak;p.streak=ok===2?p.streak+1:0;p.best=Math.max(p.best,p.streak);
@@ -177,7 +200,7 @@ class Engine{
       p.bonus=bonus;p.last=pts+bonus;p.ok=ok;p.score+=pts+bonus;p.lastQual=qual;p.lostStreak=before>=2&&ok!==2?before:0;
       p.canChest=ok>=1?this.seq:0;p.chestTier=ok>=1?tierOf(p.streak):0;p.chestRes=null;
       if(ok===2&&(p.streak===3||p.streak===5||p.streak===8))this.hot.push([p.id,p.streak])}
-    st.total=this.activeCount();this.onChange("phase")}
+    st.total=this.activeCount();if(q.type==="poll")st.sum=st.n;this.onChange("phase")}
   chestPick(id,seq){if(this.ph!=="rev"||seq!==this.seq)return;const p=this.players.get(id);if(!p||p.canChest!==seq||p.chestRes)return;
     const tier=p.chestTier||0,m=TIERS[tier].m;const c=drawChest(tier);const rk=this.ranking();const idx=rk.indexOf(p);const res={c,v:0,t:"",b:0,vid:"",tier};
     const hit=(vic,amount)=>{if(vic.shield){vic.shield=false;return -1}const l=Math.min(amount,vic.score);vic.score-=l;return l};

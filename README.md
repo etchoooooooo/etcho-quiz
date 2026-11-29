@@ -172,3 +172,15 @@ Test des nouveautés (équipes, résultats, QR) : `tests/nouveautes.html` (ajout
 - **Menu ☰** : effets sonores, musique et volume séparés ; texte plus grand.
 - **Atelier IA** : brouillon gardé automatiquement ; glisser-déposer des questions (ordinateur) ; « Annuler » après une suppression.
 - **Excel** : le bouton télécharge un vrai fichier `.xlsx` mis en forme (feuilles Résultats, Questions, Équipes ; couleurs, %, en-tête figé, filtres). Exemple : `tests/exemple-resultats.xlsx`.
+
+## Inspiré des concurrents (Kahoot, Quizizz/Wayground, Blooket)
+
+- **📝 Devoirs** (Créer une partie → « Donner en devoir ») : un lien `?hw=…` avec une date limite (24 h à 14 jours) ; chaque stagiaire fait le quiz à son rythme, sans robots ; le formateur (connecté avec Google) voit les résultats dans 📊 Résultats → Devoirs, avec export Excel. Firebase : `hw/{id}` (le devoir), `hwr/{id}/{uid}` (résultats, lisibles par le formateur seulement), `users/{uid}/hw/{id}` (sa liste). Les règles sont dans `database.rules.json`.
+- **✍️ Réponse libre** (type `text`) : le stagiaire écrit la réponse ; plusieurs réponses acceptées ; majuscules, accents, ponctuation, signes diacritiques arabes et petites fautes de frappe tolérés.
+- **🗳️ Sondage** (type `poll`) : 2 à 4 choix, pas de bonne réponse ni de points ; le formateur voit les votes en barres. Non coché par défaut dans l'Atelier IA ; exclu des résultats et de l'Excel.
+- **×2 Points doubles** : case à cocher dans l'éditeur d'une question (l'IA en met aussi sur 2 ou 3 questions importantes).
+- **➕ Ajouter une question** à la main dans l'Atelier IA (choix rapide, vrai/faux, réponse libre, sondage).
+- **🔈 Lecture à voix haute** de la question (synthèse vocale du navigateur, français ou arabe) sur le téléphone et au vidéoprojecteur.
+- **🔀 Mélanger l'ordre des questions** au lancement d'une partie (et dans les devoirs).
+- **🎲 Pseudo au hasard** sur l'écran du prénom.
+- **Récap personnel** en fin de partie en classe aussi : chaque stagiaire revoit ses erreurs avec l'explication.

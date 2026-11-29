@@ -22,11 +22,12 @@ function registerQuiz(z){reId(z);z.questions.forEach(q=>{QBY[q.id]=q});return z.
 const cloneQuiz=z=>JSON.parse(JSON.stringify(z));
 
 /* ================= TYPES GÉNÉRABLES ================= */
-const AI_TYPES=["mcq","tfset","order","match","sort","word","num","slider","errtext"];
-const AI_T={mcq:60,tfset:60,order:60,match:60,sort:60,word:60,num:60,slider:60,errtext:60}; // 1 minute par question
+const AI_TYPES=["mcq","tfset","order","match","sort","word","num","slider","errtext","text","poll"];
+const AI_DEFAULT=AI_TYPES.filter(t=>t!=="poll"); // le sondage est proposé mais pas coché par défaut
+const AI_T={mcq:60,tfset:60,order:60,match:60,sort:60,word:60,num:60,slider:60,errtext:60,text:60,poll:60}; // 1 minute par question
 const AI_HINT={mcq:"Touche la bonne réponse",tfset:"Vrai ou faux ? Réponds vite à chaque affirmation",order:"Touche les cartes dans le bon ordre",
   match:"Touche un élément, puis ce qui lui correspond",sort:"Une carte à la fois : touche la bonne catégorie",word:"Touche les lettres dans l'ordre",
-  num:"Tape ta réponse sur le clavier",slider:"Fais glisser le curseur sur la bonne valeur",errtext:"Touche les 3 mots faux dans le texte"};
+  num:"Tape ta réponse sur le clavier",slider:"Fais glisser le curseur sur la bonne valeur",errtext:"Touche les 3 mots faux dans le texte",text:"Écris la réponse au clavier",poll:"Donne ton avis : pas de bonne réponse"};
 
 /* ================= VALIDATION / NORMALISATION ================= */
 const aiStr=(v,max=400)=>typeof v==="string"||typeof v==="number"?String(v).replace(/[\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,max):"";
@@ -43,6 +44,7 @@ function normQ(r,opt={}){
   q.hint=aiStr(r.hint,160)||AI_HINT[type];
   q.ex=aiStr(r.ex,700);
   const sl=Math.round(aiNum(r.sl));if(isFinite(sl)&&sl>0)q.sl=sl;
+  if(type!=="poll"&&aiBool(r.dbl))q.dbl=1; // points doubles
   const L=type+" : ";
   switch(type){
     case "mcq":{const opts=(Array.isArray(r.opts)?r.opts:[]).map(o=>aiStr(o,160)).filter(Boolean);
@@ -92,6 +94,14 @@ function normQ(r,opt={}){
       if(!(tol>=0))tol=st;tol=Math.min(Math.round(tol),Math.round((mx-mn)/2));
       let u=aiStr(r.unit,14);if(u&&!/^\s/.test(u))u=" "+u;
       Object.assign(q,{min:mn,max:mx,step:st,a,tol});if(u)q.unit=u;break}
+    case "text":{let a=Array.isArray(r.a)?r.a:String(r.a??"").split(/[|;\n]/);a=[...new Set(a.map(x=>aiStr(x,40)).filter(Boolean))].slice(0,6);
+      if(!a.length)throw L+"il faut au moins une réponse acceptée (a)";
+      if(a.some(x=>x.split(" ").length>4))throw L+"chaque réponse doit être courte (4 mots au plus)";
+      q.a=a;break}
+    case "poll":{const opts=(Array.isArray(r.opts)?r.opts:[]).map(o=>aiStr(o,160)).filter(Boolean).slice(0,4);
+      if(opts.length<2)throw L+`il faut 2 à 4 choix (${opts.length} reçus)`;
+      if(new Set(opts.map(o=>o.toLowerCase())).size<opts.length)throw L+"deux choix identiques";
+      q.opts=opts;break}
     case "errtext":{const text=aiStr(r.text,700);if(!text)throw L+"texte (text) manquant";
       const errs=(Array.isArray(r.errors)?r.errors:[]).map(e=>e&&typeof e==="object"?{w:aiStr(e.w,40).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,""),fix:aiStr(e.fix,60),why:aiStr(e.why,240)}:null).filter(e=>e&&e.w);
       if(errs.length!==3)throw L+`il faut exactement 3 erreurs (${errs.length} reçues)`;
@@ -166,7 +176,7 @@ function reportText(nOk,bad){const pl=(n,w)=>`${n} ${w}${n>1?"s":""}`;
   return `${pl(nOk,"question")} importée${nOk>1?"s":""}`+(bad.length?`, ${bad.length} ignorée${bad.length>1?"s":""} (${bad.map(b=>`n°${b.n} : ${b.why}`).join(" ; ")})`:"")}
 
 /* ================= CONSIGNE (PROMPT) ================= */
-const AI_WEIGHT={mcq:4,tfset:2,order:2,match:2,sort:2,word:1,numslider:1,errtext:1};
+const AI_WEIGHT={mcq:4,tfset:2,order:2,match:2,sort:2,word:1,numslider:1,errtext:1,text:2,poll:1};
 function aiDistribution(n,types){
   const g=Object.keys(AI_WEIGHT).filter(k=>k==="numslider"?(types.has("num")||types.has("slider")):types.has(k));
   if(!g.length)return [];
@@ -186,6 +196,8 @@ const AI_EX={
   word:`{"type":"word","q":"Mot mystère : passage de l'eau liquide à la vapeur","word":"EVAPORATION","decoys":"SUT","ex":"L'évaporation est la première étape du cycle.","sl":2,"t":60}`,
   num:`{"type":"num","q":"À combien de degrés Celsius l'eau pure bout-elle au niveau de la mer ?","a":100,"unit":"°C","help":"Pense à la casserole qui bout","ex":"Au niveau de la mer, l'eau pure bout à 100 °C.","sl":6,"t":60}`,
   slider:`{"type":"slider","q":"Quel pourcentage de la surface de la Terre est couvert d'eau ?","min":0,"max":100,"step":1,"a":71,"tol":3,"unit":"%","ex":"Environ 71 % de la surface terrestre est couverte d'eau.","sl":1,"t":60}`,
+  text:`{"type":"text","q":"Comment appelle-t-on le passage de la vapeur d'eau à l'état liquide ?","a":["condensation","la condensation"],"ex":"La vapeur refroidit et se condense en gouttelettes : ce sont les nuages.","sl":3,"t":60}`,
+  poll:`{"type":"poll","q":"Quelle étape du cycle de l'eau te semble la plus difficile à retenir ?","opts":["L'évaporation","La condensation","Les précipitations","Le ruissellement"],"ex":"Merci ! On reverra ensemble l'étape la plus citée.","t":60}`,
   errtext:`{"type":"errtext","q":"Chasse aux erreurs : trouve les 3 mots faux","text":"Le soleil chauffe les océans et l'eau se condense. La vapeur monte, refroidit et forme les rivières. Ensuite la pluie tombe : c'est la fusion.","errors":[{"w":"condense","fix":"évapore","why":"La chaleur provoque l'évaporation, pas la condensation."},{"w":"rivières","fix":"nuages","why":"La vapeur refroidie forme les nuages."},{"w":"fusion","fix":"précipitation","why":"La pluie qui tombe est une précipitation."}],"ex":"Évaporation, condensation en nuages, puis précipitations.","sl":4,"t":60}`};
 const AI_RULE={
   mcq:"4 choix dans « opts » ; « a » = index (0 à 3) de la bonne réponse. Varie la position de la bonne réponse d'une question à l'autre. Mauvaises réponses plausibles.",
@@ -196,6 +208,8 @@ const AI_RULE={
   word:"« word » en MAJUSCULES, sans accents, sans espace ni tiret, de 4 à 11 lettres ; « decoys » = 3 lettres pièges.",
   num:"« a » = un nombre ENTIER positif (le joueur le tape sur un clavier sans virgule) ; « unit » = unité ; « help » = un indice pour le joker.",
   slider:"« min », « max », « step », « a », « tol » sont des nombres ENTIERS ; min < a < max ; « tol » = marge acceptée ; « unit » = unité.",
+  text:"réponse à écrire au clavier : « a » = liste de 1 à 4 réponses acceptées, chacune de 1 à 3 mots (variantes d'écriture, synonymes). Question à réponse unique et courte (un terme du cours, un nom, une définition en un mot).",
+  poll:"sondage d'opinion SANS bonne réponse (pas de champ « a ») : 2 à 4 choix dans « opts ». Sert à recueillir l'avis ou le ressenti des stagiaires sur le cours. Aucun point n'est donné.",
   errtext:"« text » = un paragraphe court (2 à 4 phrases) contenant EXACTEMENT 3 mots faux ; « errors » = 3 objets {w: le mot faux tel qu'il est écrit dans le texte, fix: le mot correct, why: explication}. Chaque « w » est un seul mot."};
 const AI_LEVEL={facile:"questions directes sur les notions principales et les définitions",
   moyen:"mélange de définitions, de compréhension et d'application simple",
@@ -221,6 +235,7 @@ CHAMPS COMMUNS À CHAQUE QUESTION
 - "ex" : une explication courte (1 à 2 phrases), affichée après la réponse
 - "sl" : numéro de la diapo ou de la page du cours d'où vient la question (le cours indique « Diapo N : » ou « Page N : »). Si tu ne le connais pas, n'écris pas ce champ.
 - "t" : durée en secondes, toujours 60
+- "dbl" : 1 pour 2 ou 3 questions importantes du quiz (points doubles), sinon n'écris pas ce champ
 
 RÉPARTITION OBLIGATOIRE (${o.n} questions au total)
 ${dist.map(d=>`- ${d.c} × ${d.label}`).join("\n")}
@@ -274,7 +289,7 @@ async function extractFile(file){const ext=(file.name.split(".").pop()||"").toLo
   throw new Error(ext==="ppt"||ext==="doc"?"ancien format : enregistre-le en ."+ext+"x":"format non pris en charge");}
 
 /* ================= ÉCRAN DE L'ATELIER ================= */
-const AS={course:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_TYPES),prompt:"",copied:false,resp:"",
+const AS={course:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_DEFAULT),prompt:"",copied:false,resp:"",
   draft:null,report:null,saved:false,editing:-1,confirmDel:null,say:null};
 const AS_STEPS=["Le cours","Réglages","Consigne","Réponse","Aperçu"];
 function asAv(){const a=ls.get("m102av");return CHARS[a]?a:"pixel"}
@@ -287,7 +302,7 @@ function asDrawStepper(){const s=$("#as-stepper");if(!s)return;const st=asStepSt
 const AS_KEY="etcho_studio";
 function asSaveDraft2(){clearTimeout(AS._t);AS._t=setTimeout(()=>{try{localStorage.setItem(AS_KEY,JSON.stringify({course:AS.course,cut:AS.cut,fname:AS.fname,title:AS.title,n:AS.n,level:AS.level,qlang:AS.qlang,
   types:[...AS.types],resp:AS.resp,draft:AS.draft,saved:AS.saved,copied:AS.copied}))}catch(e){}},400)}
-(function asRestore(){try{const o=JSON.parse(localStorage.getItem(AS_KEY)||"null");if(!o)return;Object.assign(AS,o,{types:new Set(Array.isArray(o.types)&&o.types.length?o.types:AI_TYPES)})}catch(e){}})();
+(function asRestore(){try{const o=JSON.parse(localStorage.getItem(AS_KEY)||"null");if(!o)return;Object.assign(AS,o,{types:new Set(Array.isArray(o.types)&&o.types.length?o.types:AI_DEFAULT)})}catch(e){}})();
 function renderStudio(){VIEW="studio";applyHeat0();
   const ty=AI_TYPES.map(t=>`<button class="tchip ${AS.types.has(t)?"on":""}" data-t="${t}">${esc(TYPELABEL[t])}</button>`).join("");
   app.innerHTML=topbar()+`<div class="wrap studio">
@@ -414,9 +429,16 @@ function qSummary(q){const S=s=>esc(s);
     case "word":return `✔ <b>${S(q.word)}</b> · lettres pièges : ${S(q.decoys)}`;
     case "num":return `✔ <b>${S(q.a)} ${S(q.unit||"")}</b>${q.help?` · indice : ${S(q.help)}`:""}`;
     case "slider":return `✔ <b>${S(q.a)}${S(q.unit||"")}</b> (entre ${S(q.min)} et ${S(q.max)}, ±${S(q.tol)})`;
+    case "text":return `✔ <b>${q.a.map(S).join(" · ")}</b>`;
+    case "poll":return `🗳️ ${q.opts.map(S).join(" · ")}`;
     case "errtext":return `${S(q.text)}<br>${q.errors.map(e=>`<s>${S(e.w)}</s> → <b>${S(e.fix)}</b>`).join(" · ")}`;
   }return ""}
 const sp=(s)=>String(s??"");
+// modèles pour « ➕ Ajouter une question » (à compléter ensuite dans l'éditeur)
+const Q_TPL={mcq:()=>({type:"mcq",q:"Nouvelle question ?",opts:["Bonne réponse","Choix 2","Choix 3","Choix 4"],a:0,ex:"",t:60}),
+  tfset:()=>({type:"tfset",q:"Vrai ou faux ?",st:[["Affirmation 1",true,""],["Affirmation 2",false,""],["Affirmation 3",true,""],["Affirmation 4",false,""]],ex:"",t:60}),
+  text:()=>({type:"text",q:"Nouvelle question à réponse écrite ?",a:["réponse"],ex:"",t:60}),
+  poll:()=>({type:"poll",q:"Votre avis ?",opts:["Oui","Non","Je ne sais pas"],ex:"",t:60})};
 const EDIT={
   mcq:{lines:["Choix (4 lignes) : mets * devant la bonne réponse",q=>q.opts.map((o,i)=>(i===q.a?"* ":"")+o).join("\n"),(L,r)=>{r.opts=L.map(x=>x.replace(/^\*\s*/,""));r.a=L.findIndex(x=>/^\*/.test(x))}]},
   tfset:{lines:["Affirmations : V ou F | affirmation | explication",q=>q.st.map(s=>`${s[1]?"V":"F"} | ${s[0]} | ${s[2]||""}`).join("\n"),(L,r)=>{r.st=L.map(l=>{const p=l.split("|").map(x=>x.trim());return [p[1]||"",/^(v|vrai|true)$/i.test(p[0]),p.slice(2).join(" | ")]})}]},
@@ -427,6 +449,8 @@ const EDIT={
   word:{fields:[["word","Mot (majuscules, sans accents)"],["decoys","Lettres pièges"]]},
   num:{fields:[["a","Réponse (nombre entier)"],["unit","Unité"],["help","Indice du joker"]]},
   slider:{fields:[["min","Min"],["max","Max"],["step","Pas"],["a","Réponse"],["tol","Tolérance ±"],["unit","Unité",q=>sp(q.unit).trim()]]},
+  text:{lines:["Réponses acceptées (une par ligne)",q=>q.a.join("\n"),(L,r)=>{r.a=L}]},
+  poll:{lines:["Choix du sondage (2 à 4 lignes)",q=>q.opts.join("\n"),(L,r)=>{r.opts=L}]},
   errtext:{fields:[["text","Texte (avec les 3 mots faux)",null,null,"area"]],
     lines:["Erreurs : mot faux | mot correct | pourquoi",q=>q.errors.map(e=>`${e.w} | ${e.fix} | ${e.why||""}`).join("\n"),(L,r)=>{r.errors=L.map(l=>{const p=l.split("|").map(x=>x.trim());return {w:p[0]||"",fix:p[1]||"",why:p.slice(2).join(" | ")}})}]}};
 function editHTML(q){const d=EDIT[q.type];
@@ -438,10 +462,11 @@ function editHTML(q){const d=EDIT[q.type];
     ${d.lines?`<label>${esc(d.lines[0])}<textarea data-f="_lines" rows="${Math.max(3,d.lines[1](q).split("\n").length+1)}">${esc(d.lines[1](q))}</textarea></label>`:""}
     <label>Explication<textarea data-f="ex" rows="2">${esc(q.ex||"")}</textarea></label>
     <div class="qc-row"><label>Durée (s)<input data-f="t" type="number" min="10" max="180" value="${esc(q.t)}"></label><label>Diapo / page<input data-f="sl" type="number" min="1" value="${esc(q.sl||"")}"></label></div>
+    ${q.type==="poll"?"":`<label class="chk"><input type="checkbox" data-f="dbl" ${q.dbl?"checked":""}> ×2 Points doubles pour cette question</label>`}
     <div class="err" data-f="_err"></div>
     <div class="as-actions"><button class="btn teal" data-act="esave">✔ Enregistrer la question</button><button class="btn ghost" data-act="ecancel">Annuler</button></div></div>`}
 function readEdit(card,q){const d=EDIT[q.type];const g=k=>{const e=card.querySelector(`[data-f="${k}"]`);return e?e.value:""};
-  const r={type:q.type,q:g("q"),ex:g("ex"),t:g("t"),sl:g("sl"),hint:q.hint};
+  const db=card.querySelector('[data-f="dbl"]');const r={type:q.type,q:g("q"),ex:g("ex"),t:g("t"),sl:g("sl"),hint:q.hint,dbl:db&&db.checked?1:0};
   for(const [k,,,set] of (d.fields||[])){if(set)set(g(k),r);else r[k]=g(k)}
   if(d.lines)d.lines[2](g("_lines").split("\n").map(x=>x.trim()).filter(Boolean),r);
   return normQ(r,{shuffle:false})}
@@ -451,10 +476,11 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
   box.innerHTML=`<label class="field" style="margin-bottom:12px">Titre<input id="as-dtitle" maxlength="80" value="${esc(z.title)}"></label>
    <div class="as-meta" style="margin-bottom:8px">${z.questions.length} questions · environ ${Math.round(z.questions.reduce((a,q)=>a+q.t+20,0)/60)} min${AS.saved?" · ✔ enregistré":" · pas encore enregistré"}</div>
    <div class="qcards">${z.questions.map((q,i)=>`<div class="qcard" data-i="${i}" ${AS.editing===i?"":"draggable=\"true\""}>
-     <div class="qc-top"><span class="qc-n">${i+1}</span><span class="tybadge">${esc(TYPELABEL[q.type])}</span><span class="as-meta">${q.t} s${q.sl?` · diapo ${q.sl}`:""}</span>
+     <div class="qc-top"><span class="qc-n">${i+1}</span><span class="tybadge">${esc(TYPELABEL[q.type])}</span>${q.dbl?'<span class="tybadge x2">×2</span>':""}<span class="as-meta">${q.t} s${q.sl?` · diapo ${q.sl}`:""}</span>
        <span class="qc-btns"><button data-act="edit" title="Modifier">✏️</button><button data-act="up" title="Monter" ${i?"":"disabled"}>⬆</button><button data-act="down" title="Descendre" ${i<z.questions.length-1?"":"disabled"}>⬇</button><button data-act="del" title="Supprimer">🗑</button></span></div>
      ${AS.editing===i?editHTML(q):`<div class="qc-q">${esc(q.q)}</div><div class="qc-a">${qSummary(q)}</div>${q.ex?`<div class="qc-a">💡 ${esc(q.ex)}</div>`:""}`}
    </div>`).join("")}</div>
+   <div class="as-add"><span>➕ Ajouter une question</span>${Object.keys(Q_TPL).map(t=>`<button class="sbtn" data-add="${t}">${esc(TYPELABEL[t])}</button>`).join("")}</div>
    <div class="as-actions as-bottom"><button class="btn ghost" id="as-solo" ${z.questions.length?"":"disabled"}>▶ Tester en solo</button><button class="btn teal" id="as-save">💾 Enregistrer</button><button class="btn" id="as-host" ${multi&&z.questions.length?"":"disabled"}>🏔️ Lancer une partie</button></div>
    ${multi?"":`<div class="as-meta">Le mode multijoueur n'est pas disponible ici (pas de connexion) : le test en solo marche partout.</div>`}`;
   $("#as-dtitle").oninput=e=>{z.title=e.target.value.slice(0,80)||"Quiz IA";AS.saved=false};
@@ -475,6 +501,8 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
     else if(act==="down"&&i<qs.length-1){[qs[i+1],qs[i]]=[qs[i],qs[i+1]];AS.editing=-1;AS.saved=false}
     else if(act==="del"){const [gone]=qs.splice(i,1);AS.editing=-1;AS.saved=false;undoBar(()=>{qs.splice(Math.min(i,qs.length),0,gone);reId(z);AS.saved=false;asDrawPreview();asDrawStepper();asSaveDraft2()})}
     reId(z);asDrawPreview();asDrawStepper()};
+  box.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{Snd.tap();const nq=normQ(Q_TPL[b.dataset.add](),{shuffle:false});z.questions.push(nq);reId(z);AS.editing=z.questions.length-1;AS.saved=false;asDrawPreview();asDrawStepper();asSaveDraft2();
+    const c=box.querySelector(`.qcard[data-i="${AS.editing}"]`);if(c){c.scrollIntoView({behavior:"smooth",block:"center"});const t=c.querySelector('[data-f="q"]');if(t){t.focus();t.select()}}});
   $("#as-save").onclick=()=>{asSaveDraft();Snd.good();toast("Quiz enregistré ✔");asSay("C'est enregistré ! Tu le retrouves dans « Mes quiz ».","happy")};
   $("#as-solo").onclick=()=>{Snd.start();renderProfile("solo",cloneQuiz(z))};
   $("#as-host").onclick=()=>{asSaveDraft();Snd.start();renderHostSetup(z.id)};

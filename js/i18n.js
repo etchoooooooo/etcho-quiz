@@ -265,3 +265,40 @@ function applyLang(){const ar=LANG==="ar",h=document.documentElement;h.lang=ar?"
   else i18nRevert()}
 function setLang(l){LANG=l==="ar"?"ar":"fr";try{localStorage.setItem("etcho_lang",LANG)}catch(e){}applyLang()}
 if(document.body)applyLang();else document.addEventListener("DOMContentLoaded",applyLang);
+
+/* ---- nouveautés : réponse libre, sondage, points doubles, lecture à voix haute, devoirs, pseudo 🎲 ---- */
+Object.assign(AR,{
+  "Réponse libre":"إجابة حرّة","Sondage":"استطلاع رأي","×2 points":"×2 نقاط","×2":"×2","🔈 Lire":"🔈 اقرأ","Lire la question à voix haute":"قراءة السؤال بصوت عالٍ","Lire à voix haute":"قراءة بصوت عالٍ",
+  "🔀 Mélanger l'ordre des questions":"🔀 خلط ترتيب الأسئلة","ou":"أو","📝 Donner en devoir (chacun à son rythme, avec date limite)":"📝 إعطاؤه كواجب منزلي (كلٌّ بإيقاعه، مع موعد نهائي)",
+  "Écris ta réponse…":"اكتب إجابتك…","🗳️ Sondage : pas de bonne ou de mauvaise réponse":"🗳️ استطلاع: لا توجد إجابة صحيحة أو خاطئة","📱 Écrivez votre réponse sur votre téléphone":"📱 اكتبوا إجابتكم على هواتفكم",
+  "🗳️ Sondage : votez sur votre téléphone":"🗳️ استطلاع: صوّتوا على هواتفكم","Merci pour ton vote ! 🗳️":"شكرًا على تصويتك! 🗳️","Pas de vote…":"لا يوجد تصويت…","Sondage : pas de points":"استطلاع: بدون نقاط",
+  "Ton avis compte !":"رأيك مهم!","Regarde l'écran : les résultats du sondage s'affichent !":"انظر إلى الشاشة: نتائج الاستطلاع تظهر!","🗳️ Sondage : toutes les réponses comptent":"🗳️ استطلاع: كل الإجابات مقبولة",
+  "Ton récap":"ملخّصك","Pseudo au hasard":"اسم مستعار عشوائي",
+  "📝 Donner en devoir":"📝 إعطاؤه كواجب منزلي","Les stagiaires ouvrent le lien et font le quiz chacun à son rythme (sans robots, 1 minute par question), avant la date limite. Tu retrouves leurs résultats dans 📊 Résultats.":"يفتح المتدربون الرابط ويحلّون الاختبار كلٌّ بإيقاعه (بدون روبوتات، دقيقة لكل سؤال) قبل الموعد النهائي. تجد نتائجهم في 📊 النتائج.",
+  "Les devoirs ont besoin de la connexion en ligne. Vérifie Internet puis réessaie.":"الواجبات تحتاج إلى الاتصال بالإنترنت. تحقّق من الاتصال ثم أعد المحاولة.",
+  "Connecte-toi avec Google":"سجّل الدخول بحساب Google","Pour recevoir les résultats de tes stagiaires et les retrouver sur tous tes appareils.":"لتستقبل نتائج متدربيك وتجدها على كل أجهزتك.","Se connecter avec Google":"تسجيل الدخول بـ Google",
+  "À rendre dans":"يُسلَّم خلال","24 h":"24 ساعة","3 jours":"3 أيام","7 jours":"7 أيام","14 jours":"14 يومًا","🔀 Questions dans un ordre différent pour chaque stagiaire":"🔀 ترتيب مختلف للأسئلة لكل متدرّب",
+  "Créer le lien du devoir 🔗":"إنشاء رابط الواجب 🔗","Création…":"جارٍ الإنشاء…","✔ Devoir créé":"✔ أُنشئ الواجب","Envoie ce lien à tes stagiaires (WhatsApp, Classroom…) :":"أرسل هذا الرابط إلى متدربيك (واتساب، Classroom…):",
+  "📊 Voir les résultats":"📊 عرض النتائج","Chargement du devoir…":"جارٍ تحميل الواجب…","Devoir introuvable":"الواجب غير موجود","Le devoir est terminé":"انتهى الواجب","Devoir illisible":"الواجب غير مقروء","Devoir vide":"الواجب فارغ",
+  "Le lien est peut-être incomplet, ou le formateur a supprimé ce devoir. Vérifie aussi ta connexion Internet.":"ربما الرابط ناقص، أو حذف الأستاذ هذا الواجب. تحقّق أيضًا من اتصالك بالإنترنت.",
+  "Demande à ton formateur de recréer le lien.":"اطلب من أستاذك إعادة إنشاء الرابط.","Ce devoir ne contient aucune question.":"هذا الواجب لا يحتوي على أي سؤال.",
+  "⏱ 1 min par question":"⏱ دقيقة لكل سؤال","Commencer le devoir ▶":"ابدأ الواجب ▶","Envoi de ton devoir au formateur":"جارٍ إرسال واجبك إلى الأستاذ",
+  "✔ Devoir rendu : ton formateur a reçu ton résultat.":"✔ سُلّم الواجب: استلم أستاذك نتيجتك.","Le devoir n'est plus ouvert (date limite passée) : ton résultat n'a pas pu être envoyé.":"الواجب لم يعد مفتوحًا (انتهى الموعد): لم تُرسل نتيجتك.",
+  "Envoi impossible (pas de connexion).":"تعذّر الإرسال (لا يوجد اتصال).","Réessayer":"أعد المحاولة","📝 Devoirs":"📝 الواجبات","Chargement":"جارٍ التحميل","Résultats":"النتائج","🔗 Lien":"🔗 الرابط","Supprimer ?":"حذف؟",
+  "Connecte-toi avec Google (Atelier IA → Mes quiz) pour donner des quiz en devoir et voir les résultats ici.":"سجّل الدخول بـ Google (ورشة الذكاء الاصطناعي ← اختباراتي) لتعطي اختبارات كواجب وترى النتائج هنا.",
+  "Aucun devoir pour l'instant. Dans « Créer une partie », choisis « 📝 Donner en devoir ».":"لا توجد واجبات بعد. في « إنشاء لعبة » اختر « 📝 إعطاؤه كواجب منزلي ».",
+  "Aucun stagiaire n'a encore rendu ce devoir.":"لم يسلّم أي متدرّب هذا الواجب بعد.","Lien du devoir copié ✔":"نُسخ رابط الواجب ✔","Devoir supprimé":"حُذف الواجب","Lien copié ✔":"نُسخ الرابط ✔",
+  "➕ Ajouter une question":"➕ إضافة سؤال","Vrai ou faux":"صحيح أو خطأ","Choix rapide":"اختيار سريع","Rafale vrai/faux":"سلسلة صحيح/خطأ"});
+AR_PAT.unshift(
+  [/^🗳️ (\d+) votes?$/,(m,a)=>`🗳️ ${a} صوت`],
+  [/^Date limite : (.+)$/,(m,a)=>`الموعد النهائي: ${a}`],
+  [/^à rendre avant le (.+)$/,(m,a)=>`يُسلَّم قبل ${a}`],
+  [/^· à rendre avant le (.+)$/,(m,a)=>`· يُسلَّم قبل ${a}`],
+  [/^📅 avant le (.+)$/,(m,a)=>`📅 قبل ${a}`],
+  [/^❓ (\d+) questions$/,(m,a)=>`❓ ${a} سؤال`],
+  [/^📝 Devoir : (.+)$/,(m,a)=>`📝 واجب: ${a}`],
+  [/^La date limite \((.+)\) est passée\. Demande à ton formateur s'il peut en ouvrir un nouveau\.$/,(m,a)=>`انتهى الموعد النهائي (${a}). اسأل أستاذك إن كان يستطيع فتح واجب جديد.`],
+  [/^✔ Tu as déjà rendu ce devoir \((\d+) points\)\. Tu peux le refaire : le formateur verra ta nouvelle tentative\.$/,(m,a)=>`✔ سلّمت هذا الواجب من قبل (${a} نقطة). يمكنك إعادته: سيرى الأستاذ محاولتك الجديدة.`],
+  [/^Ton choix : (.+)$/,(m,a)=>`اختيارك: ${a}`],
+  [/^Indice : ça commence par « (.+) » et ça fait (\d+) caractères\.$/,(m,a,b)=>`تلميح: تبدأ بـ « ${a} » وفيها ${b} حرفًا.`],
+  [/^(Terminé|Ouvert) · à rendre avant le (.+)$/,(m,a,b)=>`${a==="Terminé"?"منتهٍ":"مفتوح"} · يُسلَّم قبل ${b}`]);
