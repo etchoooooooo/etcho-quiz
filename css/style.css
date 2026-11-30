@@ -680,3 +680,6 @@ b.x2{background:linear-gradient(90deg,#F59E0B,#EF4444);color:#fff;border-radius:
 .hw-sent{text-align:center;font-weight:800;padding:12px;border-radius:14px;background:var(--soft)}
 .hw-sent.ok{background:color-mix(in srgb,var(--good,#1DB46A) 15%,transparent);color:var(--good,#1DB46A)}
 .hw-sent.ko{background:color-mix(in srgb,var(--bad,#E8483B) 12%,transparent);color:var(--bad,#E8483B)}
+.as-pages{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-weight:800;font-size:14px}
+.as-pages:empty{display:none}
+.as-pages input{width:72px;padding:8px 10px;border:2px solid var(--line,#ddd);border-radius:10px;font:inherit;text-align:center}

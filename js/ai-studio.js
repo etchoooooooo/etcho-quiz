@@ -289,7 +289,7 @@ async function extractFile(file){const ext=(file.name.split(".").pop()||"").toLo
   throw new Error(ext==="ppt"||ext==="doc"?"ancien format : enregistre-le en ."+ext+"x":"format non pris en charge");}
 
 /* ================= ÉCRAN DE L'ATELIER ================= */
-const AS={course:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_DEFAULT),prompt:"",copied:false,resp:"",
+const AS={course:"",full:"",pf:"",pt:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_DEFAULT),prompt:"",copied:false,resp:"",
   draft:null,report:null,saved:false,editing:-1,confirmDel:null,say:null};
 const AS_STEPS=["Le cours","Réglages","Consigne","Réponse","Aperçu"];
 function asAv(){const a=ls.get("m102av");return CHARS[a]?a:"pixel"}
@@ -301,7 +301,7 @@ function asDrawStepper(){const s=$("#as-stepper");if(!s)return;const st=asStepSt
 // brouillon de l'atelier gardé dans ce navigateur (cours, réglages, réponse de l'IA, quiz non enregistré)
 const AS_KEY="etcho_studio";
 function asSaveDraft2(){clearTimeout(AS._t);AS._t=setTimeout(()=>{try{localStorage.setItem(AS_KEY,JSON.stringify({course:AS.course,cut:AS.cut,fname:AS.fname,title:AS.title,n:AS.n,level:AS.level,qlang:AS.qlang,
-  types:[...AS.types],resp:AS.resp,draft:AS.draft,saved:AS.saved,copied:AS.copied}))}catch(e){}},400)}
+  pf:AS.pf,pt:AS.pt,types:[...AS.types],resp:AS.resp,draft:AS.draft,saved:AS.saved,copied:AS.copied}))}catch(e){}},400)}
 (function asRestore(){try{const o=JSON.parse(localStorage.getItem(AS_KEY)||"null");if(!o)return;Object.assign(AS,o,{types:new Set(Array.isArray(o.types)&&o.types.length?o.types:AI_DEFAULT)})}catch(e){}})();
 function renderStudio(){VIEW="studio";applyHeat0();
   const ty=AI_TYPES.map(t=>`<button class="tchip ${AS.types.has(t)?"on":""}" data-t="${t}">${esc(TYPELABEL[t])}</button>`).join("");
@@ -314,6 +314,7 @@ function renderStudio(){VIEW="studio";applyHeat0();
      <label class="drop" id="as-drop"><input type="file" id="as-file" accept=".pptx,.pdf,.docx,.txt" hidden>
        <span style="font-size:34px">📂</span><span>Glisse ton fichier ici ou <u>choisis un fichier</u></span><small>PowerPoint (.pptx), PDF, Word (.docx) ou texte (.txt)</small></label>
      <textarea class="as-ta" id="as-course" placeholder="… ou colle ici le texte du cours">${esc(AS.course)}</textarea>
+     <div class="as-pages" id="as-pages"></div>
      <div class="as-meta" id="as-cmeta"></div></section>
 
    <section class="card as-sec" id="as-s2"><h3><span class="n">2</span>Réglages</h3>
@@ -344,11 +345,11 @@ function renderStudio(){VIEW="studio";applyHeat0();
   </div>`;
   bindBar();asDrawStepper();
   if(AS.say)asSay(AS.say[0],AS.say[1]);else asSay("Salam ! Colle ton cours ou dépose un fichier, ana m3ak 💪");
-  asCourseMeta();asDistMeta();asDrawReport();asDrawPreview();asDrawMine();
+  asDrawPages();asCourseMeta();asDistMeta();asDrawReport();asDrawPreview();asDrawMine();
   $("#bk").onclick=renderHome;
   $("#as-stepper").onclick=e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();$("#as-s"+a.dataset.go).scrollIntoView({behavior:"smooth",block:"start"})};
   // 1. cours
-  const ta=$("#as-course");ta.oninput=()=>{asSaveDraft2();AS.course=ta.value;AS.cut=false;AS.fname="";if(AS.course.length>AI_MAXC)asSetCourse(AS.course);asCourseMeta();asDrawStepper()};
+  const ta=$("#as-course");ta.oninput=()=>{asSaveDraft2();AS.course=ta.value;AS.full="";AS.pf=AS.pt="";asDrawPages();AS.cut=false;AS.fname="";if(AS.course.length>AI_MAXC)asSetCourse(AS.course);asCourseMeta();asDrawStepper()};
   const fi=$("#as-file"),drop=$("#as-drop");fi.onchange=()=>{if(fi.files[0])asLoadFile(fi.files[0]);fi.value=""};
   ["dragenter","dragover"].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.add("over")}));
   ["dragleave","drop"].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.remove("over")}));
@@ -375,6 +376,25 @@ function applyHeat0(){document.body.dataset.heat=0;document.documentElement.styl
 function asSeg(sel,b){$(sel+" .on")?.classList.remove("on");b.classList.add("on")}
 function asSetCourse(t){t=String(t||"").replace(/\r\n?/g,"\n").replace(/\n{3,}/g,"\n\n").trim();AS.cut=t.length>AI_MAXC;if(AS.cut)t=t.slice(0,AI_MAXC);AS.course=t;
   const ta=$("#as-course");if(ta&&ta.value!==t)ta.value=t;asCourseMeta();asDrawStepper()}
+/* Choix des pages / diapos : le texte extrait porte des repères « Page N : » ou « Diapo N : » */
+function pageBlocks(t){const re=/^(Page|Diapo) (\d+) :/gm,out=[];let m,prev=null;
+  while((m=re.exec(t))){if(prev)prev.end=m.index;prev={n:+m[2],kind:m[1],start:m.index};out.push(prev)}
+  if(prev)prev.end=t.length;return out}
+function asDrawPages(){const box=$("#as-pages");if(!box)return;const src=AS.full||AS.course;const bl=pageBlocks(src);
+  if(bl.length<2){box.innerHTML="";return}
+  const max=Math.max(...bl.map(b=>b.n)),w=bl[0].kind==="Diapo"?"Diapos":"Pages";
+  box.innerHTML=`<span>📑 ${w} du cours : de</span><input type="number" id="as-pf" min="1" max="${max}" placeholder="1" value="${esc(AS.pf)}"><span>à</span><input type="number" id="as-pt" min="1" max="${max}" placeholder="${max}" value="${esc(AS.pt)}"><span class="muted">(sur ${max})</span>${AS.pf||AS.pt?'<button class="btn ghost sm" id="as-pall">Tout</button>':""}`;
+  const go=()=>{AS.pf=$("#as-pf").value;AS.pt=$("#as-pt").value;asApplyPages()};
+  $("#as-pf").onchange=go;$("#as-pt").onchange=go;
+  const all=$("#as-pall");if(all)all.onclick=()=>{AS.pf=AS.pt="";asApplyPages();asDrawPages()}}
+function asApplyPages(){if(!AS.full)AS.full=AS.course;const bl=pageBlocks(AS.full);if(!bl.length)return;
+  let a=parseInt(AS.pf)||1,b=parseInt(AS.pt)||Infinity;if(a>b)[a,b]=[b,a];
+  const keep=bl.filter(x=>x.n>=a&&x.n<=b);
+  if(!keep.length){asSay("Aucune page dans cet intervalle, vérifie les numéros 🤔","think");return}
+  asSetCourse(keep.map(x=>AS.full.slice(x.start,x.end).trim()).join("\n\n"));
+  const k=keep[0].kind==="Diapo"?"diapos":"pages";
+  asSay(AS.pf||AS.pt?`Mzyan ! Le quiz portera sur les ${k} ${keep[0].n} à ${keep[keep.length-1].n} 👌`:"Mzyan ! Tout le cours est repris 👌","happy");
+  if(!$("#as-pall")&&(AS.pf||AS.pt))asDrawPages()}
 function asCourseMeta(){const m=$("#as-cmeta");if(!m)return;const n=AS.course.length;
   m.className="as-meta"+(AS.cut?" warn":"");
   m.innerHTML=(AS.fname?`📄 ${esc(AS.fname)} · `:"")+`${n.toLocaleString("fr-FR")} caractères`+(AS.cut?` · ⚠️ Cours trop long : seuls les ${AI_MAXC.toLocaleString("fr-FR")} premiers caractères sont gardés.`:"")+(n&&n<40?" · un peu court pour faire un quiz…":"")}
@@ -386,7 +406,7 @@ function asDistMeta(){const m=$("#as-dist");if(!m)return;const d=aiDistribution(
 async function asLoadFile(file){Snd.tap();AS.fname=file.name;const m=$("#as-cmeta");if(m){m.className="as-meta";m.textContent="⏳ Lecture de « "+file.name+" »…"}
   asSay("Je lis ton fichier… chwiya sbar ⏳","think");
   try{const t=await extractFile(file);if(!t||!t.trim())throw new Error("aucun texte trouvé (fichier scanné ?)");
-    asSetCourse(t);AS.fname=file.name;asCourseMeta();
+    AS.full=t;AS.pf=AS.pt="";asSetCourse(t);AS.fname=file.name;asDrawPages();asCourseMeta();
     if(!AS.title)AS.title=file.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").slice(0,80),$("#as-title")&&($("#as-title").value=AS.title);
     asSay(AS.cut?"Ton cours est très long : je garde les 40 000 premiers caractères. Mzyan quand même !":`Mzyan ! J'ai lu ${AS.course.length.toLocaleString("fr-FR")} caractères. Passe aux réglages 👇`,"happy")}
   catch(e){AS.fname="";asCourseMeta();const msg=String(e&&e.message||e);

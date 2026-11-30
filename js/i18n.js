@@ -302,3 +302,8 @@ AR_PAT.unshift(
   [/^Ton choix : (.+)$/,(m,a)=>`اختيارك: ${a}`],
   [/^Indice : ça commence par « (.+) » et ça fait (\d+) caractères\.$/,(m,a,b)=>`تلميح: تبدأ بـ « ${a} » وفيها ${b} حرفًا.`],
   [/^(Terminé|Ouvert) · à rendre avant le (.+)$/,(m,a,b)=>`${a==="Terminé"?"منتهٍ":"مفتوح"} · يُسلَّم قبل ${b}`]);
+Object.assign(AR,{"à":"إلى","Tout":"الكل","Mzyan ! Tout le cours est repris 👌":"مزيان! أخذنا الدرس كاملاً 👌","Aucune page dans cet intervalle, vérifie les numéros 🤔":"لا توجد صفحات في هذا المجال، تحقق من الأرقام 🤔"});
+AR_PAT.unshift(
+  [/^📑 (Pages|Diapos) du cours : de$/,(m,a)=>`📑 ${a==="Pages"?"صفحات":"شرائح"} الدرس: من`],
+  [/^\(sur (\d+)\)$/,(m,a)=>`(من أصل ${a})`],
+  [/^Mzyan ! Le quiz portera sur les (pages|diapos) (\d+) à (\d+) 👌$/,(m,a,b,c)=>`مزيان! الاختبار سيكون على ${a==="pages"?"الصفحات":"الشرائح"} من ${b} إلى ${c} 👌`]);
