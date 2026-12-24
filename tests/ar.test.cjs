@@ -35,3 +35,37 @@ test('sample cues remain valid for short and long recordings',()=>{
   assert.equal(lesson.parse(JSON.stringify(plan),d,fr=>fr).cues.length,plan.cues.length);
  }
 });
+test('flight retains teaching gestures, with separate hover animation and engines',()=>{
+ const read=name=>{
+  const data=file(name);
+  return JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
+ };
+ const desk=read('robot.glb'),air=read('flight.glb');
+ assert(!desk.nodes.some(n=>n.name==='Jetpack'));
+ assert(air.nodes.some(n=>n.name==='Jetpack'));
+ assert.equal(air.nodes.filter(n=>n.name.startsWith('Turbine.')).length,2);
+ const hover=air.animations.find(a=>a.name==='Hover');
+ const path=c=>c.target.node+':'+c.target.path;
+ const flight=new Set(hover.channels.map(path));
+ for(const [name] of Object.entries(lesson.lengths)){
+  const clip=air.animations.find(a=>a.name===name);
+  assert(clip);
+  assert(!clip.channels.some(c=>flight.has(path(c))));
+ }
+});
+test('backup round trip preserves private fields, timing, and audio bytes',async()=>{
+ let output;
+ const env={Blob,TextEncoder,URL:{createObjectURL:b=>{output=b;return 'blob:lesson'}},
+  document:{createElement:()=>({click(){},remove(){}}),body:{append(){}}},setTimeout:()=>{}};
+ const db=vm.runInNewContext(file('../../js/ar-library.js')+'\nARLibrary',env);
+ const item={title:'درس',form:{course:'Texte source',script:'[warmly] Bonjour'},plan:lesson.example(8),
+  audio:new Blob([new Uint8Array([5,1,0,7])],{type:'audio/mpeg'}),filename:'voice.mp3'};
+ db.download(item);
+ const restored=await db.unpack(output);
+ assert.equal(restored.form.script,item.form.script);assert.equal(restored.form.course,item.form.course);
+ assert.equal(restored.title,item.title);assert.equal(restored.audio.type,item.audio.type);
+ assert.equal(JSON.stringify(restored.plan),JSON.stringify(item.plan));
+ assert.deepEqual(new Uint8Array(await restored.audio.arrayBuffer()),new Uint8Array([5,1,0,7]));
+ await assert.rejects(db.unpack(new Blob(['invalid'])));
+ await assert.rejects(db.unpack(output.slice(0,17)));
+});

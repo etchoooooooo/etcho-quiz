@@ -309,3 +309,9 @@ AR_PAT.unshift(
   [/^Mzyan ! Le quiz portera sur les (pages|diapos) (\d+) à (\d+) 👌$/,(m,a,b,c)=>`مزيان! الاختبار سيكون على ${a==="pages"?"الصفحات":"الشرائح"} من ${b} إلى ${c} 👌`]);
 
 Object.assign(AR,{"Explication en AR":"شرح بالواقع المعزز","Anime ton cours avec le robot et partage-le par QR code":"خلّي الروبوت يشرح الدرس وشاركه برمز QR"});
+Object.assign(AR,{
+ "Quiz classiques":"الاختبارات العادية","Cours AR":"دروس AR","Mes cours AR":"دروسي بالواقع المعزز",
+ "Enregistrés dans ce navigateur. Exporte une copie pour changer d’appareil.":"محفوظة في هذا المتصفح. صدّر نسخة لنقل الدرس إلى جهاز آخر.",
+ "Créer un cours AR":"إنشاء درس AR","Importer un cours":"استيراد درس","Aucun cours AR enregistré pour le moment.":"لم تحفظ أي درس بالواقع المعزز بعد.",
+ "Partager par QR":"مشاركة عبر QR","Voir":"عرض","Modifier":"تعديل","Exporter":"تصدير","Supprimer":"حذف"
+});

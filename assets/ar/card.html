@@ -1,1 +1,25 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Etcho Quiz • Carte AR</title><style>body{text-align:center;font:17px system-ui;color:#2e1065}img{display:block;width:min(86vw,66vh);margin:auto}button{font:inherit;color:white;background:#6433ca;padding:12px 20px;border:0;border-radius:16px;cursor:pointer}@media print{button{display:none}img{width:15cm}}</style><h2>Etcho Quiz · AR</h2><img src="card.svg" alt="Etcho AR 42"><b>↓</b><p>Ce côté vers toi · <span lang="ar">ضع هذا الجانب نحوك</span></p><button onclick="print()">Imprimer · طباعة</button></html>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etcho Quiz · Carte AR</title>
+<style>
+@page{size:A4;margin:15mm}
+body{text-align:center;margin:0 auto;padding:12px;font:16px system-ui,sans-serif;color:#2e1065;background:white}
+h1{font-size:22px;letter-spacing:-.5px;margin:12px auto}h1 span{color:#127d78}
+img{display:block;width:min(88vw,60vh);height:auto;margin:auto}
+b{font-size:36px;line-height:1}p{margin:10px auto;line-height:1.55}
+p[lang=ar]{font-family:"Noto Sans Arabic",sans-serif}
+button{font:inherit;font-weight:700;color:white;background:#6433ca;padding:12px 20px;border:0;border-radius:16px;cursor:pointer}
+@media print{button{display:none}img{width:15cm}body{padding-top:12mm}}
+</style>
+</head>
+<body>
+<h1>Etcho Quiz <span>· Carte AR</span></h1>
+<img src="card.svg" alt="Etcho AR 42">
+<b>↓</b>
+<p>Sur la table, flèche vers toi.<br>Au tableau, flèche vers le bas.</p>
+<p lang="ar" dir="rtl">على الطاولة وجّه السهم نحوك.<br>على الصبورة وجّه السهم نحو الأسفل.</p>
+<button onclick="print()">Imprimer · طباعة</button>
+</body></html>

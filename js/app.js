@@ -36,7 +36,7 @@ function menuEl(){let d=document.getElementById("drawer");if(d)return d;
   return d}
 function drawMenu(){const d=menuEl();
   const multi=["ok","peer","fb"].includes(NET.status);
-  d.querySelector(".dr-list").innerHTML=MENU_ITEMS.map(([k,ic,l])=>`<button class="dr-it ${k==="home"?"main":""}" data-go="${k}" ${(k==="join"||k==="host")&&!multi?"disabled":""}><span>${ic}</span>${l}</button>`).join("")+
+  d.querySelector(".dr-list").innerHTML=MENU_ITEMS.map(([k,ic,l])=>`<button class="dr-it ${k==="home"?"main":""}" data-go="${k}" ${k==="join"&&!multi?"disabled":""}><span>${ic}</span>${l}</button>`).join("")+
     `<div class="dr-sep"></div><button class="dr-it" data-sound><span>${Snd.on?"🔊":"🔇"}</span>Son : ${Snd.on?"activé":"coupé"}</button>`+
     `<button class="dr-it sub" data-fx><span>🔔</span>Effets sonores : ${Snd.fx?"oui":"non"}</button><button class="dr-it sub" data-music><span>🎵</span>Musique : ${Snd.music?"oui":"non"}</button>`+
     `<label class="dr-vol"><span>🔉 Volume</span><input type="range" min="0" max="100" step="5" value="${Math.round(Snd.vol*100)}" data-vol aria-label="Volume"></label>`+
@@ -104,7 +104,7 @@ function renderHome(){VIEW="home";
    </div>
    <div class="roles">
      <button class="role" id="r-join" ${dis?"disabled":""}><div class="ic">🎒</div><div><b>Je suis stagiaire</b><span>Rejoindre une partie avec le code du formateur</span></div></button>
-     <button class="role" id="r-host" ${dis?"disabled":""}><div class="ic">🧑‍🏫</div><div><b>Je suis formateur</b><span>Créer une partie et l'afficher au vidéoprojecteur</span></div></button>
+     <button class="role" id="r-host"><div class="ic">🧑‍🏫</div><div><b>Je suis formateur</b><span>Créer une partie et l'afficher au vidéoprojecteur</span></div></button>
      <button class="role" id="r-solo"><div class="ic">🎯</div><div><b>Entraînement solo</b><span>S'entraîner contre 3 robots</span></div></button>
      <button class="role" id="r-ai"><div class="ic">✨</div><div><b>Créer un quiz avec l'IA</b><span>Transformer n'importe quel cours en quiz jouable</span></div></button>
      <button class="role" id="r-ar"><img class="ic" src="./assets/ar/robot.png" alt=""><div><b>Explication en AR</b><span>Anime ton cours avec le robot et partage-le par QR code</span></div></button>
@@ -168,4 +168,5 @@ renderHome();
   if(hw)openHw(hw);
   if(code&&/^\d{4}$/.test(code)){renderProfile("join");const c=$("#f-code");if(c)c.value=code;const n=$("#f-name");if(n)n.focus()}
   if(share)importShared(share);
+  if(q.get("host")==="ar"&&!code&&!share&&!hw){renderHostSetup(null,true);history.replaceState(null,"",location.pathname)}
   if(code||share||hw)history.replaceState(null,"",location.pathname)})();

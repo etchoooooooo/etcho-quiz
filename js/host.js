@@ -3,10 +3,10 @@
 let H=null;
 // fermeture de l'onglet du formateur : on efface la salle Firebase (au mieux)
 addEventListener("pagehide",()=>{try{if(H&&H.r&&H.r.close)H.r.close()}catch(e){}});
-function renderHostSetup(pre){VIEW="hsetup";
+function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
   const quizzes=Quizzes.list();const src0=pre&&quizzes.some(z=>z.id===pre)?pre:(quizzes[0]&&quizzes[0].id);
   if(!quizzes.length){app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Créer une partie</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="to-ai">✨ Créer un quiz avec l'IA</button></div></div></div>`;
-    bindBar();$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();return}
+    bindBar();bindHostTabs(initialAR);$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();return}
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
    <button class="back" id="bk">← Retour</button>
    <h2 style="font-size:34px">Créer une partie</h2>
@@ -19,6 +19,7 @@ function renderHostSetup(pre){VIEW="hsetup";
    <button class="btn big full" id="go">Ouvrir la salle 🏔️</button>
    <div class="or-sep"><span>ou</span></div>
    <button class="btn ghost full" id="hw">📝 Donner en devoir (chacun à son rythme, avec date limite)</button></div></div>`;bindBar();
+  bindHostTabs(initialAR);
   document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;s.querySelector(".on")?.classList.remove("on");b.classList.add("on")});
   const src=()=>$("#s-src").value;
   const pickQs=()=>{const z=Quizzes.get(src());return z?z.questions:[]};
@@ -28,7 +29,7 @@ function renderHostSetup(pre){VIEW="hsetup";
   $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
   $("#bk").onclick=renderHome;
   $("#hw").onclick=()=>{Snd.tap();const z=Quizzes.get(src());if(z)renderHwCreate(z,$("#s-shuf").checked)};
-  $("#go").onclick=async()=>{Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME,teams=+$("#s-teams .on").dataset.v;
+  $("#go").onclick=async()=>{if(!["ok","peer","fb"].includes(NET.status)){$("#f-err").textContent=LANG==="ar"?"تحقق من الاتصال وأعد المحاولة.":"Vérifie la connexion et réessaie.";return}Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME,teams=+$("#s-teams .on").dataset.v;
     const z=Quizzes.get(src());let sel=registerQuiz(z);const title=z.title;if($("#s-shuf").checked)sel=shuffle(sel);
     $("#go").disabled=true;$("#go").textContent="Ouverture…";
     let code,conn=null,lastErr=null;
@@ -228,3 +229,77 @@ function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
 // tableau des équipes (révélation et fin de partie)
 function teamBoard(e,big){if(!e.teams)return "";const ts=teamStats([...e.players.values()].filter(p=>!p.bot),e.teams);
   return `<div class="teamboard${big?" big":""}"><b>🏁 Classement des équipes</b>${ts.map((t,i)=>`<div class="trow" style="--tc:${TEAMS[t.i].c}"><span class="rk">${i+1}</span><span class="tdot"></span><span class="tn">${esc(TEAMS[t.i].n)}</span><span class="as-meta">${t.k} joueur${t.k>1?"s":""}</span><span class="pts">${t.avg}</span></div>`).join("")}<div class="as-meta">Score moyen par joueur</div></div>`}
+
+// Keep the existing quiz controls mounted while browsing the AR tab.
+function bindHostTabs(initialAR=false){
+  const panel=app.querySelector('.panel'),back=panel.querySelector('#bk');
+  const quiz=document.createElement('div');quiz.id='quiz-pane';
+  while(back.nextSibling)quiz.append(back.nextSibling);
+  panel.append(quiz);
+  back.insertAdjacentHTML('afterend',`<div class="host-tabs">
+    <button id="tab-quiz" aria-controls="quiz-pane">Quiz classiques</button>
+    <button id="tab-ar" aria-controls="ar-pane">Cours AR</button></div>`);
+  panel.insertAdjacentHTML('beforeend',`<div id="ar-pane" hidden>
+    <h2>Mes cours AR</h2>
+    <p class="muted">Enregistrés dans ce navigateur. Exporte une copie pour changer d’appareil.</p>
+    <div class="library-actions"><button class="btn" id="ar-new">Créer un cours AR</button>
+    <button class="btn ghost" id="ar-import">Importer un cours</button></div>
+    <div id="ar-list" aria-live="polite"></div></div>`);
+  const arPane=$('#ar-pane'),list=$('#ar-list');
+  const open=(query='')=>location.assign('./assets/ar/index.html'+query);
+  $('#ar-new').onclick=()=>open();
+  $('#ar-import').onclick=()=>open('?import=1');
+  const error=()=>LANG==='ar'?'تعذّر الوصول إلى الدروس المحفوظة في هذا المتصفح.':'Accès aux cours impossible dans ce navigateur.';
+  let generation=0;
+  async function refresh(){
+    const n=++generation;
+    try{
+      const items=await ARLibrary.list();
+      if(n!==generation||!list.isConnected)return;
+      list.replaceChildren();
+      if(!items.length){list.innerHTML='<p class="empty-q">Aucun cours AR enregistré pour le moment.</p>';return}
+      for(const item of items){
+        const row=document.createElement('article');row.className='ar-entry';
+        const s=Math.round(item.duration),duration=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+        const date=new Date(item.updated).toLocaleDateString('fr-FR');
+        row.innerHTML=`<strong dir="auto" data-noi18n></strong><small dir="ltr" data-noi18n></small>
+          <div class="library-actions"><button class="btn teal" data-act="play">Voir</button>
+          <button class="btn" data-act="share">Partager par QR</button>
+          <button class="btn ghost" data-act="edit">Modifier</button>
+          <button class="btn ghost" data-act="export">Exporter</button>
+          <button class="btn ghost" data-act="delete">Supprimer</button></div>`;
+        row.querySelector('strong').textContent=item.title;
+        const lang={'arabe standard':'العربية','darija marocaine en écriture arabe':'الدارجة','français':'FR','anglais':'EN','espagnol':'ES'};
+        row.querySelector('small').textContent=[duration,lang[item.language],date,(item.size/1048576).toFixed(1)+' MB'].filter(Boolean).map(v=>'\u2068'+v+'\u2069').join('  ·  ');
+        row.onclick=async e=>{
+          const btn=e.target.closest('[data-act]');if(!btn||btn.disabled)return;
+          const action=btn.dataset.act;
+          if(['play','edit','share'].includes(action)){
+            open('?lesson='+encodeURIComponent(item.id)+'&action='+action);return
+          }
+          btn.disabled=true;
+          try{
+            if(action==='delete'){
+              const question=LANG==='ar'?'حذف هذا الدرس وتسجيله من الجهاز؟':'Supprimer ce cours et son audio de cet appareil ?';
+              if(confirm(question+'\n'+item.title)){await ARLibrary.remove(item.id);await refresh()}
+            }else if(action==='export'){
+              const question=LANG==='ar'?'الملف فيه نص الدرس والإعدادات والتسجيل. هل تريد تنزيله؟':'Le fichier inclut le cours source, les réglages et la voix. Télécharger ?';
+              if(confirm(question))ARLibrary.download(await ARLibrary.get(item.id))
+            }
+          }catch{toast(error())}finally{btn.disabled=false}
+        };
+        list.append(row);
+      }
+    }catch{list.textContent=error()}
+  }
+  function switchTo(ar){
+    arPane.hidden=!ar;quiz.hidden=ar;
+    $('#tab-quiz').setAttribute('aria-pressed',String(!ar));$('#tab-ar').setAttribute('aria-pressed',String(ar));
+    if(ar)refresh();
+  }
+  $('#tab-quiz').onclick=()=>switchTo(false);$('#tab-ar').onclick=()=>switchTo(true);
+  switchTo(initialAR)
+}
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&VIEW==='hsetup'&&$('#ar-pane')&&!$('#ar-pane').hidden)$('#tab-ar').click();
+});
