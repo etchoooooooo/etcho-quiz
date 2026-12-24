@@ -119,7 +119,7 @@
    if(rev!==revision)return;
    const v=await EtchoRobot.mount(recording,lesson.plan,t,lib);
    if(rev!==revision){v.dispose();return}
-   view=v;$('seeBoard').disabled=false;
+   view=v;$('seeBoard').disabled=false;$('boardWorld').disabled=false;
    if(!guest&&step!==4){recording.audio.pause();v.flat();$('listen').append(recording.audio)}
   }catch(e){console.error(e);$('hint').textContent=t('Robot indisponible. Vérifie WebGL et ouvre le site en HTTPS. Le son reste disponible.','تعذر عرض الروبوت. تحقق من WebGL وافتح الموقع عبر HTTPS. يمكنك الاستماع للصوت.')}
   finally{$('viewer').removeAttribute('aria-busy')}

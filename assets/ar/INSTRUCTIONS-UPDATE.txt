@@ -1,0 +1,11 @@
+ETCHO QUIZ · AR iPhone · mise à jour
+Base : 4adb94c5ac30e334d779a371cb4e690b5ce0ab7d
+
+1. Décompresser l'archive.
+2. Fusionner le dossier assets/ avec celui du dépôt existant, accepter le remplacement des quatre fichiers AR existants ; ajouter world.js et le nouveau dossier vendor/8thwall/.
+3. Remplacer AR.md (documentation facultative).
+4. Publier comme d'habitude sur GitHub main/Pages. Aucun changement Firebase.
+5. Ouvrir un cours AR sur Safari iOS 16.4+, cliquer sur AR sans carte · iPhone, puis Activer la caméra. Autoriser caméra/mouvement. Viser une zone texturée, régler la distance et placer. Bouger le téléphone latéralement pour tester l'ancrage.
+
+Le moteur 8th Wall 1.0.0 est auto-hébergé dans le dépôt et chargé à la demande. Il reste sous la licence Niantic Spatial fournie dans son dossier ; conserver cette licence. La carte et le mode WebXR restent disponibles.
+Le mode sur iPhone nécessite encore un test physique de la caméra et des capteurs. Ne pas présenter la stabilité comme validée avant ce test.
