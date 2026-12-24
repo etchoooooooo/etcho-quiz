@@ -307,3 +307,5 @@ AR_PAT.unshift(
   [/^📑 (Pages|Diapos) du cours : de$/,(m,a)=>`📑 ${a==="Pages"?"صفحات":"شرائح"} الدرس: من`],
   [/^\(sur (\d+)\)$/,(m,a)=>`(من أصل ${a})`],
   [/^Mzyan ! Le quiz portera sur les (pages|diapos) (\d+) à (\d+) 👌$/,(m,a,b,c)=>`مزيان! الاختبار سيكون على ${a==="pages"?"الصفحات":"الشرائح"} من ${b} إلى ${c} 👌`]);
+
+Object.assign(AR,{"Explication en AR":"شرح بالواقع المعزز","Anime ton cours avec le robot et partage-le par QR code":"خلّي الروبوت يشرح الدرس وشاركه برمز QR"});

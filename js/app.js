@@ -13,7 +13,7 @@ function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#men
 /* ================= MENU LATÉRAL ================= */
 // écrans où l'on est en pleine partie : on demande confirmation avant de partir
 const IN_GAME=["pwait","pq","psent","prev","pend","hlobby","hq","hrev","hend"];
-const MENU_ITEMS=[["home","🏠","Accueil"],["ai","✨","Créer un quiz avec l'IA"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
+const MENU_ITEMS=[["home","🏠","Accueil"],["ai","✨","Créer un quiz avec l'IA"],["ar","🤖","Explication en AR"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
 function menuEl(){let d=document.getElementById("drawer");if(d)return d;
   d=document.createElement("div");d.id="drawer";d.className="drawer";d.setAttribute("aria-hidden","true");
   d.innerHTML=`<div class="dr-back" data-close></div><nav class="dr-panel" role="dialog" aria-label="Menu">
@@ -57,7 +57,7 @@ function menuGo(k,confirmed){const d=menuEl();
     c.classList.remove("hide");return}
   if(IN_GAME.includes(VIEW))leaveGame();
   closeMenu();
-  ({home:renderHome,ai:renderStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
+  ({home:renderHome,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchoo_2/" target="_blank" rel="noopener">Instagram @etchoo_2</a></footer>`}
 
@@ -88,6 +88,7 @@ function heroStart(){clearInterval(HERO.t);heroNext();HERO.t=setInterval(()=>{if
 const randChar=()=>CHAR_IDS[Math.random()*CHAR_IDS.length|0];
 
 /* ================= HOME ================= */
+function openARStudio(){location.assign("./assets/ar/index.html")}
 function renderHome(){VIEW="home";
   const net=NET.status;const dis=!(net==="ok"||net==="peer"||net==="fb");
   const note=net==="pending"?"Connexion au mode multijoueur…":net==="none"?"Le mode multijoueur n'est pas disponible ici (pas de connexion). Le mode entraînement fonctionne partout.":"";
@@ -106,13 +107,14 @@ function renderHome(){VIEW="home";
      <button class="role" id="r-host" ${dis?"disabled":""}><div class="ic">🧑‍🏫</div><div><b>Je suis formateur</b><span>Créer une partie et l'afficher au vidéoprojecteur</span></div></button>
      <button class="role" id="r-solo"><div class="ic">🎯</div><div><b>Entraînement solo</b><span>S'entraîner contre 3 robots</span></div></button>
      <button class="role" id="r-ai"><div class="ic">✨</div><div><b>Créer un quiz avec l'IA</b><span>Transformer n'importe quel cours en quiz jouable</span></div></button>
+     <button class="role" id="r-ar"><img class="ic" src="./assets/ar/robot.png" alt=""><div><b>Explication en AR</b><span>Anime ton cours avec le robot et partage-le par QR code</span></div></button>
      ${note?`<div class="netnote">${esc(note)}</div>`:""}
    </div></div></div>${footerHTML()}`;
   bindBar();heroStart();
   const wl=()=>{try{localStorage.setItem("etcho_welcome","1")}catch(e){}};if($("#wl-ok")){$("#wl-ok").onclick=()=>{wl();$(".welcome").remove()};$("#wl-go").onclick=()=>{wl();renderStudio()}}
   const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}
   const rp=$("#rs-pl");if(rp){rp.onclick=()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}const s=savedPlayer();rp.disabled=true;rp.textContent="Connexion…";startPlayer({n:s.n,av:s.av,code:s.code})};$("#rs-pdrop").onclick=()=>{clearPlayer();renderHome()}}
-  $("#r-join").onclick=renderJoin;$("#r-host").onclick=renderHostSetup;$("#r-solo").onclick=()=>renderProfile("solo");$("#r-ai").onclick=()=>renderStudio();
+  $("#r-join").onclick=renderJoin;$("#r-host").onclick=renderHostSetup;$("#r-solo").onclick=()=>renderProfile("solo");$("#r-ai").onclick=()=>renderStudio();$("#r-ar").onclick=openARStudio;
 }
 
 /* ================= PROFILE / JOIN ================= */

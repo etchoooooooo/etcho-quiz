@@ -1,0 +1,177 @@
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
+ const guest=params.get('watch')==='1',token=location.hash.slice(1);
+ let ar=params.get('ui')==='ar',step=1,recording=null,generation=0,room=null,view=null,revision=0;
+ if(!params.has('ui'))try{ar=localStorage.getItem('etcho_lang')==='ar'}catch{}
+ const t=(fr,arabic)=>ar?arabic:fr;
+ const libs=new Map();
+ function lib(path){
+  if(!libs.has(path))libs.set(path,loadScriptOnce([path+'?v=__V__']).catch(e=>{libs.delete(path);throw e}));
+  return libs.get(path)
+ }
+ function locale(){
+  document.documentElement.lang=ar?'ar':'fr';document.documentElement.dir=ar?'rtl':'ltr';
+  $('lang').textContent=ar?'Français':'العربية';
+  document.querySelectorAll('[data-ar]').forEach(el=>{el.dataset.fr??=el.textContent;el.textContent=t(el.dataset.fr,el.dataset.ar)});
+  document.querySelectorAll('[data-ph]').forEach(el=>{el.dataset.frph??=el.placeholder;el.placeholder=t(el.dataset.frph,el.dataset.ph)});
+  view?.refreshHint();
+  if(guest)$('heading').textContent=t('Mon cours en AR','درسي بالواقع المعزز')
+ }
+ $('lang').onclick=()=>{ar=!ar;locale();try{localStorage.setItem('etcho_lang',ar?'ar':'fr')}catch{}};
+ locale();
+ function say(msg='',error=false){
+  $('notice').hidden=!msg;$('notice').textContent=msg;$('notice').dataset.error=String(error);
+  if(error)$('notice').scrollIntoView({block:'nearest'})
+ }
+ function go(n){
+  step=n;say();$('fallback').hidden=true;
+  for(let i=1;i<=4;i++)$('step'+i).hidden=i!==n;
+  document.querySelectorAll('#steps button').forEach(b=>b.setAttribute('aria-current',+b.dataset.step===n?'step':'false'));
+  $('viewer').hidden=!view||n!==4;
+  if(recording&&n!==4){recording.audio.pause();view?.flat();$('listen').append(recording.audio)}
+  if(view&&n===4&&recording.audio.parentElement!==$('player'))$('player').append(recording.audio)
+  $('steps').scrollIntoView({block:'start'})
+ }
+ function msgAudio(){return t('Choisis le fichier audio à l’étape 2.','اختر ملف الصوت في الخطوة الثانية.')}
+ async function copy(text,n){
+  try{await navigator.clipboard.writeText(text);if(n)go(n);say(t('Consigne ou texte copié ✓','تم النسخ ✓'))}
+  catch{if(n)go(n);$('fallback').hidden=false;$('fallback').open=true;$('manual').value=text;$('manual').select();$('fallback').scrollIntoView({block:'center'})}
+ }
+ function stop(){
+  if(room)room();room=null;$('shared').hidden=true;$('qr').replaceChildren();$('url').value='';$('stop').hidden=true;$('share').disabled=false;$('shareInfo').textContent='';
+ }
+ function reset(){
+  revision++;stop();view?.dispose();view=null;
+  if(recording){recording.audio.pause();$('listen').append(recording.audio)}
+  $('viewer').hidden=true;
+ }
+ function release(){
+  if(!recording)return;
+  recording.audio.pause();recording.ctx?.close().catch(()=>{});recording.audio.remove();URL.revokeObjectURL(recording.url);recording=null
+ }
+ async function audio(file){
+  const id=++generation;reset();release();$('ainfo').textContent='';
+  if(!file?.size||file.size>EtchoLesson.limit)throw Error(t('Fichier vide ou supérieur à 50 Mo.','الملف فارغ أو يتجاوز 50 ميغابايت.'));
+  const a=new Audio(),url=URL.createObjectURL(file);
+  a.controls=true;a.preload='metadata';a.setAttribute('playsinline','');
+  try{
+   await new Promise((ok,no)=>{
+    const timer=setTimeout(()=>no(Error()),18000);
+    a.onloadedmetadata=()=>{clearTimeout(timer);ok()};a.onerror=()=>{clearTimeout(timer);no(Error())};a.src=url
+   });
+   if(!Number.isFinite(a.duration)||a.duration<.4||a.duration>3900)throw Error()
+  }catch{URL.revokeObjectURL(url);throw Error(t('Son illisible ou trop long. Essaie un MP3 de moins de 65 min.','تعذّرت قراءة التسجيل. جرّب MP3 أقصر من 65 دقيقة.'))}
+  if(id!==generation){URL.revokeObjectURL(url);return}
+  recording={file,url,audio:a,d:a.duration};
+  $('ainfo').textContent=(file.name||'Audio')+' · '+a.duration.toFixed(2)+' s · '+(file.size/1048576).toFixed(2)+' MB';
+  $('listen').replaceChildren(a);return recording
+ }
+ function data(){
+  if(!recording)throw Error(msgAudio());
+  const plan=EtchoLesson.parse($('json').value,recording.d,t);
+  return {plan,file:recording.file,title:$('title').value.trim()||'Etcho Quiz'}
+ }
+ const network=()=>t('Connexion impossible. Vérifie Internet, laisse la page source ouverte et essaie un autre réseau ou un nouveau QR.','تعذر الاتصال. تأكد من الإنترنت وأن صفحة المرسل مفتوحة وجرّب شبكة أخرى أو رمزاً جديداً.');
+ async function share(){
+  if(room){go(4);$('shared').scrollIntoView({block:'nearest'});return}
+  const lesson=data(),rev=revision;go(4);
+  if(!/^https?:$/.test(location.protocol))throw Error(t('Ouvre le site hébergé pour partager. Un fichier local ne peut pas être scanné à distance.','افتح الموقع المنشور لإنشاء QR. الملف المحلي لا يمكن فتحه من هاتف آخر.'));
+  $('share').disabled=true;$('shareInfo').textContent=t('Ouverture du partage…','جارٍ فتح المشاركة…');
+  try{
+   await Promise.all([lib('vendor/peerjs.min.js'),lib('vendor/qrcode.js')]);
+   if(rev!==revision)return;
+   room=ARTransfer.host(lesson,{
+    open(key){
+     const link=new URL('index.html',location.href);link.search='?watch=1&ui='+(ar?'ar':'fr');link.hash=key;
+     const qr=qrcode(0,'M');qr.addData(link.href);qr.make();
+     $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
+     $('url').value=link.href;$('shared').hidden=false;$('stop').hidden=false;
+     $('shareInfo').textContent=t('Partage ouvert. Garde cette page active.','المشاركة مفتوحة. أبقِ الصفحة نشطة.');
+     $('people').textContent=t('En attente des participants…','في انتظار المشاركين…');
+     $('shared').scrollIntoView({block:'nearest'})
+    },
+    progress(n,total){$('people').textContent=t('Transferts en cours : ','قيد النقل ')+n+t(' · Reçus : ',' · تم الاستلام ')+total},
+    fail(){stop();say(network(),true)}
+   })
+  }catch{stop();throw Error(network())}
+ }
+ async function show(lesson){
+  const rev=revision;
+  if(!guest)go(4);
+  if($('viewer').getAttribute('aria-busy')==='true')return;
+  if(view){$('viewer').hidden=false;$('viewer').scrollIntoView();return}
+  $('viewer').hidden=false;$('lessonTitle').textContent=lesson.title;$('player').replaceChildren(recording.audio);
+  $('hint').textContent=t('Chargement du robot…','تحميل الروبوت…');
+  $('timeline').replaceChildren();
+  for(const q of lesson.plan.cues){
+   const row=document.createElement('button');row.dir='auto';row.textContent=q.at+' s · '+q.animation+(q.caption?' — '+q.caption:'');
+   row.onclick=()=>{recording.audio.currentTime=q.at};$('timeline').append(row)
+  }
+  if(!guest)$('viewer').scrollIntoView({block:'start'});
+  try{
+   $('viewer').setAttribute('aria-busy','true');
+   await Promise.all([lib('vendor/three.min.js'),lib('robot.js')]);
+   if(rev!==revision)return;
+   const v=await EtchoRobot.mount(recording,lesson.plan,t,lib);
+   if(rev!==revision){v.dispose();return}
+   view=v;
+   if(!guest&&step!==4){recording.audio.pause();v.flat();$('listen').append(recording.audio)}
+  }catch(e){console.error(e);$('hint').textContent=t('Robot indisponible. Vérifie WebGL et ouvre le site en HTTPS. Le son reste disponible.','تعذر عرض الروبوت. تحقق من WebGL وافتح الموقع عبر HTTPS. يمكنك الاستماع للصوت.')}
+  finally{$('viewer').removeAttribute('aria-busy')}
+ }
+ function run(fn){return async()=>{say();try{await fn()}catch(e){say(e.message,true)}}}
+ async function receive(){
+  $('retry').hidden=true;$('arrival').hidden=false;$('received').value=0;$('status').textContent=t('Connexion à la salle…','جارٍ الاتصال بالقاعة…');
+  try{
+   await lib('vendor/peerjs.min.js');
+   const lesson=await ARTransfer.receive(token,p=>{$('received').value=p;$('status').textContent=Math.round(100*p)+' %'});
+   const rec=await audio(lesson.file);lesson.plan=EtchoLesson.parse(lesson.plan,rec.d,t);
+   $('arrival').hidden=true;await show(lesson)
+  }catch(e){$('status').textContent=e.message==='network'||e.message==='token'||!window.Peer?network():e.message;$('retry').hidden=false}
+ }
+ window.addEventListener('pagehide',e=>{stop();if(!e.persisted){view?.dispose();release()}else{recording?.audio.pause();view?.flat()}});
+ if(guest){$('retry').onclick=receive;receive();return}
+ $('editor').hidden=false;
+ if(ar)$('language').selectedIndex=1;
+ for(const a of document.querySelectorAll('.ailinks'))a.innerHTML='<a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a><a href="https://gemini.google.com/" target="_blank" rel="noopener">Gemini ↗</a><a href="https://claude.ai/" target="_blank" rel="noopener">Claude ↗</a>';
+ document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(+b.dataset.step));
+ go(1);window.scrollTo(0,0);
+ async function load(f){
+  if(!f)return;
+  $('source').textContent=t('Lecture…','جارٍ استخراج النص…');
+  try{
+   const text=await extractFile(f);
+   if(!text.replace(/^(Page|Diapo) \d+\s*:/gm,'').trim())throw Error();
+   $('course').value=text;$('source').textContent=f.name+' · '+text.length;
+   if(!$('title').value){$('title').value=f.name.replace(/\.[^.]+$/,'').slice(0,90);reset()}
+  }catch{$('source').textContent=t('Impossible d’extraire le texte. Colle-le dans la zone ci-dessous.','تعذر استخراج النص. الصقه في خانة الدرس.')}
+ }
+ $('doc').onchange=e=>load(e.target.files[0]);$('drop').ondragover=e=>e.preventDefault();
+ $('drop').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+ $('copy1').onclick=run(()=>{
+  const o={};
+  for(const k of ['course','title','duration','language','level','tone','pace','notes'])o[k]=$(k).value.trim();
+  for(const k of ['examples','summary','questions'])o[k]=$(k).checked;
+  if(!o.course)throw Error(t('Ajoute d’abord ton cours.','أضف الدرس أولاً.'));
+  if(!$('duration').checkValidity()||!o.duration)throw Error(t('De 0,5 à 60 minutes, par pas de 0,5.','اختر بين نصف دقيقة و60 دقيقة بزيادات نصف دقيقة.'));
+  return copy(EtchoLesson.voice(o),2)
+ });
+ function script(){
+  const v=$('script').value.trim().replace(/^```[^\n]*\n|\n```$/g,'');
+  if(!v)throw Error(t('Colle le texte de la voix.','ألصق النص الصوتي.'));
+  return v
+ }
+ $('tagged').onclick=run(()=>copy(script()));$('plain').onclick=run(()=>copy(script().replace(/\[[^\]\n]{1,60}\]\s*/g,' ')));
+ $('audioFile').onchange=run(async()=>{if($('audioFile').files.length)await audio($('audioFile').files[0])});
+ $('copy2').onclick=run(()=>{if(!recording)throw Error(msgAudio());recording.audio.pause();return copy(EtchoLesson.motion(script(),recording.d),3)});
+ $('jsonFile').onchange=run(async()=>{const f=$('jsonFile').files[0];if(f){if(f.size>1500000)throw Error(t('JSON trop long','الملف كبير جداً'));reset();$('json').value=await f.text()}});
+ $('title').oninput=$('json').oninput=reset;
+ $('sample').onclick=run(()=>{
+  if(!recording)throw Error(msgAudio());
+  if($('json').value&&!confirm(t('Remplacer le minutage actuel par un exemple ?','هل تريد استبدال التوقيت الحالي بمثال؟')))return;
+  reset();$('json').value=JSON.stringify(EtchoLesson.example(recording.d),null,2)
+ });
+ $('ready').onclick=$('share').onclick=run(share);$('test').onclick=$('check').onclick=run(()=>show(data()));
+ $('stop').onclick=stop;$('link').onclick=run(()=>copy($('url').value))
+})();
