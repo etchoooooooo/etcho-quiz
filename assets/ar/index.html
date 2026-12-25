@@ -58,11 +58,12 @@
 <div class="as-actions"><label class="btn ghost"><input type="file" id="jsonFile" accept=".json,.txt" hidden><span data-ar="استيراد JSON">Importer un JSON</span></label><button class="btn ghost" id="sample" data-ar="اقتراح توقيت تجريبي">Proposer un minutage de test</button></div>
 <details id="modelEditor">
 <summary data-ar="مكتبة المجسّمات · اختر مجسّماً لكل مقطع">Bibliothèque 3D · illustrer un passage</summary>
-<p data-ar="ألصق الكود أولاً ثم اختر المقطع والمجسّم. تتوفر 57 رسمة مبسّطة، ويمكن للذكاء الاصطناعي إضافة أشكال أخرى. اعرض المعاينة للتأكد من الدقة.">Colle le JSON, puis sélectionne un passage et un objet. L’IA peut compléter les 57 schémas. Vérifie leur pertinence dans l’aperçu.</p>
+<p data-ar="ألصق الكود أولاً ثم اختر المقطع والمجسّم. تتوفر 61 رسمة مبسّطة، ويمكن للذكاء الاصطناعي إضافة أشكال أخرى. اعرض المعاينة للتأكد من الدقة.">Colle le JSON, puis sélectionne un passage et un objet. L’IA peut compléter les 61 schémas. Vérifie leur pertinence dans l’aperçu.</p>
 <div class="modelFields">
 <label><span data-ar="المقطع">Passage</span><select id="modelCue" dir="auto"></select></label>
 <label><span data-ar="المجسّم">Objet 3D</span><select id="modelChoice"></select></label>
 <button type="button" id="applyModel" class="btn ghost" data-ar="تطبيق">Appliquer</button></div>
+<p><a href="optimize.html" target="_blank" rel="noopener" data-ar="ضغط ملف GLB على جهازك باستخدام Draco وKTX2 ↗">Compresser un fichier GLB sur cet appareil avec Draco et KTX2 ↗</a></p>
 <div id="modelMsg" role="status"></div>
 </details>
 <div class="as-actions"><button class="btn teal" id="test" data-ar="تحقّق وعاين">Vérifier et prévisualiser</button><button class="btn" id="save3" data-ar="حفظ الدرس">Enregistrer le cours</button><button class="btn ghost" id="ready" data-ar="إنشاء رمز QR">Créer le QR code</button></div>
@@ -92,7 +93,9 @@
 <div id="modelPanel" hidden>
 <label class="visualOpt"><input id="onlineModels" type="checkbox"><span data-ar="تحميل النماذج الخارجية عند الحاجة">Charger les modèles externes à la demande</span></label>
 <details><summary data-ar="المصادر والخصوصية">Sources et confidentialité</summary>
-<p data-ar="تبقى الرسوم المحلية متاحة دون تنزيل. عند التفعيل يتّصل جهازك بـ GitHub أو jsDelivr ويظهر عنوان IP لهذه الخدمة. الحد 5 ميغابايت لكل ملف. تحقّق من التراخيص التي اقترحها الذكاء الاصطناعي قبل المشاركة.">Les schémas locaux restent disponibles. Activer le téléchargement transmet ton adresse IP à GitHub ou jsDelivr. Limite de 5 Mio par fichier. Vérifie les licences proposées par l’IA avant de partager.</p><ul id="credits"></ul></details></div>
+<p data-ar="تبقى الرسوم المحلية متاحة دون تنزيل. عند التفعيل يتّصل جهازك بـ GitHub أو jsDelivr ويظهر عنوان IP لهذه الخدمة. حتى 5 ميغابايت في الوضع الاقتصادي و20 في وضع HD. تحقّق من التراخيص التي اقترحها الذكاء الاصطناعي قبل المشاركة.">Les schémas locaux restent disponibles. Activer le téléchargement transmet ton adresse IP à GitHub ou jsDelivr. Par fichier, Éco accepte 5 Mio et HD jusqu’à 20 Mio. Vérifie les licences proposées par l’IA avant de partager.</p><ul id="credits"></ul></details><small id="qualityNote" role="status"></small></div>
+<div class="qualityRow"><label><span data-ar="دقّة العرض">Qualité 3D</span> <select id="quality">
+<option value="auto" data-ar="تلقائية">Auto</option><option value="high" data-ar="عالية HD · 20 ميغا">HD · 20 Mio</option><option value="eco" data-ar="اقتصادية · 5 ميغا">Éco · 5 Mio</option></select></label></div>
 <p id="hint" role="status"></p>
 <div id="overlay"><div class="stage" id="stage"><video autoplay playsinline muted id="camera" hidden></video>
 <div class="camTools"><button id="expandCamera" hidden type="button"></button><button id="panelToggle" type="button" hidden aria-controls="transport"></button></div>
@@ -106,7 +109,16 @@
   <span id="worldStatus" hidden role="status"></span><button id="reposition" class="btn ghost" hidden data-ar="تغيير المكان">Replacer</button>
  </div>
  <div id="objectLabel" dir="auto" hidden></div>
- <div id="turnHelp" hidden><span data-ar="اسحب المجسّم لتدويره">Glisse sur l’objet pour le tourner</span><button id="resetTurn" type="button" data-ar="↺ إعادة الاتجاه">↺ Réinitialiser</button></div><div id="caption" dir="auto"></div><div id="player"></div><button class="btn ghost" id="leave" hidden data-ar="خروج">Quitter</button></div></div>
+ <div id="turnHelp" hidden>
+  <div class="labBar">
+   <button id="focusObject" type="button" data-ar="المجسّم وحده">Objet seul</button>
+   <button id="moveObject" type="button" aria-pressed="false" data-ar="تحريك المكان">Déplacer</button>
+   <button id="resetTurn" type="button" data-ar="↺ إعادة الضبط">↺ Réinitialiser</button>
+   <label><input id="modelZoom" type="range" dir="ltr" min="40" max="300" value="100" aria-label="Zoom 3D"><output id="zoomValue" dir="ltr">100%</output></label>
+  </div>
+  <div id="labTools" class="labBar" hidden></div>
+  <small data-ar="اسحب للتدوير، باعد بين إصبعين للتكبير، والمس جزءاً لاستكشافه.">Glisse pour tourner, pince pour zoomer et touche une pièce pour l’explorer.</small>
+ </div><div id="caption" dir="auto"></div><div id="player"></div><button class="btn ghost" id="leave" hidden data-ar="خروج">Quitter</button></div></div>
 <details><summary data-ar="كيف أضع الروبوت على الصبورة أو على سطح مائل؟">Comment viser un tableau ou une surface inclinée ?</summary>
 <p data-ar="اختر «أي سطح» وحرّك الهاتف ببطء. وجّه الدائرة نحو المكان المطلوب واضغط على التثبيت. يبقى الروبوت واقفاً. إذا لم تظهر الدائرة فعِّل تحديد المسافة يدوياً، واضبط البعد التقريبي. «فوق الطاولة» يختار الأسطح الأفقية فقط.">Choisis « Toute surface », déplace lentement le téléphone et vise le point souhaité avec le cercle. Confirme pour placer le robot debout. Si le cercle ne s’affiche pas, coche « Distance manuelle » et estime la distance. « Sur la table » privilégie les surfaces horizontales.</p>
 <p data-ar="على الآيفون اختر واقع معزز بدون بطاقة. اسمح بالكاميرا والحركة، حرّك الهاتف ببطء حتى يصبح التتبع جاهزاً، وجّه المؤشر نحو المكان، اضبط البعد وثبّت الروبوت. يحتاج التتبع إلى تفاصيل في المشهد؛ الصبورة البيضاء الفارغة وحدها قد لا تكفي.">Sur iPhone, choisis « AR sans carte ». Autorise caméra et mouvement, balaie lentement une scène texturée, vise le point, règle la distance puis place le robot. Le suivi peut être limité devant un tableau blanc uni.</p>

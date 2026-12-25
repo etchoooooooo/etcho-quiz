@@ -15,10 +15,27 @@ canvas{display:block;position:absolute;width:100%;height:100%;cursor:grab;touch-
 #copy{background:#612dc9;color:white;border-color:transparent}.bottom{gap:7px;flex-wrap:wrap}#tag{flex:1;border-radius:11px;padding:10px;background:#f4f1fb;text-align:center;user-select:all;font-size:14px}#status{position:absolute;top:12px;inset-inline-start:12px;color:#46377b}
 #group,#query{width:100%}#count{font-size:14px}#nav{display:flex;gap:5px}#nav button{font-size:20px;line-height:1.1}
 @media(max-width:710px){main{padding:12px}header{margin-bottom:8px}section{display:flex;flex-direction:column-reverse;gap:12px;margin-top:12px}.stage{height:35vh;flex:auto;min-height:185px;max-height:360px}.panel{padding:11px;border-radius:18px}aside{height:330px;min-height:0}article{gap:8px}h2{font-size:19px}p{font-size:14px}#nav button,#copy{padding:9px 11px}#tag{font-size:12px}#list button{padding-block:7px}}
+
+[hidden]{display:none!important}
+#quick,#parts{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#quick{margin-top:17px}
+#quick button,#parts button,#parts select,#resetView{font-size:14px;font-weight:750;padding:8px 13px;border-radius:12px;max-width:100%}
+#quick button[aria-pressed=true],#parts button[aria-pressed=true]{background:#4721a4;border-color:#4721a4;color:white}
+#parts button[data-action=motion]:enabled{background:#12685f;color:white;border-color:#12685f}
+#parts .partInfo{background:#e7f9f6;border-radius:13px;padding:10px 13px;width:100%;font-weight:650;color:#124944;font-size:15px}
+#parts select{flex:1}
+#parts{justify-content:center}
+.stage{background:radial-gradient(ellipse at 50% 40%,#f8ffff 0,#dcefed 98%);isolation:isolate}
+.stage:before{position:absolute;inset:0;content:"";background:radial-gradient(#588d8f45 .72px,transparent 1px) 50% 50%/18px 18px;pointer-events:none}
+#resetView{position:absolute;bottom:10px;inset-inline-start:10px}
+button:disabled{cursor:default}
+section{margin-top:16px}
+@media(max-width:710px){#parts select{min-width:116px}#quick button,#parts button,#parts select,#resetView{font-size:13px;padding:7px 9px}#quick{gap:5px;margin-top:10px}#help{font-size:13px}.stage{height:33vh}section{margin-top:10px}#nav{gap:4px}}
 </style>
 <main>
 <header><span class="brand" dir="ltr"><i></i>Etcho Quiz</span><button id="lang">Français</button></header>
 <h1 id="title"></h1><p id="help"></p>
+<div id="quick"></div>
 <section>
 <aside class="panel">
 <input type="search" id="query" autocomplete="off"><select id="group"></select>
@@ -26,7 +43,8 @@ canvas{display:block;position:absolute;width:100%;height:100%;cursor:grab;touch-
 </aside>
 <article class="panel">
 <div class="row"><h2 id="name"></h2><div id="nav" dir="ltr"><button id="prev">←</button><button id="next">→</button></div></div>
-<div class="stage" id="stage"><canvas id="view"></canvas><div id="status" role="status"></div><button id="rotate" aria-pressed="false"></button></div>
+<div class="stage" id="stage"><canvas id="view"></canvas><div id="status" role="status"></div><button id="resetView"></button><button id="rotate" aria-pressed="false"></button></div>
+<div id="parts" hidden></div>
 <div class="bottom"><code dir="ltr" id="tag"></code><button id="copy"></button></div>
 </article>
 </section>
@@ -37,11 +55,22 @@ canvas{display:block;position:absolute;width:100%;height:100%;cursor:grab;touch-
 <script>
 (()=>{
  const $=id=>document.getElementById(id),items=Object.entries(EtchoLesson.catalog);
- let ar=new URLSearchParams(location.search).get('ui')!=='fr',chosen='saturn',visible=[],current,spinning=false;
+ let ar=new URLSearchParams(location.search).get('ui')!=='fr',chosen='offset',visible=[],current,spinning=false;
  const t=(fr,arabic)=>ar?arabic:fr;
- const groups=[[0,'Toutes les disciplines','جميع المجالات'],[11,'Sciences de la vie','علوم الحياة'],[18,'Espace','الفضاء'],[29,'Physique et chimie','الفيزياء والكيمياء'],[39,'Mathématiques','الرياضيات'],[49,'Design et technologie','التصميم والتكنولوجيا'],[57,'Vie quotidienne et nature','الحياة اليومية والطبيعة']];
+ const groups=[[0,'Toutes les disciplines','جميع المجالات'],[11,'Sciences de la vie','علوم الحياة'],[18,'Espace','الفضاء'],[29,'Physique et chimie','الفيزياء والكيمياء'],[39,'Mathématiques','الرياضيات'],[49,'Design et technologie','التصميم والتكنولوجيا'],[57,'Vie quotidienne et nature','الحياة اليومية والطبيعة'],[61,'Mécanismes','الآليات']];
  const T=AR3,scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.01,10);
- let renderer,controls,dirty=true;
+ let renderer,controls,dirty=true,elapsed=0,start=null;
+ const lab=EtchoModels.tools($('parts'),t,()=>dirty=true);
+ function resetCamera(){
+  camera.position.set(0,.045,.91);controls?.target.set(0,0,0);controls?.update();dirty=true;
+  if(current)current.rotation.y=0
+ }
+ $('resetView').onclick=()=>{resetCamera();lab.reset()};
+ $('view').addEventListener('pointerdown',e=>{start=e.isPrimary?[e.clientX,e.clientY]:null});
+ $('view').addEventListener('pointerup',e=>{
+   if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<5)lab.tap(e,$('view').getBoundingClientRect(),camera);
+   start=null
+ });
  try{
   renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,alpha:true});
   controls=new T.OrbitControls(camera,$('view'));controls.enablePan=false;controls.minDistance=.27;controls.maxDistance=2.5;
@@ -55,16 +84,18 @@ canvas{display:block;position:absolute;width:100%;height:100%;cursor:grab;touch-
   }).observe($('stage'));
   let stamp=0;
   renderer.setAnimationLoop(ms=>{
-   if(!current||document.hidden||(!spinning&&!dirty)||ms-stamp<30)return;
+   if(!current||document.hidden||(!spinning&&!dirty&&!lab.moving)||ms-stamp<30)return;
+   elapsed+=Math.min(ms-stamp,70)/1000;lab.frame(elapsed);
    if(spinning)current.rotation.y+=Math.min(ms-stamp,50)*.00062;
    stamp=ms;renderer.render(scene,camera);dirty=false
   })
  }catch{$('status').textContent='WebGL 2 ⚠'}
  function select(id){
   if(chosen!==id||!current){
-   chosen=id;EtchoModels.release(current);current=EtchoModels.fit(EtchoModels.diagram(id));scene.add(current);
-   camera.position.set(0,.05,.91);controls?.update();dirty=true
+   chosen=id;lab.set(null);EtchoModels.release(current);current=EtchoModels.fit(EtchoModels.diagram(id));scene.add(current);
+   elapsed=0;lab.set(current.study);resetCamera()
   }
+  for(const b of $('quick').children)b.setAttribute('aria-pressed',String(b.value===chosen));
   $('name').textContent=t(...EtchoLesson.catalog[id]);
   $('tag').textContent='"model": "'+id+'"';
   $('copy').textContent=t('Copier','نسخ');
@@ -86,7 +117,13 @@ canvas{display:block;position:absolute;width:100%;height:100%;cursor:grab;touch-
  function locale(){
   document.documentElement.lang=t('fr','ar');document.documentElement.dir=t('ltr','rtl');$('lang').textContent=t('العربية','Français');
   $('title').textContent=t('Bibliothèque 3D','مكتبة المجسّمات');
-  $('help').textContent=t('Fais glisser un schéma pour le tourner. Les tailles sont indicatives. Copie le champ dans un geste du JSON.','اسحب المجسّم لتدويره. الأشكال والأحجام تقريبية. انسخ الحقل وأضِفه إلى الحركة المناسبة في كود الدرس.');
+  $('help').textContent=t('Glisse pour tourner, pince pour zoomer et touche une pièce pour la découvrir. Les mouvements et les dimensions sont schématiques.','اسحب للتدوير، باعد بين إصبعين للتكبير واضغط على أحد الأجزاء لاكتشاف دوره. الحركات والأبعاد تقريبية.');
+  $('resetView').textContent=t('Recentrer','إعادة الضبط');
+  $('quick').replaceChildren();lab.refresh();
+  for(const id of ['offset','foldingBox','engine','circuit','heart','solar','cmyk']){
+   const b=document.createElement('button');b.value=id;b.textContent=t(...EtchoLesson.catalog[id]);
+   b.onclick=()=>{$('query').value='';$('group').value='0';select(id);filter()};$('quick').append(b)
+  }
   $('query').placeholder=t('Chercher un objet…','ابحث عن مجسّم…');$('query').ariaLabel=$('query').placeholder;
   $('group').ariaLabel=t('Discipline','المجال');$('prev').ariaLabel=t('Précédent','السابق');$('next').ariaLabel=t('Suivant','التالي');
   $('rotate').textContent=t('Rotation auto','تدوير تلقائي');

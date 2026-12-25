@@ -17,7 +17,8 @@ const EtchoRobot=(()=>{
   ring.matrixAutoUpdate=false;ring.visible=false;scene.add(ring);
   // Each model has its own mixer. Gestures use the audio clock, while the jetpack
   // has separate tracks on the flight pivot, legs and exhaust only.
-  const cues=plan.cues;
+  const cues=plan.cues,origins=[];
+  cues.forEach((cue,i)=>origins.push(i&&cue.model===cues[i-1].model?origins[i-1]:cue.at));
   function rig(model){
    const root=model.scene,mixer=new T.AnimationMixer(root),actions={};
    for(const clip of model.animations){
@@ -68,7 +69,7 @@ const EtchoRobot=(()=>{
    $('worldModelRow').hidden=true;$('overlay').classList.remove('world');
   }
   const needsModels=cues.some(q=>q.model);
-  const aids=needsModels&&typeof EtchoModels!=='undefined'?EtchoModels.mount(body,presenter,plan,t,()=>{dirty=true}):null;
+  const aids=needsModels&&typeof EtchoModels!=='undefined'?EtchoModels.mount(body,presenter,plan,t,()=>{dirty=true},renderer):null;
   let refreshHint=()=>{};
   function hint(fr,arabic){refreshHint=()=>$('hint').textContent=t(fr,arabic);refreshHint()}
   function playback(){
@@ -83,7 +84,8 @@ const EtchoRobot=(()=>{
    const i=Math.max(0,lo-1),cue=cues[i],elapsed=time-cue.at;
    if(aids){
     const next=cues[i+1];
-    aids.sync(audio.ended?null:cue.model,!audio.paused&&next&&next.at-time<=4?next.model:null)
+    aids.sync(audio.ended?null:cue.model,!audio.paused&&next&&next.at-time<=4?next.model:null);
+    aids.lab.frame(time-origins[i])
    }
    if(i!==lastIndex||audio.ended||time<shown){
     $('caption').textContent=audio.ended?'':cue.caption;
@@ -133,13 +135,16 @@ const EtchoRobot=(()=>{
    dirty=true;
    if(!live||mode==='xr')return;
    const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
-   renderer.setPixelRatio(Math.min(1.55,window.devicePixelRatio||1,1152/Math.max(w,h)));
+   const quality=aids?.quality()||$('quality').value;
+   const pixelRatio=quality==='high'?Math.min(2,2048/Math.max(w,h)):quality==='eco'?Math.min(1,820/Math.max(w,h)):Math.min(1.55,window.devicePixelRatio||1,1152/Math.max(w,h));
+   renderer.setPixelRatio(pixelRatio);
    renderer.setSize(w,h,false);camera.aspect=w/h;
    if(mode==='flat'){
     camera.fov=38;camera.position.set(0,.34,Math.max(1.05,1.12/camera.aspect));controls.target.set(0,.30,0);controls.update()
    }
    if(mode!=='world')camera.updateProjectionMatrix();if(mode==='free')layout()
   }
+  $('quality').onchange=resize;
   const observer=new ResizeObserver(resize);observer.observe(stage);
   function stopCamera(){
    stream?.getTracks().forEach(tr=>tr.stop());stream=null;video.srcObject=null;video.hidden=true;
@@ -207,40 +212,67 @@ const EtchoRobot=(()=>{
    return e.clientX>=x0-pad&&e.clientX<=x1+pad&&e.clientY>=y0-pad&&e.clientY<=y1+pad
   }
   function endTurn(e){
-   if(!turning||(e&&e.pointerId!==turning.id))return;
-   const id=turning.id;turning=null;stage.classList.remove('turning');
-   if(stage.hasPointerCapture(id))stage.releasePointerCapture(id)
+   if(!turning)return;
+   const g=turning;
+   if(e&&g.second===e.pointerId){
+    g.second=null;g.tap=false;return
+   }
+   if(e&&e.pointerId!==g.id)return;
+   turning=null;stage.classList.remove('turning');
+   if(e?.type==='pointerup'&&g.tap&&g.item===aids.anchor.children[0]&&base.visible)
+    aids.lab.tap(e,stage.getBoundingClientRect(),eyeCamera());
+   for(const id of [g.id,g.second])if(id!=null&&stage.hasPointerCapture(id))stage.releasePointerCapture(id)
   }
   listen(stage,'pointerdown',e=>{
-   const anchor=aids?.anchor;
    if(e.target.closest('button'))return;
-   if(turning||drag!==null){e.stopPropagation();return}
+   if(turning){
+    e.preventDefault();e.stopPropagation();
+    if(!turning.second&&e.pointerType==='touch'){
+     stage.setPointerCapture(e.pointerId);
+     Object.assign(turning,{second:e.pointerId,sx:e.clientX,sy:e.clientY,tap:false,
+      start:Math.max(8,Math.hypot(e.clientX-turning.x,e.clientY-turning.y)),zoom:aids.zoom})
+    }
+    return
+   }
+   if(drag!==null){e.stopPropagation();return}
    if(!e.isPrimary||e.button!==0)return;
-   const turn=anchor?.children.length&&base.visible&&hitsObject(e,anchor);
+   const anchor=aids?.anchor;
+   const turn=anchor?.children.length&&base.visible&&(aids.moving||hitsObject(e,anchor));
    if(!turn&&mode!=='free')return;
    e.preventDefault();e.stopPropagation();stage.setPointerCapture(e.pointerId);
    if(!turn){drag=e.pointerId;moveRobot(e);return}
-   turning={id:e.pointerId,x:e.clientX,y:e.clientY,item:anchor.children[0]};
+   turning={id:e.pointerId,x:e.clientX,y:e.clientY,tap:true,item:anchor.children[0]};
    stage.classList.add('turning')
   },true);
   listen(stage,'pointermove',e=>{
    if(drag===e.pointerId){e.stopPropagation();moveRobot(e);return}
-   if(!turning||e.pointerId!==turning.id)return;
+   const g=turning;
+   if(!g||(e.pointerId!==g.id&&e.pointerId!==g.second))return;
    e.preventDefault();e.stopPropagation();
    const anchor=aids.anchor;
-   if(!base.visible||turning.item!==anchor.children[0]){endTurn();return}
-   const dx=e.clientX-turning.x,dy=e.clientY-turning.y;
-   turning.x=e.clientX;turning.y=e.clientY;
-   const delta=Math.hypot(dx,dy);if(!delta)return;
-   // Convert screen-relative axes into the tracked parent's coordinates.
+   if(!base.visible||g.item!==anchor.children[0]){endTurn();return}
+   if(g.second!=null){
+    if(e.pointerId===g.second){g.sx=e.clientX;g.sy=e.clientY}else{g.x=e.clientX;g.y=e.clientY}
+    aids.scale(g.zoom*Math.hypot(g.sx-g.x,g.sy-g.y)/g.start);return
+   }
+   const dx=e.clientX-g.x,dy=e.clientY-g.y,delta=Math.hypot(dx,dy);
+   if(!delta||(g.tap&&delta<4))return;
+   g.tap=false;g.x=e.clientX;g.y=e.clientY;
+   const cam=eyeCamera();
+   if(aids.moving){
+    const projected=anchor.getWorldPosition(new T.Vector3()).project(cam);
+    projected.x+=2*dx/stage.clientWidth;projected.y-=2*dy/stage.clientHeight;
+    const local=body.worldToLocal(projected.unproject(cam));
+    aids.move(local.sub(anchor.position));return
+   }
    const axis=new T.Vector3(dy,dx,0).normalize()
-    .applyQuaternion(eyeCamera().getWorldQuaternion(new T.Quaternion()))
+    .applyQuaternion(cam.getWorldQuaternion(new T.Quaternion()))
     .applyQuaternion(body.getWorldQuaternion(new T.Quaternion()).invert());
    anchor.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,delta*.014)).normalize();
    dirty=true
   },true);
   for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(stage,name,e=>{if(drag===e.pointerId)drag=null;endTurn(e)},true);
-  resetTurn.onclick=()=>{endTurn();aids?.anchor.quaternion.identity();dirty=true};
+  resetTurn.onclick=()=>{endTurn();aids?.reset();dirty=true};
   function cameraText(){
    expand.textContent=expanded?t('⤡ Réduire','⤡ تصغير'):t('⛶ Plein écran','⛶ ملء الشاشة');
    expand.setAttribute('aria-pressed',String(expanded));
@@ -507,7 +539,7 @@ const EtchoRobot=(()=>{
    renderer.setAnimationLoop(null);controls.dispose();
    for(const r of [original,flying])if(r){r.mixer.stopAllAction();r.mixer.uncacheRoot(r.root);releaseMeshes(r.root)}
    ring.geometry.dispose();ring.material.dispose();
-   for(const id of ['table','surface','free','flat','leave','place','reposition','world','worldModel','manualDepth','distance','robotSize']){
+   for(const id of ['table','surface','free','flat','leave','place','reposition','world','worldModel','manualDepth','distance','robotSize','quality']){
     $(id).onclick=$(id).oninput=$(id).onchange=null
    }
    renderer.dispose()

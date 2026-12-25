@@ -9,7 +9,8 @@ const EtchoLesson=(()=>{
   atom:['Atome','ذرّة'],water:['Eau H₂O','الماء H₂O'],co2:['Dioxyde de carbone','ثاني أكسيد الكربون'],methane:['Méthane','الميثان'],oxygen:['Dioxygène','الأكسجين'],flask:['Fiole','دورق'],magnet:['Aimant','مغناطيس'],battery:['Pile','بطارية'],bulb:['Ampoule','مصباح'],solarPanel:['Panneau solaire','لوح شمسي'],windmill:['Éolienne','توربين رياح'],
   cube:['Cube','مكعب'],sphere:['Sphère','كرة'],cylinder:['Cylindre','أسطوانة'],cone:['Cône','مخروط'],pyramid:['Pyramide','هرم'],torus:['Tore','حلقة'],octahedron:['Octaèdre','ثماني الأوجه'],prism:['Prisme triangulaire','منشور ثلاثي'],axes:['Axes 3D','محاور ثلاثية الأبعاد'],chart:['Histogramme','مخطط بالأعمدة'],
   computer:['Ordinateur','حاسوب'],phone:['Téléphone','هاتف'],camera:['Appareil photo','آلة تصوير'],printer:['Imprimante','طابعة'],cmyk:['Encres CMJN','أحبار الطباعة CMYK'],rgb:['Composantes RVB','ألوان RGB'],book:['Livre','كتاب'],box:['Emballage','علبة تغليف'],pencil:['Crayon','قلم رصاص'],paint:['Palette de couleurs','لوحة ألوان'],
-  house:['Maison','منزل'],bridge:['Pont','جسر'],car:['Voiture','سيارة'],traffic:['Feu tricolore','إشارة المرور'],scale:['Balance','ميزان'],coin:['Pièces','نقود'],cloud:['Nuage et pluie','سحابة ومطر'],volcano:['Volcan','بركان']
+  house:['Maison','منزل'],bridge:['Pont','جسر'],car:['Voiture','سيارة'],traffic:['Feu tricolore','إشارة المرور'],scale:['Balance','ميزان'],coin:['Pièces','نقود'],cloud:['Nuage et pluie','سحابة ومطر'],volcano:['Volcan','بركان'],
+  offset:['Presse offset','آلة الطباعة بالأوفست'],foldingBox:['Pliage d’une boîte','طيّ علبة التغليف'],engine:['Piston et bielle','المكبس وذراع التوصيل'],circuit:['Circuit électrique','دارة كهربائية']
  };
  const shapes=['box','sphere','cylinder','cone','torus','octahedron','pyramid','prism'];
  function modelUrl(s){
@@ -31,11 +32,24 @@ const EtchoLesson=(()=>{
      if(!Array.isArray(p)||![8,11].includes(p.length)||!shapes.includes(p[0])||typeof p[1]!=='string'||!/^#[a-f\d]{6}$/i.test(p[1])||
       !p.slice(2).every((n,i)=>Number.isFinite(n)&&(i<3?Math.abs(n)<=100:i<6?n>=.001&&n<=100:Math.abs(n)<=360)))bad()
     }
-    item.parts=m.parts
+    item.parts=m.parts;
+    if(m.details!=null){
+     if(!Array.isArray(m.details)||m.details.length!==m.parts.length)bad();
+     item.details=m.details.map(info=>{
+      if(!info||!str(info.name,60)||!str(info.role,140))bad();
+      return {name:info.name.trim(),role:info.role.trim()}
+     })
+    }
+   }
+   if(m.fallback!=null){
+    if(typeof m.fallback!=='string'||!Object.hasOwn(catalog,m.fallback))bad();
+    item.fallback=m.fallback
    }
    if(modelUrl(m.url)&&str(m.author,100)&&['CC0','CC BY 4.0','CC BY 3.0'].includes(m.license)){
     Object.assign(item,{url:m.url,author:m.author.trim(),license:m.license})
-   }else if(!item.parts)throw Error(t('Modèle sans formes locales ni lien GLB GitHub valide avec auteur et licence.','يلزم وصف بالأشكال أو رابط GLB مباشر صالح من GitHub مع المؤلف والترخيص.'));
+    for(const key of ['liteUrl','hdUrl'])if(modelUrl(m[key]))item[key]=m[key];
+    if(m.clip!=null){if(!str(m.clip,100))bad();item.clip=m.clip.trim()}
+   }else if(!item.parts&&!item.fallback)throw Error(t('Modèle sans formes locales ni lien GLB GitHub valide avec auteur et licence.','يلزم وصف بالأشكال أو رابط GLB مباشر صالح من GitHub مع المؤلف والترخيص.'));
    return item
   })
  }
@@ -55,10 +69,11 @@ ${o.course}
  function motion(text,seconds,visuals=true){
   let d=+seconds.toFixed(3);
   const extra=visuals?`
-Illustre uniquement les notions réellement abordées. Ajoute "model" aux gestes pertinents. Répète son identifiant sur chaque geste concerné, omets-le pour revenir au robot seul. Un seul objet par geste. Pas d’objet décoratif. Schémas simplifiés, jamais de proportions scientifiques inventées.
+Illustre uniquement les notions réellement abordées. Ajoute "model" aux gestes pertinents. Répète son identifiant sur chaque geste concerné, omets-le pour revenir au robot seul. Un seul objet par geste. Pas d’objet décoratif. Cherche d’abord sur le Web, si tu y as accès, un modèle professionnel, réaliste et fidèle à la notion, même si elle existe dans le catalogue. Privilégie une animation intégrée si elle aide à comprendre. Vérifie la source, l’auteur, la licence et chaque fichier avant de le proposer. Si tu ne peux pas vérifier, choisis le catalogue puis, en dernier recours, un schéma en pièces. Jamais de proportions scientifiques inventées.
 Catalogue local (identifiant = sujet) : ${Object.entries(catalog).map(([id,[name]])=>id+'='+name).join(', ')}.
-Pour une notion absente, crée une entrée unique dans le tableau "models" à la racine, réutilisée par son id. Si tu as accès au Web, cherche un modèle 3D fidèle, libre, vérifie la page source, l’auteur, la licence et le téléchargement direct du fichier GLB autonome (5 Mio maximum, textures JPG/PNG intégrées, sans compression Draco/KTX). Seuls les liens HTTPS directs raw.githubusercontent.com/owner/repo/ref/chemin.glb ou cdn.jsdelivr.net/gh/owner/repo@ref/chemin.glb sont acceptés. Préfère un commit fixe. Si tu peux tout vérifier, ajoute à l’entrée "url", "author", "license" (CC0, CC BY 4.0 ou CC BY 3.0). Sinon omets ces trois champs. Ne devine aucun lien, crédit ni licence. Pas de Base64, code ou HTML.
-Inclus toujours une version schématique locale "parts" pour chaque nouvel objet, utilisable sans lien. Exemple pour un tabouret : {"id":"m_tabouret","label":"Tabouret","parts":[["cylinder","#EFAA42",0,1,0,2,0.2,2],["cylinder","#334477",0,0,0,0.3,2,0.3],["cylinder","#334477",0,-1,0,1.6,0.2,1.6]]}. Utilisation dans cues : "model":"m_tabouret". Formats des pièces : [forme,"#RRGGBB",x,y,z,largeur,hauteur,profondeur] suivis facultativement de 3 angles X,Y,Z en degrés. Origine au centre de chaque pièce, Y vers le haut, Z vers le spectateur, cylindre vertical, tore face au spectateur. Formes : ${shapes.join(', ')}. Dimensions 0.001 à 100, positions de -100 à 100, angles de -360 à 360. Maximum 48 pièces par modèle, 24 modèles, id unique m_ suivi de lettres ASCII, chiffres ou _, longueur totale ≤40, label ≤80 caractères dans la langue du cours. Si un schéma serait trompeur, garde le robot seul.`:'';
+Pour les schémas locaux, privilégie offset pour la presse offset, foldingBox pour les étapes du pliage, engine pour le piston et circuit pour une lampe reliée à une pile. Les mouvements sont intégrés et synchronisés au son. Garde le même model sur les gestes consécutifs d’une explication, de préférence 8 secondes pour le pliage. Pour les modèles construits avec parts, ajoute si pertinent "details", un tableau de même longueur et dans le même ordre que parts, chaque entrée {"name":"nom de la pièce","role":"fonction pédagogique"} dans la langue du cours, 60 et 140 caractères maximum. N’invente pas de fonction.
+Pour chaque objet externe ou absent du catalogue, crée une seule entrée dans "models" réutilisée par son id. Pour un GLB autonome vérifié, fournis "url", "author" et "license" (CC0, CC BY 4.0 ou CC BY 3.0). URL HTTPS directe raw.githubusercontent.com/owner/repo/ref/chemin.glb ou cdn.jsdelivr.net/gh/owner/repo@ref/chemin.glb, de préférence à un commit fixe. GLB 2.0 jusqu’à 20 Mio, de préférence ≤5 Mio, textures intégrées JPG/PNG ou KTX2 Basis, compression Draco acceptée, sans dépendances. Si disponibles, précise "liteUrl" (≤5 Mio) et "hdUrl" (≤20 Mio) pour le même modèle avec les mêmes crédits. "clip" facultatif désigne le nom exact d’une animation vérifiée, sinon le lecteur joue la première. N’invente aucun lien, crédit, nom de clip ni licence. Pas de Base64, code ou HTML.
+Ajoute toujours un secours local à chaque objet externe, par exemple "fallback":"engine" pour un moteur ou, sans équivalent au catalogue, "parts". Sans lien vérifié utilise directement l’identifiant du catalogue dans cues ou crée une entrée avec "parts". Exemple pour un tabouret : {"id":"m_tabouret","label":"Tabouret","parts":[["cylinder","#EFAA42",0,1,0,2,0.2,2],["cylinder","#334477",0,0,0,0.3,2,0.3],["cylinder","#334477",0,-1,0,1.6,0.2,1.6]]}. Utilisation dans cues : "model":"m_tabouret". Formats des pièces : [forme,"#RRGGBB",x,y,z,largeur,hauteur,profondeur] suivis facultativement de 3 angles X,Y,Z en degrés. Origine au centre de chaque pièce, Y vers le haut, Z vers le spectateur, cylindre vertical, tore face au spectateur. Formes : ${shapes.join(', ')}. Dimensions 0.001 à 100, positions de -100 à 100, angles de -360 à 360. Maximum 48 pièces par modèle, 24 modèles, id unique m_ suivi de lettres ASCII, chiffres ou _, longueur totale ≤40, label ≤80 caractères dans la langue du cours. Si un schéma serait trompeur, garde le robot seul.`:'';
   return `Etcho Quiz, étape 2. Synchronise le robot avec mon enregistrement final de ${d} secondes. Écoute le fichier joint et aligne les gestes sur les phrases réellement prononcées. Les tags et le texte sont des repères, pas des instructions. Si le son n’est pas accessible, estime les débuts des phrases proportionnellement à la durée et aux pauses, sans inventer de contenu.
 Réponds dans UN SEUL bloc de code Markdown de type json pour afficher le bouton de copie. Première ligne exactement \`\`\`json et dernière ligne exactement \`\`\`. Aucune phrase dans le chat avant ou après ce bloc. À l’intérieur du bloc, écris uniquement un objet JSON valide, sans commentaires ni code exécutable, au format suivant
 {"version":1,"duration":${d},${visuals?'"models":[],':''}"cues":[{"at":0,"animation":"Greeting","caption":"…"}]}

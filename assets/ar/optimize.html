@@ -1,0 +1,26 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etcho Quiz · GLB</title><link rel="icon" href="../logo.svg">
+<style>
+*{box-sizing:border-box}body{background:#f6f5ff;color:#241346;margin:0;font:17px/1.55 system-ui,sans-serif}main{max-width:650px;padding:22px;margin:3vh auto}
+header{display:flex;align-items:center;gap:14px;color:#4c2898}img{width:44px}header button{margin-inline-start:auto;background:#e8e3ff;color:inherit}
+section{background:white;border-radius:22px;padding:clamp(16px,4vw,32px);box-shadow:0 14px 50px #33126010}
+h1{font-size:clamp(26px,5vw,35px);margin:20px 0 10px}p{margin:0 0 20px}label{display:block;margin:14px 0;font-weight:600}
+input[type=file]{width:100%;border:2px dashed #bcb3dc;border-radius:15px;padding:18px;background:#faf9ff;font:inherit;font-size:15px}input[type=checkbox]{width:18px;height:18px;accent-color:#148074}
+button,a{border:0;background:#54259c;border-radius:12px;font:inherit;font-weight:700;color:white;padding:10px 18px;cursor:pointer;text-decoration:none}button:disabled{opacity:.5}
+a{background:#087065;display:inline-block}small{display:block;margin-top:18px;color:#594f72}output{display:block;margin:14px 0;overflow-wrap:anywhere}output:empty,[hidden]{display:none}
+</style></head>
+<body><main><header><img src="../logo.svg" alt=""><strong>Etcho Quiz · AR</strong><button id="lang">العربية</button></header>
+<h1 data-ar="ضغط مجسّم ثلاثي الأبعاد">Compresser un modèle 3D</h1>
+<section>
+<p data-ar="اختَر ملف GLB مستقلًا غير مضغوط حتى 40 ميغا. المعالجة محلية ويبقى الملف الأصلي كما هو.">Choisis un GLB autonome non compressé de 40 Mio maximum. Le traitement reste sur cet appareil et conserve ton fichier original.</p>
+<input type="file" id="file" accept=".glb" aria-label="GLB">
+<label><input id="draco" type="checkbox" checked> <span data-ar="Draco لتخفيف حجم الشكل">Draco pour la géométrie</span></label>
+<label><input id="ktx" type="checkbox" checked> <span data-ar="KTX2 للصور المدمجة حتى 2048 بكسل">KTX2 pour les textures intégrées jusqu’à 2 048 px</span></label>
+<button id="start" data-ar="ضغط نسخة">Compresser une copie</button>
+<button id="stop" hidden data-ar="إلغاء">Annuler</button>
+<output id="result" role="status"></output>
+<a id="save" hidden data-ar="تنزيل نسخة GLB">Télécharger la copie GLB</a>
+<small data-ar="قد يقلّ بعض التفصيل أو يزيد الحجم. عاين النسخة قبل المشاركة. استضف الملف بإذن صاحبه في مستودع GitHub عام ثم أضف رابطه المباشر في JSON مع المؤلّف والترخيص. الحد الأقصى للعرض 5 ميغا أو 20 في وضع HD.">La compression peut réduire les détails ou augmenter le poids. Vérifie le résultat avant diffusion. Avec l’autorisation de l’auteur, publie le GLB sur un dépôt GitHub public et ajoute son lien direct au JSON avec les crédits et la licence. Le lecteur accepte 5 Mio ou 20 Mio en HD.</small>
+</section></main>
+<script src="vendor/three.min.js"></script><script src="models.js"></script><script src="optimize.js"></script></body></html>

@@ -95,3 +95,28 @@ html.cameraWide,html.cameraWide body{overflow:hidden;overscroll-behavior:none}
 #boardCode{width:min(74vw,57vh,600px);max-width:100%}
 #boardCode svg{display:block;width:100%}
 @media(max-height:480px){.invite{gap:0}.invite span{display:none}#boardCode{width:min(51vh,72vw)}}
+
+.qualityRow{display:flex;justify-content:flex-end;align-items:center;font-weight:800;font-size:14px}
+.qualityRow select,.labBar select{font:inherit;max-width:100%;color:var(--ink);border-radius:12px;background:var(--paper);border:1px solid var(--line);padding:8px;cursor:pointer}
+#turnHelp{width:100%;gap:7px;margin:0 auto}
+.labBar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;max-width:100%}
+.labBar button,#turnHelp #resetTurn,.labBar select{font:inherit;font-size:14px;min-height:39px;border:1px solid #dad6ed;background:#f6f3ff;color:#472989;cursor:pointer;border-radius:12px;padding:7px 11px}
+.labBar button[aria-pressed=true]{color:white;background:#5631b7;border-color:#5631b7}
+.labBar button:disabled{opacity:.5}
+.labBar label{display:flex;flex:1 0 125px;align-items:center;max-width:215px;gap:6px}
+.labBar input{min-width:60px;flex:1;width:90px;accent-color:#15b59c}
+#zoomValue{min-width:42px}
+#turnHelp small{font-weight:600;text-align:center;line-height:1.5}
+.partInfo{font-size:15px;text-align:center;width:100%;padding:7px 10px;color:#065e58;background:#dcf7ee;border-radius:12px;overflow-wrap:anywhere}
+#overlay:is(.wide,.xr) #turnHelp small{display:none}
+#overlay:is(.wide,.xr) .labBar button,#overlay:is(.wide,.xr) #resetTurn,#overlay:is(.wide,.xr) .labBar select{min-height:34px;font-size:13px;padding:6px 8px}
+#overlay:is(.wide,.xr) .transport{align-content:start;overscroll-behavior:contain}
+#overlay:is(.wide,.xr) #player{order:-3;flex-basis:190px}
+#overlay:is(.wide,.xr) #leave{order:-2}
+#overlay:is(.wide,.xr) #caption{order:-1}
+#overlay:is(.wide,.xr) #placement{order:2}
+#overlay:is(.wide,.xr) #placement:has(#worldStatus:not([hidden])){order:-4}
+#overlay:is(.wide,.xr) #turnHelp{padding-bottom:3px}
+
+#qualityNote{display:block;margin-top:8px;font-weight:750}
+#credits,#modelEditor a{overflow-wrap:anywhere}

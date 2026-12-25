@@ -22,7 +22,7 @@
 
 ## Intégration et contrôle
 
-Le dossier assets/ar contient les deux modèles. Le fichier js/ar-library.js est partagé entre la page principale et le studio. Les tests et ce guide restent hors du site public. Le workflow existant copie déjà les ressources dans GitHub Pages à chaque mise à jour de main. Vérifier la version du dépôt avant de remplacer des fichiers modifiés en parallèle. Aucune modification des règles Firebase ou des identifiants.
+Le dossier assets/ar contient les deux modèles. Le fichier js/ar-library.js est partagé entre la page principale et le studio. Seuls les fichiers de assets/ar sont nécessaires pour cette mise à jour. Le workflow existant copie déjà les ressources dans GitHub Pages à chaque mise à jour de main. Vérifier la version du dépôt avant de remplacer des fichiers modifiés en parallèle. Aucune modification des règles Firebase ou des identifiants.
 
 Lancer `node --test tests/ar.test.cjs` avec Node 20 ou supérieur. Vérifier ensuite le transfert sur deux téléphones et les modes caméra en HTTPS. Le moteur utilise le temps du lecteur audio et l’amplitude du son pour la bouche. Les sous-titres suivent les gestes. Un exemple pour un enregistrement de 12 secondes suit.
 
@@ -30,7 +30,7 @@ Lancer `node --test tests/ar.test.cjs` avec Node 20 ou supérieur. Vérifier ens
 {"version":1,"duration":12,"cues":[{"at":0,"animation":"Greeting","caption":"Bonjour !"},{"at":3.2,"animation":"Explaining"},{"at":9,"animation":"Goodbye"}]}
 ```
 
-Le modèle contient les animations du robot Etcho. Les bibliothèques locales sont Three.js 0.170.0 avec OrbitControls et GLTFLoader, PeerJS 1.5.4 et qrcode-generator 1.4.4. Voir les licences dans `assets/ar/vendor/`. L’extraction de documents réutilise l’atelier IA existant et ses dépendances chargées à la demande.
+Le modèle contient les animations du robot Etcho. Les bibliothèques locales sont Three.js 0.170.0 avec OrbitControls, GLTFLoader, DRACOLoader et KTX2Loader, PeerJS 1.5.4 et qrcode-generator 1.4.4. Voir les licences dans `assets/ar/vendor/`. L’extraction de documents réutilise l’atelier IA existant et ses dépendances chargées à la demande.
 
 ## AR sans carte sur iPhone (8th Wall)
 
@@ -71,7 +71,20 @@ La compatibilité et la stabilité du suivi doivent être validées sur un appar
 {"id":"m_table","label":"طاولة","parts":[["box","#C88944",0,1,0,3,0.2,2],["cylinder","#444477",0,0,0,0.25,2,0.25],["cylinder","#444477",0,-1,0,1.4,0.12,1.4]]}
 ```
 
-إذا كان مساعد الذكاء الاصطناعي يتيح البحث على الإنترنت، يمكنه اقتراح رابط `url` لملف GLB مستقل من raw.githubusercontent.com أو cdn.jsdelivr.net/gh مع `author` و`license` من CC0 أو CC BY 3.0 أو CC BY 4.0. تحقّق بنفسك من المصدر والترخيص قبل المشاركة. تمرّ المعرّفات والأشكال والروابط مع الدرس. يُفعّل كل مشاهد التحميل الخارجي اختيارياً، ويمكن أن تعرف خدمة الملفات عنوان اتصاله. يقتصر التحميل على المشهد الحالي والتالي عند اقتراب موعده بأربع ثوان. الحد 5 ميبيبايت لكل ملف. يدعم العرض نماذج ثابتة بسيطة، دون مرفقات خارجية أو إضافات glTF، بصور مضمّنة JPEG أو PNG حتى 2048 بكسل لكل ضلع. عند تعذّر التحميل يُستخدم الوصف المحلّي إن وُجد أو يستمر الروبوت وحده.
+## مجسّمات الإنترنت وجودة العرض
+
+تطلب التعليمة الثانية من المساعد البحث أولاً عن ملف GLB واقعي ومناسب للدرس والتحقّق من رابطه وترخيصه. عند تعذّر التحقّق يمكنه استخدام المكتبة أو إنشاء رسم من قطع. راجع الدقة والحقوق بنفسك قبل عرض الدرس. لا يضمن الموقع جودة المصدر أو صحّة الوصف الذي يقترحه المساعد.
+
+- ضع في تعريف المجسّم حقول `url` و`author` و`license`، واختر CC0 أو CC BY 3.0 أو CC BY 4.0 بحسب الترخيص الفعلي. يُقبل رابط HTTPS مباشر ينتهي بـ `.glb` من raw.githubusercontent.com أو cdn.jsdelivr.net/gh. يفضّل رابط ثابت لإصدار محدد. لا تستخدم رابط صفحة العرض أو روابط مؤقتة. تمرّ الروابط مع الدرس دون إدراج الملفات في JSON.
+- أضف `liteUrl` و`hdUrl` إذا توفّرت نسختان بنفس المصدر والترخيص. أضف معرّفاً محلياً مثل `"fallback":"engine"` أو حقل `parts` للعرض دون اتصال بالمصدر. عند فشل التحميل يستمر الروبوت مع البديل المحلي إن وُجد.
+- يفعّل كل مشاهد «تحميل النماذج الخارجية عند الحاجة» بنفسه. قد يظهر عنوان اتصاله لمضيف الملف. يُحمّل المشغّل المجسّم الحالي والتالي عند اقتراب موعده بأربع ثوان. وقت الانتظار يعتمد على الصبيب. لا يحتاج الموقع إلى قاعدة بيانات للمجسّمات.
+- تفضّل «اقتصادية» النسخة الخفيفة بحدّ 5 ميبيبايت للملف. تفضّل «عالية HD» النسخة العالية بحدّ 20 ميبيبايت. يفحص الوضع التلقائي مؤشرات الشبكة والذاكرة والمعالج التي يتيحها المتصفح، ويختار حدّ 5 عند غيابها. إذا توفّر ملف واحد فقط فلن يُنشئ المشغّل نسخة أكثر تفصيلاً منه.
+- يدعم المشغّل GLB 2.0 مستقلّاً بمثلثات وصور PNG أو JPEG أو KTX2 Basis مضمّنة، ويدعم ضغط Draco. لا تُقبل الموارد الخارجية داخل الملف. قد تُرفض الملفات المعقدة حتى إن كان حجمها صغيراً، مثل ملف يتجاوز 400 ألف مثلث في HD أو 150 ألفاً في الوضع الاقتصادي. أقصى ضلع للصورة 4096 بكسل في HD و2048 في الوضع الاقتصادي.
+- إذا احتوى الملف على حركة مدمجة، يعمل المقطع المحدد بحقل `clip` أو أول مقطع صالح، ويتكرّر حسب توقيت الصوت. يمكن تجميده. يبقى تفكيك القطع معطلاً للمجسّمات ذات الحركة المدمجة أو الهيكل العظمي كي لا تنفصل المفاصل. لا يضيف الضغط حركة لملف ثابت.
+
+### تحضير ملفك قبل نشره
+
+افتح مكتبة المجسّمات في الخطوة الثالثة ثم رابط ضغط GLB. يُفضّل الحاسوب للملفات الكبيرة. تختار أداة الضغط ملفاً محلياً غير مضغوط حتى 40 ميبيبايت، وتشغّل Draco للشكل وKTX2 للصور حسب اختيارك، وتتيح تنزيل نسخة جديدة إذا كانت مناسبة للمشغّل. تُصغّر الصور إلى 2048 بكسل كحدّ أقصى عند تفعيل KTX2. قارن الحجم والمظهر قبل نشر النسخة، فقد يزيد الحجم في بعض الملفات. لا ترفع الأداة الملفات إلى أي موقع. استضف الناتج بنفسك إن كان لديك إذن النشر، ثم أدرج الرابط والاعتمادات في الدرس واذكر التعديلات عند الاقتضاء.
 
 ## التدوير وملء الشاشة
 
@@ -79,3 +92,21 @@ La compatibilité et la stabilité du suivi doivent être validées sur un appar
 - في «كاميرا حرة»، اسحب من خارج المجسّم لتحريك الروبوت. في عرض 3D، اسحب من خارجه لتغيير زاوية المشهد.
 - بعد تشغيل الكاميرا اختر «ملء الشاشة»، ثم «إخفاء التحكّم» لإخلاء مساحة أكبر. اضغط «تصغير» للرجوع دون قطع الصوت. إذا تعذّر ملء شاشة الجهاز يستعمل العرض كامل مساحة صفحة المتصفح، وقد تبقى أشرطة المتصفح ظاهرة. وضع WebXR الغامر يشغل الشاشة مباشرة.
 - تطلب التعليمة الثانية كتلة كود JSON واحدة. يقبل الموقع زر النسخ أو لصق الكتلة مع علاماتها.
+
+## استكشاف المجسّمات والحركة
+
+تضم المكتبة الآن 61 رسماً ثلاثي الأبعاد. جرّب من صفحة المكتبة آلة الطباعة بالأوفست، طيّ العلبة، المكبس أو الدارة الكهربائية. اعرض الآلية في المكتبة لمشاهدتها قبل تركيب الدرس. الحركات والأبعاد والألوان تقريبية لأغراض الشرح.
+
+- حدّد «عالية HD» لرفع دقّة العرض في المشغّل، أو «اقتصادية» للأجهزة الأبطأ. الوضع التلقائي هو الافتراضي. تحدد جلسة WebXR الغامرة دقّة العرض الخاصة بها.
+- اسحب لتدوير المجسّم أو ابدأ بإصبع فوقه وأضف الثاني للتكبير والتصغير. يتيح شريط التكبير تغيير الحجم بين 40% و300%.
+- اختر «تحريك المكان» واسحب المجسّم مستقلاً عن الروبوت. اضغط الزر ثانية للعودة إلى التدوير. «المجسّم وحده» يخفي الروبوت ويضع المجسّم في الوسط ويستمر الصوت. تعيد «إعادة الضبط» الوضع الأصلي.
+- في 52 مجسّماً متعدد الأجزاء، يُظهر زر «تفكيك» المكوّنات منفصلة ويثبّت الحركة حتى تضغط «تجميع». اضغط على الجزء أو اختره من القائمة. في 22 مجسّماً يوجد شرح خاص للأجزاء، وفي بقية التركيبات تظهر أرقام الأجزاء.
+- تتبع 22 حركة محلية توقيت الشرح. يوقف «تجميد الحركة» حركة الآلية مستقلة عن الصوت. عند تكرار معرّف المجسّم في إشارتين متتاليتين تستمر الحركة. إذا حذفت المعرّف من الإشارة التالية، يعود الروبوت وحده.
+
+مثال صالح لتسجيل من 16 ثانية
+
+```json
+{"version":1,"duration":16,"cues":[{"at":0,"animation":"Pointing","model":"offset"},{"at":4,"animation":"Explaining","model":"offset"},{"at":8,"animation":"Pointing","model":"foldingBox"},{"at":12,"animation":"Explaining","model":"foldingBox"}]}
+```
+
+يمكن للمجسّمات المحلية التي ينشئها الذكاء الاصطناعي تحديد مصفوفة اختيارية `details` مع `parts`. تتبع ترتيب القطع نفسه، ولكل قطعة `name` حتى 60 حرفاً و`role` حتى 140 حرفاً. تحقّق من الشرح ومطابقته للدرس. لا تنتقل هذه الأسماء تلقائياً إلى أجسام GLB الخارجية التي قد تختلف بنيتها.
