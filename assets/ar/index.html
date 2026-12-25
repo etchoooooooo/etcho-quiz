@@ -46,14 +46,25 @@
 <label class="drop"><input id="audioFile" type="file" hidden accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.webm"><b data-ar="اختر ملف الصوت النهائي">Choisir l’audio final</b><small data-ar="يفضّل MP3 · حتى 50 ميغابايت">MP3 conseillé · 50 Mo max.</small></label>
 <div id="ainfo" class="as-meta" dir="auto"></div>
 <div id="listen"></div>
+<a href="gallery.html" id="gallery" target="_blank" rel="noopener" class="saved-next" data-ar="استكشف مكتبة المجسّمات الثلاثية الأبعاد ↗">Explorer la bibliothèque 3D ↗</a>
+<label class="visualOpt"><input id="withModels" type="checkbox" checked><span data-ar="أضف مجسّمات تعليمية متزامنة مع الصوت في التعليمة الثانية">Inclure des objets 3D synchronisés dans la consigne 2</span></label>
 <div class="as-actions"><button class="btn" id="copy2" data-ar="نسخ تعليمة الحركات">Copier la consigne 2</button><button class="btn ghost" data-step="3" data-ar="عندي الكود">J’ai déjà le code</button></div>
 </section>
 <section class="card as-sec" id="step3" hidden>
 <h3 data-ar="توقيت حركات الروبوت">Synchronisation des gestes</h3>
-<p data-ar="أرسل التعليمة الثانية إلى الذكاء الاصطناعي مع ملف الصوت نفسه. النص والمدة مضمّنان في التعليمة. إذا تعذر تحليل الصوت يكون التوقيت تقريبياً. الصق JSON فقط.">Envoie la deuxième consigne à l’IA avec le même fichier audio. Le texte et la durée sont inclus. Sans analyse de l’audio, le minutage reste approximatif. Colle le JSON reçu.</p>
+<p data-ar="أرسل التعليمة الثانية إلى الذكاء الاصطناعي مع ملف الصوت نفسه. النص والمدة مضمّنان في التعليمة. إذا تعذر تحليل الصوت يكون التوقيت تقريبياً. انسخ محتوى خانة الكود والصقه هنا.">Envoie la deuxième consigne à l’IA avec le même fichier audio. Le texte et la durée sont inclus. Sans analyse de l’audio, le minutage reste approximatif. Copie le contenu du bloc de code et colle-le ici.</p>
 <div class="ailinks"></div>
 <textarea id="json" class="as-ta" dir="ltr" spellcheck="false" aria-label="JSON" placeholder='{"version":1,"duration":60,"cues":[{"at":0,"animation":"Greeting"}]}'></textarea>
 <div class="as-actions"><label class="btn ghost"><input type="file" id="jsonFile" accept=".json,.txt" hidden><span data-ar="استيراد JSON">Importer un JSON</span></label><button class="btn ghost" id="sample" data-ar="اقتراح توقيت تجريبي">Proposer un minutage de test</button></div>
+<details id="modelEditor">
+<summary data-ar="مكتبة المجسّمات · اختر مجسّماً لكل مقطع">Bibliothèque 3D · illustrer un passage</summary>
+<p data-ar="ألصق الكود أولاً ثم اختر المقطع والمجسّم. تتوفر 57 رسمة مبسّطة، ويمكن للذكاء الاصطناعي إضافة أشكال أخرى. اعرض المعاينة للتأكد من الدقة.">Colle le JSON, puis sélectionne un passage et un objet. L’IA peut compléter les 57 schémas. Vérifie leur pertinence dans l’aperçu.</p>
+<div class="modelFields">
+<label><span data-ar="المقطع">Passage</span><select id="modelCue" dir="auto"></select></label>
+<label><span data-ar="المجسّم">Objet 3D</span><select id="modelChoice"></select></label>
+<button type="button" id="applyModel" class="btn ghost" data-ar="تطبيق">Appliquer</button></div>
+<div id="modelMsg" role="status"></div>
+</details>
 <div class="as-actions"><button class="btn teal" id="test" data-ar="تحقّق وعاين">Vérifier et prévisualiser</button><button class="btn" id="save3" data-ar="حفظ الدرس">Enregistrer le cours</button><button class="btn ghost" id="ready" data-ar="إنشاء رمز QR">Créer le QR code</button></div>
 </section>
 <section id="step4" hidden class="card as-sec">
@@ -64,7 +75,7 @@
 <p data-ar="حمّل التسجيل في الخطوة الثانية وأضف كود الحركات في الثالثة. أبقِ الصفحة مفتوحة أثناء التحميل. أي شخص عنده الرابط يمكنه الحصول على التسجيل والعنوان والتوقيت دون نص الدرس الأصلي.">Charge l’audio à l’étape 2 et le JSON à l’étape 3. Garde cet onglet ouvert pendant le transfert. Toute personne avec le lien peut recevoir le titre, l’audio et les gestes, sans le cours source.</p>
 <div class="as-actions"><button id="share" class="btn" data-ar="إنشاء رمز QR">Créer le QR code</button><button id="check" class="btn ghost" data-ar="معاينة هنا">Voir ici</button><button id="stop" class="btn ghost" hidden data-ar="إيقاف المشاركة">Fermer le partage</button></div>
 <div id="shareInfo" role="status"></div>
-<div id="shared" hidden><div id="qr"></div><div><b data-ar="امسح بالهاتف لفتح الدرس">Scanne pour ouvrir le cours</b><p id="people"></p><input readonly dir="ltr" id="url" aria-label="URL"><div class="as-actions"><button id="openBoard" class="btn" data-ar="عرض الكادر وQR">Cadre + QR</button><button id="link" class="btn teal" data-ar="نسخ الرابط">Copier le lien</button><a href="card.html" target="_blank" rel="noopener" class="btn ghost" data-ar="بطاقة الواقع المعزز">Carte AR</a></div></div></div>
+<div id="shared" hidden><div id="qr"></div><div><b data-ar="امسح بالهاتف لفتح الدرس">Scanne pour ouvrir le cours</b><p id="people"></p><input readonly dir="ltr" id="url" aria-label="URL"><div class="as-actions"><button id="openBoard" class="btn" data-ar="تكبير رمز QR">Agrandir le QR</button><button id="link" class="btn teal" data-ar="نسخ الرابط">Copier le lien</button></div></div></div>
 </section>
 <details id="fallback" hidden><summary data-ar="انسخ النص يدوياً">Copier manuellement</summary><textarea class="as-ta" readonly id="manual" dir="auto"></textarea></details>
 </div>
@@ -72,24 +83,21 @@
 <div id="notice" hidden role="status"></div>
 <section class="card as-sec" id="viewer" hidden>
 <h3 id="lessonTitle" dir="auto"></h3>
-<div id="boardWelcome" hidden><p data-ar="افتح الكاميرا بدون بطاقة على الآيفون، أو استخدم الكادر المطبوع.">Ouvre la caméra sans carte sur iPhone ou utilise le cadre imprimé.</p><button class="btn teal" id="seeBoard" disabled data-ar="الروبوت الطائر في الكادر">Voir le robot volant</button> <button class="btn" id="boardWorld" disabled data-ar="روبوت طائر بدون بطاقة">Robot volant sans carte (iPhone)</button></div><div id="modes" class="as-actions">
+<div id="modes" class="as-actions">
 <button class="btn ghost" id="table" data-ar="فوق الطاولة">Sur la table</button>
 <button class="btn ghost" id="surface" data-ar="أي سطح">Toute surface</button>
 <button class="btn ghost" id="world" data-ar="واقع معزز بدون بطاقة · آيفون">AR sans carte · iPhone</button>
-<button class="btn ghost" id="mark" data-ar="بالبطاقة">Avec la carte</button>
 <button class="btn ghost" id="free" data-ar="كاميرا حرة">Caméra libre</button>
 <button class="btn ghost" id="flat" data-ar="عرض 3D">Vue 3D</button></div>
-<div id="cardOptions" hidden>
- <label><input type="radio" name="pose" id="deskPose" checked><span data-ar="الطاولة">Table</span></label>
- <label><input type="radio" name="pose" id="wallPose"><span data-ar="الكادر أو الصبورة">Cadre ou tableau</span></label>
- <a href="card.html" target="_blank" rel="noopener" data-ar="عرض البطاقة ↗">Ouvrir la carte ↗</a>
- <label id="coverOption" hidden><input type="checkbox" id="hideMarker"><span data-ar="إخفاء علامة التتبع بالأبيض">Masquer le repère en blanc</span></label>
-</div>
+<div id="modelPanel" hidden>
+<label class="visualOpt"><input id="onlineModels" type="checkbox"><span data-ar="تحميل النماذج الخارجية عند الحاجة">Charger les modèles externes à la demande</span></label>
+<details><summary data-ar="المصادر والخصوصية">Sources et confidentialité</summary>
+<p data-ar="تبقى الرسوم المحلية متاحة دون تنزيل. عند التفعيل يتّصل جهازك بـ GitHub أو jsDelivr ويظهر عنوان IP لهذه الخدمة. الحد 5 ميغابايت لكل ملف. تحقّق من التراخيص التي اقترحها الذكاء الاصطناعي قبل المشاركة.">Les schémas locaux restent disponibles. Activer le téléchargement transmet ton adresse IP à GitHub ou jsDelivr. Limite de 5 Mio par fichier. Vérifie les licences proposées par l’IA avant de partager.</p><ul id="credits"></ul></details></div>
 <p id="hint" role="status"></p>
 <div id="overlay"><div class="stage" id="stage"><video autoplay playsinline muted id="camera" hidden></video>
-<div id="cover" hidden aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><polygon id="mask" fill="#fff"/></svg></div>
+<div class="camTools"><button id="expandCamera" hidden type="button"></button><button id="panelToggle" type="button" hidden aria-controls="transport"></button></div>
 <canvas id="worldFeed" hidden aria-hidden="true"></canvas><canvas id="scene"></canvas><div id="worldAim" hidden aria-hidden="true">⊕</div><button id="place" hidden class="btn" data-ar="ثبّت الروبوت هنا">Placer ici</button></div>
-<div class="transport">
+<div class="transport" id="transport">
  <div id="placement" hidden>
   <label><span data-ar="الحجم">Taille</span><input id="robotSize" type="range" min="40" max="250" step="5" value="100" dir="ltr"><output for="robotSize" id="sizeText" dir="ltr">100%</output></label>
   <label id="worldModelRow" hidden><span data-ar="الروبوت">Robot</span><select id="worldModel"><option value="flight" data-ar="طائر">Volant</option><option value="desk" data-ar="عادي">Classique</option></select></label>
@@ -97,15 +105,12 @@
   <label id="depthRow" hidden><input id="distance" type="range" dir="ltr" min="0.5" max="6" step="0.1" value="1.5" aria-label="Distance en mètres"><output for="distance" id="depthText" dir="ltr">1.5 m</output></label>
   <span id="worldStatus" hidden role="status"></span><button id="reposition" class="btn ghost" hidden data-ar="تغيير المكان">Replacer</button>
  </div>
- <div id="caption" dir="auto"></div><div id="player"></div><button class="btn ghost" id="leave" hidden data-ar="خروج">Quitter</button></div></div>
+ <div id="objectLabel" dir="auto" hidden></div>
+ <div id="turnHelp" hidden><span data-ar="اسحب المجسّم لتدويره">Glisse sur l’objet pour le tourner</span><button id="resetTurn" type="button" data-ar="↺ إعادة الاتجاه">↺ Réinitialiser</button></div><div id="caption" dir="auto"></div><div id="player"></div><button class="btn ghost" id="leave" hidden data-ar="خروج">Quitter</button></div></div>
 <details><summary data-ar="كيف أضع الروبوت على الصبورة أو على سطح مائل؟">Comment viser un tableau ou une surface inclinée ?</summary>
 <p data-ar="اختر «أي سطح» وحرّك الهاتف ببطء. وجّه الدائرة نحو المكان المطلوب واضغط على التثبيت. يبقى الروبوت واقفاً. إذا لم تظهر الدائرة فعِّل تحديد المسافة يدوياً، واضبط البعد التقريبي. «فوق الطاولة» يختار الأسطح الأفقية فقط.">Choisis « Toute surface », déplace lentement le téléphone et vise le point souhaité avec le cercle. Confirme pour placer le robot debout. Si le cercle ne s’affiche pas, coche « Distance manuelle » et estime la distance. « Sur la table » privilégie les surfaces horizontales.</p>
 <p data-ar="على الآيفون اختر واقع معزز بدون بطاقة. اسمح بالكاميرا والحركة، حرّك الهاتف ببطء حتى يصبح التتبع جاهزاً، وجّه المؤشر نحو المكان، اضبط البعد وثبّت الروبوت. يحتاج التتبع إلى تفاصيل في المشهد؛ الصبورة البيضاء الفارغة وحدها قد لا تكفي.">Sur iPhone, choisis « AR sans carte ». Autorise caméra et mouvement, balaie lentement une scène texturée, vise le point, règle la distance puis place le robot. Le suivi peut être limité devant un tableau blanc uni.</p>
-<p data-ar="إذا لم يتوفر WebXR، اختر «كاميرا حرة» ثم المس الصورة أو اسحب الروبوت. يبقى في موضعه على الشاشة عند تحريك الهاتف. للتثبيت في المكان استعمل الواقع المعزز بدون بطاقة أو البطاقة.">Sans WebXR, sélectionne « Caméra libre », touche l’image ou déplace le robot au doigt. Il reste à cet endroit de l’écran quand le téléphone bouge. Pour suivre un point réel, utilise « AR sans carte » ou la carte.</p></details>
-<details><summary data-ar="كيف أستعمل البطاقة؟">Comment utiliser la carte ?</summary>
-<p data-ar="رمز QR يفتح الدرس. البطاقة أدناه علامة منفصلة تتبعها الكاميرا. اطبعها أو اعرضها على شاشة أخرى. ضعها على الطاولة والسهم نحوك وصوّرها بزاوية مائلة، أو علّقها على الصبورة والسهم نحو الأسفل. اختر «بالبطاقة» ثم اتجاهها. للكادر والروبوت الطائر اعرض «الكادر وQR» من جهاز المرسل.">Le QR ouvre le cours. La carte ci-dessous est un repère distinct suivi par la caméra. Imprime-la ou affiche-la sur un deuxième écran. Sur la table, tourne la flèche vers toi et filme de biais. Au tableau, oriente la flèche vers le bas. Sélectionne « Avec la carte » puis son orientation. Pour le robot volant, ouvre « Cadre + QR » sur l’écran de partage.</p>
-<p data-ar="اسمح بالكاميرا وأظهر المربع كاملاً مع الحافة البيضاء. اضغط على تشغيل عند ظهور الروبوت. إذا اختفت البطاقة يتوقف الشرح مؤقتاً. أعدها إلى الإطار للمتابعة.">Autorise la caméra et cadre tout le carré avec son bord blanc. Lance la lecture quand le robot apparaît. Si la carte sort du cadre, le cours se met en pause. Recadre-la pour reprendre.</p>
-<a class="btn ghost" href="card.html" target="_blank" rel="noopener" data-ar="عرض أو طباعة البطاقة">Afficher ou imprimer la carte</a></details>
+<p data-ar="إذا لم يتوفر WebXR، اختر «كاميرا حرة» ثم المس الصورة أو اسحب الروبوت. يبقى في موضعه على الشاشة عند تحريك الهاتف. للتثبيت في المكان استعمل التثبيت المكاني.">Sans WebXR, sélectionne « Caméra libre », touche l’image ou déplace le robot au doigt. Il reste à cet endroit de l’écran quand le téléphone bouge. Pour suivre un point réel, utilise « AR sans carte » ou la carte.</p></details>
 <details><summary data-ar="جدول الحركات">Voir les repères</summary><div id="timeline"></div></details>
 </section>
 </main>
@@ -114,13 +119,8 @@
  <div class="castWrap">
  <div class="castHead"><strong dir="auto" id="boardTitle"></strong><button id="closeBoard" class="btn ghost" data-ar="رجوع">Retour</button></div>
  <div class="pair">
-  <div class="target">
-   <b data-ar="٢ · وجّه الكاميرا هنا">2 · Vise ce cadre</b>
-   <img src="card.svg" alt="Etcho AR">
-   <span data-ar="خلّي المربع كامل باين">Garde tout le carré visible</span>
-  </div>
   <div class="invite">
-   <b data-ar="١ · امسح الرمز">1 · Scanne le QR</b>
+   <b data-ar="امسح الرمز">Scanne le QR</b>
    <div id="boardCode"></div>
    <span data-ar="افتح الدرس واسمح بالكاميرا">Ouvre le cours et autorise la caméra</span>
   </div>

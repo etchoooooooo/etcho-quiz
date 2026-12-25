@@ -1,4 +1,4 @@
-/* Same animation clock in the 3D, WebXR and camera + printed card views. */
+/* Same animation clock in the 3D, WebXR and camera views. */
 const EtchoRobot=(()=>{
  const $=id=>document.getElementById(id);
  async function mount(rec,plan,t,lib){
@@ -7,7 +7,8 @@ const EtchoRobot=(()=>{
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.005,50);
   const base=new T.Group(),bot=gltf.scene,body=new T.Group();
-  scene.add(base);base.add(body);body.add(bot);
+  const presenter=new T.Group();
+  scene.add(base);base.add(body);body.add(presenter);presenter.add(bot);
   const controls=new T.OrbitControls(camera,canvas);
   controls.enablePan=false;controls.minDistance=.4;controls.maxDistance=3;
   const hemi=new T.HemisphereLight(0xfffaf5,0xb8c3dc,1.85),sun=new T.DirectionalLight(0xfff3dd,2.15),rim=new T.DirectionalLight(0xbde7ff,1.45);
@@ -37,7 +38,7 @@ const EtchoRobot=(()=>{
   let current=original,flying=null,loading=null,wantsFlight=false;
   function swap(next){
    if(current===next)return;
-   body.remove(current.root);current=next;body.add(next.root);
+   presenter.remove(current.root);current=next;presenter.add(next.root);
    for(const a of Object.values(next.actions))a.weight=0;
    prev=-1;dirty=true;
   }
@@ -55,7 +56,7 @@ const EtchoRobot=(()=>{
     if(live&&wantsFlight)hint('Modèle volant indisponible. Affichage du robot classique.','تعذر تحميل النفّاثات. سيظهر الروبوت العادي.')
    })
   }
-  let live=true,mode='flat',session=null,source=null,space=null,stream=null,tracker=null;
+  let live=true,mode='flat',session=null,source=null,space=null,stream=null;
   let dirty=true,shown=-1,lastIndex=-1,prev=-1,energy=0,stamp=0,epoch=0;
   let stopWorld=null,worldXR=null,worldReady=false,worldTracking=false,worldPhase='',worldResume=false,worldTimer=null;
   const worldPosition=new T.Vector3(),worldRay=new T.Vector3();
@@ -66,6 +67,8 @@ const EtchoRobot=(()=>{
    $('worldFeed').hidden=true;$('worldAim').hidden=true;$('worldStatus').hidden=true;
    $('worldModelRow').hidden=true;$('overlay').classList.remove('world');
   }
+  const needsModels=cues.some(q=>q.model);
+  const aids=needsModels&&typeof EtchoModels!=='undefined'?EtchoModels.mount(body,presenter,plan,t,()=>{dirty=true}):null;
   let refreshHint=()=>{};
   function hint(fr,arabic){refreshHint=()=>$('hint').textContent=t(fr,arabic);refreshHint()}
   function playback(){
@@ -78,6 +81,10 @@ const EtchoRobot=(()=>{
    let lo=0,hi=cues.length;
    while(lo<hi){const mid=(lo+hi)>>1;if(cues[mid].at<=time)lo=mid+1;else hi=mid}
    const i=Math.max(0,lo-1),cue=cues[i],elapsed=time-cue.at;
+   if(aids){
+    const next=cues[i+1];
+    aids.sync(audio.ended?null:cue.model,!audio.paused&&next&&next.at-time<=4?next.model:null)
+   }
    if(i!==lastIndex||audio.ended||time<shown){
     $('caption').textContent=audio.ended?'':cue.caption;
     $('timeline').children[lastIndex]?.classList.remove('active');
@@ -135,8 +142,7 @@ const EtchoRobot=(()=>{
   }
   const observer=new ResizeObserver(resize);observer.observe(stage);
   function stopCamera(){
-   $('cover').hidden=true;
-   stream?.getTracks().forEach(tr=>tr.stop());stream=null;video.srcObject=null;video.hidden=true;tracker=null;
+   stream?.getTracks().forEach(tr=>tr.stop());stream=null;video.srcObject=null;video.hidden=true;
   }
   const selected=id=>{
    for(const b of $('modes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.id===id))
@@ -144,18 +150,14 @@ const EtchoRobot=(()=>{
   const eye=new T.Matrix4(),target=new T.Matrix4();
   const offset=new T.Matrix4(),faceCamera=new T.Matrix4().makeRotationX(Math.PI/2);
   let anySurface=false,placed=false,drag=null;
-  const screenPoint={x:.5,y:.54};
+  const screenPoint={x:.5,y:.54,moved:false};
   function layout(){
    const scale=Number($('robotSize').value)/100;
    $('sizeText').textContent=Math.round(scale*100)+'%';
    $('depthText').textContent=Number($('distance').value).toFixed(1)+' m';
-   const wall=mode==='card'&&$('wallPose').checked;
    const vertical=mode==='xr'&&placed&&anySurface&&Math.abs(target.elements[5])<.55;
-   if(!wall)$('cover').hidden=true;
    const air=mode==='world'&&$('worldModel').value==='flight';
-   $('coverOption').hidden=!wall;
-   if(wall&&!$('hideMarker').checked)$('cover').hidden=true;
-   selectModel(wall||vertical||air);
+   selectModel(vertical||air);
    body.position.set(0,0,0);
    if(mode==='xr'){
     const height=(anySurface ? .45 : .25)*scale;
@@ -165,11 +167,6 @@ const EtchoRobot=(()=>{
      body.position.y=vertical?-height*.57:0;
      body.position.z=vertical?height*.16:0;
     }
-   }else if(mode==='card'){
-    const height=.22*scale;
-    body.rotation.x=wall?0:Math.PI/2;
-    body.scale.setScalar(height/.60);
-    if(wall)body.position.set(0,-height*.57,height*.08);
    }else if(mode==='world'){
     const height=(air?.62:.34)*scale;
     body.rotation.set(0,0,0);
@@ -179,33 +176,113 @@ const EtchoRobot=(()=>{
    }else if(mode==='free'){
     // Project the dragged screen position onto a plane one unit from the lens.
     const h=2*Math.tan(camera.fov*Math.PI/360);
-    const height=h*.5*Math.min(1,camera.aspect)*scale;
-    base.position.set((screenPoint.x-.5)*h*camera.aspect,(.5-screenPoint.y)*h-height/2,-1);
+    const height=h*(expanded ? .65 : .5)*Math.min(1,camera.aspect)*scale;
+    const y=expanded&&!screenPoint.moved&&camera.aspect<1 ? .405 : screenPoint.y;
+    base.position.set((screenPoint.x-.5)*h*camera.aspect,(.5-y)*h-height/2,-1);
     body.scale.setScalar(height/.60)
    }
    dirty=true
   }
-  function cardHint(){
-   if(base.visible)hint('Carte reconnue. Appuie sur lecture.','تم التعرف على البطاقة. اضغط على تشغيل.');
-   else if($('wallPose').checked)hint('Cadre la carte de face, flèche vers le bas.','صوّر البطاقة من الأمام والسهم نحو الأسفل.');
-   else hint('Filme la carte de biais, flèche vers toi.','صوّر البطاقة بزاوية مائلة والسهم نحوك.')
+  // Drag on the teaching object before OrbitControls or free positioning sees
+  // the pointer. Use its projected bounds so thin parts and rings are grabbable.
+  const overlay=$('overlay'),expand=$('expandCamera'),resetTurn=$('resetTurn'),panel=$('panelToggle');
+  let turning=null,expanded=false;
+  const events=new AbortController();
+  function listen(el,name,f,capture=false){el.addEventListener(name,f,{capture,signal:events.signal})}
+  function eyeCamera(){
+   return mode==='xr'&&renderer.xr.isPresenting?renderer.xr.getCamera().cameras[0]||camera:camera
   }
+  function hitsObject(e,anchor){
+   const box=new T.Box3().setFromObject(anchor),r=stage.getBoundingClientRect();
+   if(box.isEmpty()||!r.width||!r.height)return false;
+   const cam=eyeCamera(),v=new T.Vector3();
+   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+   for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+    v.set(x,y,z).project(cam);
+    if(v.z>1||v.z< -1)continue;
+    const px=r.left+(1+v.x)*r.width/2,py=r.top+(1-v.y)*r.height/2;
+    x0=Math.min(px,x0);x1=Math.max(px,x1);y0=Math.min(py,y0);y1=Math.max(py,y1)
+   }
+   const pad=e.pointerType==='mouse'?3:13;
+   return e.clientX>=x0-pad&&e.clientX<=x1+pad&&e.clientY>=y0-pad&&e.clientY<=y1+pad
+  }
+  function endTurn(e){
+   if(!turning||(e&&e.pointerId!==turning.id))return;
+   const id=turning.id;turning=null;stage.classList.remove('turning');
+   if(stage.hasPointerCapture(id))stage.releasePointerCapture(id)
+  }
+  listen(stage,'pointerdown',e=>{
+   const anchor=aids?.anchor;
+   if(e.target.closest('button'))return;
+   if(turning||drag!==null){e.stopPropagation();return}
+   if(!e.isPrimary||e.button!==0)return;
+   const turn=anchor?.children.length&&base.visible&&hitsObject(e,anchor);
+   if(!turn&&mode!=='free')return;
+   e.preventDefault();e.stopPropagation();stage.setPointerCapture(e.pointerId);
+   if(!turn){drag=e.pointerId;moveRobot(e);return}
+   turning={id:e.pointerId,x:e.clientX,y:e.clientY,item:anchor.children[0]};
+   stage.classList.add('turning')
+  },true);
+  listen(stage,'pointermove',e=>{
+   if(drag===e.pointerId){e.stopPropagation();moveRobot(e);return}
+   if(!turning||e.pointerId!==turning.id)return;
+   e.preventDefault();e.stopPropagation();
+   const anchor=aids.anchor;
+   if(!base.visible||turning.item!==anchor.children[0]){endTurn();return}
+   const dx=e.clientX-turning.x,dy=e.clientY-turning.y;
+   turning.x=e.clientX;turning.y=e.clientY;
+   const delta=Math.hypot(dx,dy);if(!delta)return;
+   // Convert screen-relative axes into the tracked parent's coordinates.
+   const axis=new T.Vector3(dy,dx,0).normalize()
+    .applyQuaternion(eyeCamera().getWorldQuaternion(new T.Quaternion()))
+    .applyQuaternion(body.getWorldQuaternion(new T.Quaternion()).invert());
+   anchor.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,delta*.014)).normalize();
+   dirty=true
+  },true);
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(stage,name,e=>{if(drag===e.pointerId)drag=null;endTurn(e)},true);
+  resetTurn.onclick=()=>{endTurn();aids?.anchor.quaternion.identity();dirty=true};
+  function cameraText(){
+   expand.textContent=expanded?t('⤡ Réduire','⤡ تصغير'):t('⛶ Plein écran','⛶ ملء الشاشة');
+   expand.setAttribute('aria-pressed',String(expanded));
+   const collapsed=overlay.classList.contains('compact');
+   panel.textContent=collapsed?t('Afficher les commandes','إظهار التحكّم'):t('Masquer les commandes','إخفاء التحكّم');
+   panel.setAttribute('aria-expanded',String(!collapsed))
+  }
+  function fullMode(on){
+   endTurn();expanded=on;
+   overlay.classList.toggle('wide',on);overlay.classList.remove('compact');
+   document.documentElement.classList.toggle('cameraWide',on);panel.hidden=!on;
+   cameraText();resize()
+  }
+  function minimize(){
+   if(expanded)fullMode(false);
+   if(document.fullscreenElement===overlay)document.exitFullscreen().catch(()=>{})
+  }
+  expand.onclick=async()=>{
+   if(expanded){minimize();return}
+   // Keep the fixed viewport layout if the browser declines native fullscreen.
+   fullMode(true);
+   if(document.fullscreenEnabled&&overlay.requestFullscreen){
+    try{
+     await overlay.requestFullscreen();
+     if(!expanded&&document.fullscreenElement===overlay)await document.exitFullscreen()
+    }catch{}
+   }
+  };
+  panel.onclick=()=>{overlay.classList.toggle('compact');cameraText()};
+  listen(document,'fullscreenchange',()=>{
+   if(expanded&&document.fullscreenElement!==overlay)fullMode(false)
+  });
+  listen(document,'keydown',e=>{if(expanded&&e.key==='Escape')minimize()});
+  cameraText();
   function moveRobot(e){
    if(mode!=='free'||e.pointerId!==drag)return;
    const rect=canvas.getBoundingClientRect();
-   screenPoint.x=Math.min(.94,Math.max(.06,(e.clientX-rect.left)/rect.width));
+   screenPoint.moved=true;screenPoint.x=Math.min(.94,Math.max(.06,(e.clientX-rect.left)/rect.width));
    screenPoint.y=Math.min(.94,Math.max(.06,(e.clientY-rect.top)/rect.height));
    layout()
   }
-  canvas.onpointerdown=e=>{
-   if(mode!=='free'||!e.isPrimary)return;
-   drag=e.pointerId;canvas.setPointerCapture(drag);moveRobot(e)
-  };
-  canvas.onpointermove=moveRobot;
-  canvas.onlostpointercapture=()=>{drag=null};
   $('robotSize').oninput=layout;
-  $('wallPose').onchange=$('deskPose').onchange=()=>{if(mode==='card'){layout();cardHint()}};
-  $('hideMarker').onchange=layout;
   $('worldModel').onchange=layout;
   function resetPlacement(){
    placed=false;base.visible=false;ring.visible=false;
@@ -220,20 +297,21 @@ const EtchoRobot=(()=>{
   $('distance').oninput=layout;
   function flat(){
    if(!live)return;
+   endTurn();minimize();expand.hidden=true;
    ++epoch;clearWorld();stopCamera();
    try{source?.cancel()}catch{}
    if(session){const old=session;session=null;old.end().catch(()=>{})}
    source=null;space=null;ring.visible=false;mode='flat';renderer.xr.enabled=false;
    selected('flat');placed=false;drag=null;selectModel(false);
    $('overlay').classList.remove('xr','manual');
-   for(const id of ['place','leave','placement','manualRow','depthRow','reposition','cardOptions','coverOption'])$(id).hidden=true;
+   for(const id of ['place','leave','placement','manualRow','depthRow','reposition'])$(id).hidden=true;
    $('manualDepth').checked=false;$('robotSize').value=100;$('place').textContent=t('Placer ici','ثبّت الروبوت هنا');
    base.visible=true;base.position.set(0,0,0);base.rotation.set(0,0,0);
    body.position.set(0,0,0);body.rotation.set(0,0,0);body.scale.setScalar(1);
    camera.position.set(0,.34,1.1);camera.rotation.set(0,0,0);controls.enabled=true;resize();
    hint('Lance la lecture. Glisse pour tourner le robot.','شغّل الصوت، واسحب لتدوير الروبوت.')
   }
-  const xrError=()=>hint('WebXR indisponible. Choisis « Caméra libre » pour placer à la main ou « Avec la carte » pour suivre le tableau.','WebXR غير متاح هنا. اختر «كاميرا حرة» للوضع اليدوي أو «بالبطاقة» للتثبيت على الصبورة.');
+  const xrError=()=>hint('WebXR indisponible. Choisis « AR sans carte » ou « Caméra libre ».','WebXR غير متاح. اختر «واقع معزز بدون بطاقة» أو «كاميرا حرة».');
   async function startXR(any){
    flat();
    if(!navigator.xr||!isSecureContext){xrError();return}
@@ -300,7 +378,7 @@ const EtchoRobot=(()=>{
    const text=ring.visible?t('Placer le robot ici','ثبّت الروبوت هنا'):anySurface?t('Vise la surface ou règle la distance','وجّه الهاتف نحو السطح أو حدّد المسافة'):t('Balaye la table doucement','حرّك الهاتف ببطء فوق الطاولة');
    if($('place').textContent!==text)$('place').textContent=text
   }
-  async function openCamera(free){
+  async function openCamera(){
    flat();const n=epoch;
    audio.pause();hint('Autorise la caméra.','اسمح باستعمال الكاميرا.');
    try{
@@ -312,57 +390,9 @@ const EtchoRobot=(()=>{
     if(!live||epoch!==n)return;
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);controls.enabled=false;
     $('placement').hidden=false;
-    if(free){
-     mode='free';selected('free');$('overlay').classList.add('manual');
-     screenPoint.x=.5;screenPoint.y=.54;resize();layout();
-     hint('Touche ou glisse pour placer le robot. Sa position reste fixe à l’écran, sans suivi du décor.','المس الصورة أو اسحب الروبوت. يبقى ثابتاً على الشاشة ولا يتتبع السطح.');
-     return
-    }
-    base.visible=false;
-    for(const f of ['cv','aruco','svd','posit1'])await lib('vendor/'+f+'.js');
-    if(!live||epoch!==n)return;
-    const buf=document.createElement('canvas'),ctx=buf.getContext('2d',{willReadFrequently:true});
-    const detector=new AR.Detector({dictionaryName:'ARUCO_MIP_36h12',maxHammingDistance:4});
-    mode='card';selected('mark');$('cardOptions').hidden=false;layout();
-    let last=0,found=-1000,first=true,resume=false;
-    cardHint();
-    tracker=ms=>{
-     if(ms-last<76||video.readyState<2)return;
-     last=ms;
-     const ratio=video.videoWidth/video.videoHeight;
-     const w=Math.round(540*Math.min(ratio,1)),h=Math.round(w/ratio);
-     if(buf.width!==w||buf.height!==h){buf.width=w;buf.height=h}
-     ctx.drawImage(video,0,0,w,h);
-     const tag=detector.detect(ctx.getImageData(0,0,w,h)).find(q=>q.id===42);
-     const lost=()=>{
-      if(ms-found<=550||!base.visible)return;
-      $('cover').hidden=true;base.visible=false;resume=!audio.paused;audio.pause();
-      hint('Carte perdue. Recadre-la pour reprendre.','البطاقة خارج الصورة. وجّه الكاميرا إليها للمتابعة.')
-     };
-     if(tag){
-      const focal=Math.max(w,h)*.94;
-      const points=tag.corners.map(p=>({x:p.x-w/2,y:h/2-p.y}));
-      const pose=new POS.Posit(.12,focal).pose(points),R=pose.bestRotation,V=pose.bestTranslation;
-      if(!R||!V||!V.every(Number.isFinite)||V[2]<.06||V[2]>5||!R.flat().every(Number.isFinite))return lost();
-      // Hide the printed fiducial in the composite only. Detection always
-      // samples the original video, independent of the 3D view and this mask.
-      if($('wallPose').checked&&$('hideMarker').checked){
-       const c=tag.corners;
-       const cx=c.reduce((a,q)=>a+q.x,0)/4,cy=c.reduce((a,q)=>a+q.y,0)/4;
-       $('mask').ownerSVGElement.setAttribute('viewBox','0 0 '+w+' '+h);
-       $('mask').setAttribute('points',c.map(q=>[cx+1.09*(q.x-cx),cy+1.09*(q.y-cy)].join(',')).join(' '));
-       $('cover').hidden=false
-      }
-      const mat=new T.Matrix4().set(R[0][0],R[0][1],-R[0][2],0,R[1][0],R[1][1],-R[1][2],0,-R[2][0],-R[2][1],R[2][2],0,0,0,0,1);
-      const quat=new T.Quaternion().setFromRotationMatrix(mat).normalize(),p=new T.Vector3(V[0],V[1],-V[2]);
-      camera.fov=Math.atan(Math.max(h,w/camera.aspect)/(2*focal))*360/Math.PI;camera.updateProjectionMatrix();
-      base.position.lerp(p,base.visible?.52:1);base.quaternion.slerp(quat,base.visible?.38:1);found=ms;
-      if(!base.visible){
-       base.visible=true;cardHint();
-       if(resume&&!first)play();first=false
-      }
-     }else lost()
-    }
+    mode='free';expand.hidden=false;selected('free');$('overlay').classList.add('manual');
+    screenPoint.moved=false;screenPoint.x=.5;screenPoint.y=.54;resize();layout();
+    hint('Touche ou glisse pour placer le robot. Sa position reste fixe à l’écran, sans suivi du décor.','المس الصورة أو اسحب الروبوت. يبقى ثابتاً على الشاشة ولا يتتبع السطح.');
    }catch{if(live&&n===epoch){flat();hint('Caméra inaccessible. Autorise-la sur la page HTTPS ou continue en 3D.','الكاميرا غير متاحة. اسمح بها على صفحة HTTPS أو استعمل عرض 3D.')}}
   }
   function worldError(){
@@ -410,7 +440,7 @@ const EtchoRobot=(()=>{
      const stop=EtchoWorld.start(xr,$('worldFeed'),{
       started(){
        if(!live||n!==epoch)return;
-       worldPhase='running';worldReady=true;worldTracking=null;clearTimeout(worldTimer);
+       expand.hidden=false;worldPhase='running';worldReady=true;worldTracking=null;clearTimeout(worldTimer);
        worldMessage('Balaye lentement le décor pour initialiser le suivi.','حرّك الهاتف ببطء نحو مكان فيه تفاصيل حتى يبدأ التتبع.');
       },
       frame(r){
@@ -459,27 +489,25 @@ const EtchoRobot=(()=>{
    $('place').hidden=true;$('depthRow').hidden=true;$('reposition').hidden=false;
    worldMessage('Robot ancré. Déplace le téléphone pour vérifier.','تم تثبيت الروبوت، حرّك الهاتف للتأكد.');play()
   }
-  $('seeBoard').onclick=()=>{$('wallPose').checked=true;openCamera(false);$('modes').scrollIntoView({block:'start'})};
-  $('boardWorld').onclick=()=>{startWorld(true);$('modes').scrollIntoView({block:'start'})};
   $('world').onclick=()=>startWorld(true);
-  $('mark').onclick=()=>openCamera(false);$('free').onclick=()=>openCamera(true);
+  $('free').onclick=openCamera;
   $('flat').onclick=$('leave').onclick=flat;$('place').onclick=place;
   $('table').onclick=()=>startXR(false);$('surface').onclick=()=>startXR(true);
   flat();
+  if(needsModels&&!aids)hint('Schémas indisponibles. Le robot reste actif.','تعذّر تحميل الرسوم، سيواصل الروبوت الشرح.');
   renderer.setAnimationLoop((ms,frame)=>{
    if(!live||mode==='world'||(mode!=='xr'&&stage.clientWidth===0)||document.hidden)return;
    if(mode==='xr')updateXR(frame);
    else if(ms-stamp<31)return;
    if(mode==='flat'&&!dirty&&audio.paused&&shown===audio.currentTime&&energy<.001)return;
-   stamp=ms;tracker?.(ms);playback();renderer.render(scene,camera);shown=audio.currentTime;dirty=false
+   stamp=ms;playback();renderer.render(scene,camera);shown=audio.currentTime;dirty=false
   });
-  return {flat,refreshHint:()=>refreshHint(),dispose(){
-   flat();live=false;observer.disconnect();audio.removeEventListener('play',sound);
+  return {flat,refreshHint:()=>{refreshHint();aids?.refresh();cameraText()},dispose(){
+   flat();live=false;events.abort();resetTurn.onclick=expand.onclick=panel.onclick=null;aids?.dispose();observer.disconnect();audio.removeEventListener('play',sound);
    renderer.setAnimationLoop(null);controls.dispose();
    for(const r of [original,flying])if(r){r.mixer.stopAllAction();r.mixer.uncacheRoot(r.root);releaseMeshes(r.root)}
    ring.geometry.dispose();ring.material.dispose();
-   canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;
-   for(const id of ['table','surface','free','flat','mark','leave','place','reposition','deskPose','wallPose','seeBoard','boardWorld','world','worldModel','hideMarker','manualDepth','distance','robotSize']){
+   for(const id of ['table','surface','free','flat','leave','place','reposition','world','worldModel','manualDepth','distance','robotSize']){
     $(id).onclick=$(id).oninput=$(id).onchange=null
    }
    renderer.dispose()
