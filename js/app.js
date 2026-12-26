@@ -43,7 +43,7 @@ function drawMenu(){const d=menuEl();
     `<button class="dr-it" data-big><span>🔠</span>${document.documentElement.hasAttribute("data-big")?"Texte normal":"Texte plus grand"}</button>`+
     `<button class="dr-it" data-lang><span>🌐</span>${LANG==="ar"?"Français":"العربية"}</button>`+
     `<button class="dr-it" data-theme-btn><span>${THEME==="dark"?"☀️":"🌙"}</span>${THEME==="dark"?"Mode clair":"Mode sombre"}</button>`+
-    `<div class="dr-sep"></div><a class="dr-it" href="./a-propos.html"><span>ℹ️</span>À propos</a><a class="dr-it" href="./confidentialite.html"><span>🔒</span>Confidentialité</a><a class="dr-it" href="https://www.instagram.com/etchoo_2/" target="_blank" rel="noopener"><span>📷</span>Instagram @etchoo_2</a>`;
+    `<div class="dr-sep"></div><a class="dr-it" href="./a-propos.html"><span>ℹ️</span>À propos</a><a class="dr-it" href="./confidentialite.html"><span>🔒</span>Confidentialité</a><a class="dr-it" href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener"><span>📷</span>Instagram <bdi dir="ltr">@etchomind</bdi></a><a class="dr-it" href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener"><span>📷</span>Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a>`;
   d.querySelector(".dr-confirm").classList.add("hide")}
 function openMenu(){Snd.tap();drawMenu();const d=menuEl();d.classList.add("open");d.setAttribute("aria-hidden","false");setTimeout(()=>d.querySelector(".dr-it")?.focus(),50)}
 function closeMenu(){const d=document.getElementById("drawer");if(d){d.classList.remove("open");d.setAttribute("aria-hidden","true")}}
@@ -59,7 +59,7 @@ function menuGo(k,confirmed){const d=menuEl();
   closeMenu();
   ({home:renderHome,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
 
-function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchoo_2/" target="_blank" rel="noopener">Instagram @etchoo_2</a></footer>`}
+function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@etchomind</bdi></a><a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a></footer>`}
 
 /* ================= BANDEAU « CONNEXION PERDUE » ================= */
 setInterval(()=>{let bad=!navigator.onLine;
