@@ -34,7 +34,7 @@
    job.onerror=fail;
    const source=await file.arrayBuffer();if(worker!==job)return;
    const data=EtchoModels.inspect(source,'source');
-   if(data.extensionsUsed?.some(x=>['KHR_texture_basisu','KHR_draco_mesh_compression'].includes(x)))return finish(t('Ce GLB est déjà compressé.','هذا الملف مضغوط مسبقاً.'));
+   if(data.extensionsUsed?.some(x=>['KHR_texture_basisu','KHR_draco_mesh_compression','EXT_texture_webp','KHR_materials_transmission'].includes(x)))return finish(t('GLB déjà compressé ou extension incompatible avec cet outil.','الملف مضغوط مسبقاً أو يتضمن إضافة لا تدعمها أداة الضغط.'));
    if(!draco&&!data.images?.length)return finish(t('Aucune texture. Choisis Draco.','لا توجد صور مدمجة. اختَر Draco.'));
    job.onmessage=({data:output})=>{
     if(worker!==job)return;

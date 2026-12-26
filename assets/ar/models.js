@@ -595,7 +595,7 @@ const EtchoModels=(()=>{
   return new Blob(chunks).arrayBuffer()
  }
  // Validate before the glTF loader sees the file. Allow only embedded resources.
- const supported=['KHR_draco_mesh_compression','KHR_texture_basisu','KHR_materials_unlit','KHR_texture_transform','KHR_mesh_quantization','KHR_materials_emissive_strength'];
+ const supported=['EXT_texture_webp','KHR_materials_transmission','KHR_draco_mesh_compression','KHR_texture_basisu','KHR_materials_unlit','KHR_texture_transform','KHR_mesh_quantization','KHR_materials_emissive_strength'];
  function inspect(buffer,level='high'){
   const v=new DataView(buffer),u=i=>v.getUint32(i,true),ok=condition=>{if(!condition)throw Error('Unsupported GLB')};
   const hd=level==='high'||level==='source',max=level==='source'?40:hd?20:5;
@@ -638,6 +638,16 @@ const EtchoModels=(()=>{
    const view=data.bufferViews[img.bufferView],i=bin+(view.byteOffset||0),end=i+view.byteLength;
    let w=0,h=0;
    if(img.mimeType==='image/png'&&v.getUint32(i)===0x89504e47){w=v.getUint32(i+16);h=v.getUint32(i+20)}
+   else if(img.mimeType==='image/webp'&&used.includes('EXT_texture_webp')&&view.byteLength>=25&&v.getUint32(i)===0x52494646&&v.getUint32(i+8)===0x57454250){
+    const tag=v.getUint32(i+12);
+    if(tag===0x56503858&&view.byteLength>=30&&!(v.getUint8(i+20)&2)){
+     w=1+(u(i+24)&0xffffff);h=1+(u(i+26)>>>8)
+    }else if(tag===0x5650384c&&v.getUint8(i+20)===47){
+     w=1+(u(i+21)&16383);h=1+((u(i+21)>>>14)&16383)
+    }else if(tag===0x56503820&&view.byteLength>=30){
+     w=v.getUint16(i+26,true)&16383;h=v.getUint16(i+28,true)&16383
+    }
+   }
    else if(img.mimeType==='image/ktx2'&&used.includes('KHR_texture_basisu')){
     ok(view.byteLength>=104&&v.getUint32(i)===0xab4b5458&&v.getUint32(i+4)===0x203230bb&&v.getUint32(i+8)===0x0d0a1a0a);
     ok(u(i+12)===0&&u(i+28)===0&&u(i+32)===0&&u(i+36)===1&&u(i+40)>0&&u(i+40)<=13);
@@ -684,12 +694,26 @@ const EtchoModels=(()=>{
    const clip=clips.find(c=>c.name===clipName)||clips[0];
    if(clip){
     const mix=new T.AnimationMixer(root);mix.clipAction(clip).play();
-    root.study={motion:[seconds=>mix.setTime(Math.max(0,seconds)%clip.duration)]};
+    const cycle=!clipName&&clip.name.toLowerCase()==='open'&&clips.some(c=>c.name.toLowerCase()==='close');
+    root.study={motion:[seconds=>{
+     const phase=Math.max(0,seconds)%(clip.duration*(cycle?2:1));
+     mix.setTime(Math.min(clip.duration-1e-6,phase>clip.duration?2*clip.duration-phase:phase))
+    }]};
     root.disposeMotion=()=>{mix.stopAllAction();mix.uncacheRoot(root)}
    }
    root.rigged=!!data.skins?.length;
    return fit(root)
   }finally{draco?.dispose();ktx?.dispose()}
+ }
+ async function checkFile(url,remaining=20*MiB){
+  if(!EtchoLesson.modelUrl(url))throw Error('Invalid URL');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),22000);
+  try{
+   const data=await download(url,controller.signal,Math.min(20*MiB,remaining));
+   inspect(data);
+   let hd=false;try{inspect(data,'eco')}catch{hd=true}
+   return {size:data.byteLength,hd}
+  }finally{clearTimeout(timer)}
  }
  async function remote(m,signal,level,renderer){
   for(const url of choices(m,level)){
@@ -700,7 +724,10 @@ const EtchoModels=(()=>{
    try{
     const buffer=await download(url,control.signal,(level==='high'?20:5)*MiB);
     if(signal.aborted)break;
-    return await decode(buffer,level,renderer,m.clip)
+    const node=await decode(buffer,level,renderer,m.clip);
+    // Give objects a three-quarter view without changing the animation's coordinates.
+    if(url.startsWith('https://cdn.3dassets.dev/')||url.startsWith('https://three.ws/'))node.rotation.set(.16,-.42,0,'XYZ');
+    return node
    }catch{ /* Try the smaller variant. The local object remains visible. */ }
    finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
   }
@@ -752,7 +779,7 @@ const EtchoModels=(()=>{
     const entry=definitions.get(item.id);
     const title=entry?.label||t(...EtchoLesson.catalog[item.id]);
     const note=item.pending?t('chargement…','تحميل…'):item.error?t('fichier indisponible ou hors limites','الملف غير متاح أو تجاوز الحدود'):item.remote?(item.node.study.animated?t('animé','متحرك'):''):t('schéma','رسم مبسّط');
-    label.textContent=title+(note?' · '+note:'')
+    label.textContent=title+' · '+(item.pending||item.error?note:item.remote?(item.node.study.animated?t('GLB animé','GLB متحرّك'):'GLB'):(entry?.url&&!toggle.checked?t('GLB désactivé','التحميل الخارجي معطّل'):!show?t('aucun GLB choisi','لم يُختر ملف GLB'):note))
    }
    redraw()
   }
@@ -803,5 +830,5 @@ const EtchoModels=(()=>{
    refresh(){note();display(slots.get(current));arrange();lab.refresh()},
    dispose(){selector.removeEventListener('change',adjust);clear();lab.dispose();$('modelZoom').oninput=$('focusObject').onclick=$('moveObject').onclick=null;presenter.visible=true;anchor.removeFromParent();toggle.onchange=null;panel.hidden=true;$('credits').replaceChildren()}}
  }
- return {mount,diagram,inspect,decode,profile,choices,fit,release,tools}
+ return {mount,diagram,inspect,checkFile,decode,profile,choices,fit,release,tools}
 })();

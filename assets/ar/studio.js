@@ -5,6 +5,7 @@
  let ar=params.get('ui')==='ar',step=1,recording=null,generation=0,room=null,view=null,revision=0;
  if(!params.has('ui'))try{ar=localStorage.getItem('etcho_lang')==='ar'}catch{}
  const t=(fr,arabic)=>ar?arabic:fr;
+ let finder;
  const libs=new Map();
  function lib(path){
   if(!libs.has(path))libs.set(path,loadScriptOnce([path+'?v=__V__']).catch(e=>{libs.delete(path);throw e}));
@@ -16,7 +17,7 @@
   document.querySelectorAll('[data-ar]').forEach(el=>{el.dataset.fr??=el.textContent;el.textContent=t(el.dataset.fr,el.dataset.ar)});
   document.querySelectorAll('[data-ph]').forEach(el=>{el.dataset.frph??=el.placeholder;el.placeholder=t(el.dataset.frph,el.dataset.ph)});
   $('gallery').href='gallery.html?ui='+(ar?'ar':'fr');
-  view?.refreshHint();if(!guest&&$("modelEditor").open)fillModels();
+  finder?.refresh();view?.refreshHint();if(!guest&&$("modelEditor").open)fillModels();
   if(guest)$('heading').textContent=t('Mon cours en AR','درسي بالواقع المعزز')
  }
  $('lang').onclick=()=>{ar=!ar;locale();try{localStorage.setItem('etcho_lang',ar?'ar':'fr')}catch{}};
@@ -30,7 +31,7 @@
   for(let i=1;i<=4;i++)$('step'+i).hidden=i!==n;
   document.querySelectorAll('#steps button').forEach(b=>b.setAttribute('aria-current',+b.dataset.step===n?'step':'false'));
   $('viewer').hidden=!view||n!==4;
-  if(n===3&&$('modelEditor').open)fillModels();
+  if(n===3){finder?.reset();if($('modelEditor').open)fillModels()}
   if(recording&&n!==4){recording.audio.pause();view?.flat();$('listen').append(recording.audio)}
   if(view&&n===4&&recording.audio.parentElement!==$('player'))$('player').append(recording.audio)
   $('steps').scrollIntoView({block:'start'})
@@ -256,7 +257,11 @@
  $('tagged').onclick=run(()=>copy(script()));$('plain').onclick=run(()=>copy(script().replace(/\[[^\]\n]{1,60}\]\s*/g,' ')));
  $('audioFile').onchange=run(async()=>{if($('audioFile').files.length)await audio($('audioFile').files[0])});
  $('copy2').onclick=run(()=>{if(!recording)throw Error(msgAudio());recording.audio.pause();return copy(EtchoLesson.motion(script(),recording.d,$('withModels').checked),3)});
- $('jsonFile').onchange=run(async()=>{const f=$('jsonFile').files[0];if(f){if(f.size>1500000)throw Error(t('JSON trop long','الملف كبير جداً'));reset();$('json').value=await f.text();if($('modelEditor').open)fillModels()}});
+ function changePlan(json){
+  reset();$('json').value=json;dirtyVersion++;if($('modelEditor').open)fillModels()
+ }
+ if(typeof EtchoFinder!=='undefined')finder=EtchoFinder.mount({$,t,data,lib,update:changePlan});
+ $('jsonFile').onchange=run(async()=>{const f=$('jsonFile').files[0];if(f){if(f.size>1500000)throw Error(t('JSON trop long','الملف كبير جداً'));changePlan(await f.text());finder?.reset()}});
  const cueSelect=$('modelCue'),modelSelect=$('modelChoice');
  function fillModels(index=Number(cueSelect.value)||0){
   $('modelMsg').textContent='';cueSelect.replaceChildren();modelSelect.replaceChildren();
@@ -280,15 +285,15 @@
   else delete plan.cues[index].model;
   const json=JSON.stringify(plan);
   EtchoLesson.parse(json,recording.d,t);
-  reset();$('json').value=json;fillModels(index);
+  changePlan(json);fillModels(index);finder?.reset();
   $('modelMsg').textContent=t('Passage mis à jour ✓','تم تحديث المقطع ✓')
  });
  $('title').oninput=reset;
- $('json').oninput=()=>{reset();if($('modelEditor').open)fillModels()};
+ $('json').oninput=()=>{reset();finder?.reset();if($('modelEditor').open)fillModels()};
  $('sample').onclick=run(()=>{
   if(!recording)throw Error(msgAudio());
   if($('json').value&&!confirm(t('Remplacer le minutage actuel par un exemple ?','هل تريد استبدال التوقيت الحالي بمثال؟')))return;
-  reset();$('json').value=JSON.stringify(EtchoLesson.example(recording.d),null,2);if($('modelEditor').open)fillModels()
+  changePlan(JSON.stringify(EtchoLesson.example(recording.d),null,2));finder?.reset()
  });
  $('ready').onclick=$('share').onclick=run(share);$('test').onclick=$('check').onclick=run(()=>show(data()));
  $('stop').onclick=stop;$('link').onclick=run(()=>copy($('url').value));
