@@ -705,15 +705,17 @@ const EtchoModels=(()=>{
    return fit(root)
   }finally{draco?.dispose();ktx?.dispose()}
  }
- async function checkFile(url,remaining=20*MiB){
+ async function checkFile(url,remaining=20*MiB,signal){
   if(!EtchoLesson.modelUrl(url))throw Error('Invalid URL');
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),22000);
+  if(signal?.aborted)throw Error('Cancelled');
+  const controller=new AbortController(),cancel=()=>controller.abort(),timer=setTimeout(cancel,22000);
+  signal?.addEventListener('abort',cancel);
   try{
    const data=await download(url,controller.signal,Math.min(20*MiB,remaining));
    inspect(data);
    let hd=false;try{inspect(data,'eco')}catch{hd=true}
    return {size:data.byteLength,hd}
-  }finally{clearTimeout(timer)}
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
  }
  async function remote(m,signal,level,renderer){
   for(const url of choices(m,level)){
@@ -728,7 +730,7 @@ const EtchoModels=(()=>{
     // Give objects a three-quarter view without changing the animation's coordinates.
     if(url.startsWith('https://cdn.3dassets.dev/')||url.startsWith('https://three.ws/'))node.rotation.set(.16,-.42,0,'XYZ');
     return node
-   }catch{ /* Try the smaller variant. The local object remains visible. */ }
+   }catch{ /* Try the next remote variant before leaving the robot alone. */ }
    finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
   }
   throw Error('No compatible GLB')
@@ -787,7 +789,7 @@ const EtchoModels=(()=>{
   function ensure(id){
    if(!id||slots.has(id))return;
    const m=definitions.get(id),s={id};slots.set(id,s);
-   if(!m||m.parts||m.fallback)s.node=fit(diagram(m?.parts?id:m?.fallback||id,m?.parts,m?.details));
+   if(!m?.url&&(!m||m.parts||m.fallback))s.node=fit(diagram(m?.parts?id:m?.fallback||id,m?.parts,m?.details));
    if(!m?.url||!toggle.checked)return;
    s.pending=true;s.controller=new AbortController();
    remote(m,s.controller.signal,quality(),renderer).then(node=>{

@@ -31,7 +31,7 @@
   for(let i=1;i<=4;i++)$('step'+i).hidden=i!==n;
   document.querySelectorAll('#steps button').forEach(b=>b.setAttribute('aria-current',+b.dataset.step===n?'step':'false'));
   $('viewer').hidden=!view||n!==4;
-  if(n===3){finder?.reset();if($('modelEditor').open)fillModels()}
+  if(n===3){finder?.refresh();if($('modelEditor').open)fillModels()}
   if(recording&&n!==4){recording.audio.pause();view?.flat();$('listen').append(recording.audio)}
   if(view&&n===4&&recording.audio.parentElement!==$('player'))$('player').append(recording.audio)
   $('steps').scrollIntoView({block:'start'})
@@ -55,7 +55,7 @@
   recording.audio.pause();recording.ctx?.close().catch(()=>{});recording.audio.remove();URL.revokeObjectURL(recording.url);recording=null
  }
  async function audio(file){
-  const id=++generation;reset();release();$('ainfo').textContent='';
+  const id=++generation;reset();release();finder?.reset();$('ainfo').textContent='';
   if(!file?.size||file.size>EtchoLesson.limit)throw Error(t('Fichier vide ou supérieur à 50 Mo.','الملف فارغ أو يتجاوز 50 ميغابايت.'));
   const a=new Audio(),url=URL.createObjectURL(file);
   a.controls=true;a.preload='metadata';a.setAttribute('playsinline','');
@@ -79,7 +79,12 @@
   return {plan,file:recording.file,title}
  }
  const network=()=>t('Connexion impossible. Vérifie Internet, laisse la page source ouverte et essaie un autre réseau ou un nouveau QR.','تعذر الاتصال. تأكد من الإنترنت وأن صفحة المرسل مفتوحة وجرّب شبكة أخرى أو رمزاً جديداً.');
+ async function prepared(){
+  return !finder||await finder.ready()
+ }
+ async function preview(){if(await prepared())await show(data())}
  async function share(){
+  if(!await prepared()||$('share').disabled)return;
   if(room){go(4);$('shared').scrollIntoView({block:'nearest'});return}
   const lesson=data(),rev=revision;go(4);
   if(!/^https?:$/.test(location.protocol))throw Error(t('Ouvre le site hébergé pour partager. Un fichier local ne peut pas être scanné à distance.','افتح الموقع المنشور لإنشاء QR. الملف المحلي لا يمكن فتحه من هاتف آخر.'));
@@ -123,6 +128,12 @@
    const v=await EtchoRobot.mount(recording,lesson.plan,t,lib);
    if(rev!==revision){v.dispose();return}
    view=v;
+   // Only the host can opt into automatic preview. Leave guest consent intact.
+   const links=(lesson.plan.models||[]).flatMap(m=>[m.url,m.liteUrl,m.hdUrl].filter(Boolean));
+   if(!guest&&$('autoModels').checked&&links.length&&!$('modelPanel').hidden&&
+    links.every(url=>['cdn.3dassets.dev','three.ws'].includes(new URL(url).hostname))){
+    $('onlineModels').checked=true;$('onlineModels').onchange?.()
+   }
    if(!guest&&step!==4){recording.audio.pause();v.flat();$('listen').append(recording.audio)}
   }catch(e){console.error(e);$('hint').textContent=t('Robot indisponible. Vérifie WebGL et ouvre le site en HTTPS. Le son reste disponible.','تعذر عرض الروبوت. تحقق من WebGL وافتح الموقع عبر HTTPS. يمكنك الاستماع للصوت.')}
   finally{$('viewer').removeAttribute('aria-busy')}
@@ -159,7 +170,7 @@
   return {title,form,plan,audio:file,filename:file.name||'Audio'}
  }
  async function save(asCopy=false){
-  if(busy)return;
+  if(!await prepared()||busy)return;
   const item=snapshot(),v=dirtyVersion;
   if(!asCopy&&savedID)item.id=savedID;
   if(asCopy)item.title=(item.title.slice(0,79)+t(' (copie)',' (نسخة)'));
@@ -195,13 +206,15 @@
   savedID=item.id||null;updateLabel();$('savedNext').hidden=!savedID;
   $('saveStatus').textContent=savedID?t('Cours enregistré · ','درس محفوظ · ')+item.title:t('Copie importée. Enregistre-la pour la conserver.','تم الاستيراد. اضغط على حفظ للاحتفاظ بالنسخة.');
   go(action==='edit'?1:4);
-  if(action==='play')await show(data());
+  finder?.reset(true);
+  if(action==='play')await preview();
   if(action==='share')await share()
  }
  $('editor').addEventListener('input',()=>{dirtyVersion++;$('saveStatus').textContent='';$('savedNext').hidden=true});
  $('save3').onclick=$('save4').onclick=run(()=>save());
  $('duplicate').onclick=run(()=>save(true));
- $('exportLesson').onclick=run(()=>{
+ $('exportLesson').onclick=run(async()=>{
+  if(!await prepared())return;
   const item=snapshot();
   if(confirm(t('Le fichier inclut le texte du cours, les réglages et l’audio. Télécharger ?','النسخة فيها نص الدرس والإعدادات والصوت. هل تريد تنزيلها؟')))ARLibrary.download(item)
  });
@@ -255,13 +268,13 @@
   return v
  }
  $('tagged').onclick=run(()=>copy(script()));$('plain').onclick=run(()=>copy(script().replace(/\[[^\]\n]{1,60}\]\s*/g,' ')));
- $('audioFile').onchange=run(async()=>{if($('audioFile').files.length)await audio($('audioFile').files[0])});
+ $('audioFile').onchange=run(async()=>{if($('audioFile').files.length&&await audio($('audioFile').files[0]))finder?.reset(true)});
  $('copy2').onclick=run(()=>{if(!recording)throw Error(msgAudio());recording.audio.pause();return copy(EtchoLesson.motion(script(),recording.d,$('withModels').checked),3)});
  function changePlan(json){
   reset();$('json').value=json;dirtyVersion++;if($('modelEditor').open)fillModels()
  }
  if(typeof EtchoFinder!=='undefined')finder=EtchoFinder.mount({$,t,data,lib,update:changePlan});
- $('jsonFile').onchange=run(async()=>{const f=$('jsonFile').files[0];if(f){if(f.size>1500000)throw Error(t('JSON trop long','الملف كبير جداً'));changePlan(await f.text());finder?.reset()}});
+ $('jsonFile').onchange=run(async()=>{const f=$('jsonFile').files[0];if(f){if(f.size>1500000)throw Error(t('JSON trop long','الملف كبير جداً'));changePlan(await f.text());finder?.reset(true)}});
  const cueSelect=$('modelCue'),modelSelect=$('modelChoice');
  function fillModels(index=Number(cueSelect.value)||0){
   $('modelMsg').textContent='';cueSelect.replaceChildren();modelSelect.replaceChildren();
@@ -289,13 +302,13 @@
   $('modelMsg').textContent=t('Passage mis à jour ✓','تم تحديث المقطع ✓')
  });
  $('title').oninput=reset;
- $('json').oninput=()=>{reset();finder?.reset();if($('modelEditor').open)fillModels()};
+ $('json').oninput=()=>{reset();finder?.reset(true);if($('modelEditor').open)fillModels()};
  $('sample').onclick=run(()=>{
   if(!recording)throw Error(msgAudio());
   if($('json').value&&!confirm(t('Remplacer le minutage actuel par un exemple ?','هل تريد استبدال التوقيت الحالي بمثال؟')))return;
   changePlan(JSON.stringify(EtchoLesson.example(recording.d),null,2));finder?.reset()
  });
- $('ready').onclick=$('share').onclick=run(share);$('test').onclick=$('check').onclick=run(()=>show(data()));
+ $('ready').onclick=$('share').onclick=run(share);$('test').onclick=$('check').onclick=run(preview);
  $('stop').onclick=stop;$('link').onclick=run(()=>copy($('url').value));
  if(params.get('import')==='1')$('importPanel').hidden=false;
  const id=params.get('lesson');

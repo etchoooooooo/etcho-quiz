@@ -54,24 +54,33 @@
 <h3 data-ar="توقيت حركات الروبوت">Synchronisation des gestes</h3>
 <p data-ar="أرسل التعليمة الثانية إلى الذكاء الاصطناعي مع ملف الصوت نفسه. النص والمدة مضمّنان في التعليمة. إذا تعذر تحليل الصوت يكون التوقيت تقريبياً. انسخ محتوى خانة الكود والصقه هنا.">Envoie la deuxième consigne à l’IA avec le même fichier audio. Le texte et la durée sont inclus. Sans analyse de l’audio, le minutage reste approximatif. Copie le contenu du bloc de code et colle-le ici.</p>
 <div class="ailinks"></div>
+<label class="visualOpt"><input type="checkbox" id="autoModels" checked><span data-ar="اختيار المجسّمات تلقائياً لكل مقطع">Choisir automatiquement les modèles 3D par passage</span></label>
+<small data-ar="بعد لصق الكود، يبحث المتصفح عن مجسّمات الإنترنت ويستبدل بها الرسوم المحلية بعد التحقّق. قد يحمّل حتى 32 ميغا من ملفات GLB. يبقى النص والصوت على جهازك.">Dès le collage, les modèles en ligne vérifiés remplacent les schémas locaux. Jusqu’à 32 Mio de fichiers GLB par recherche. Le texte et le son restent sur cet appareil.</small>
+<p id="noTopics" role="status" hidden data-ar="الكود لا يحدّد مجسّمات للمقاطع. انسخ التعليمة الثانية مع تفعيل المجسّمات لتحصل على حقول model.">Aucun passage avec « model ». Recopie la consigne 2 avec les objets 3D activés.</p>
 <textarea id="json" class="as-ta" dir="ltr" spellcheck="false" aria-label="JSON" placeholder='{"version":1,"duration":60,"cues":[{"at":0,"animation":"Greeting"}]}'></textarea>
 <div class="as-actions"><label class="btn ghost"><input type="file" id="jsonFile" accept=".json,.txt" hidden><span data-ar="استيراد JSON">Importer un JSON</span></label><button class="btn ghost" id="sample" data-ar="اقتراح توقيت تجريبي">Proposer un minutage de test</button></div>
 <section id="find3d" hidden>
-<strong data-ar="مجسّمات جاهزة من الإنترنت">Modèles 3D en ligne</strong>
+<strong data-ar="مجسّمات جاهزة من الإنترنت">Modèles 3D en ligne</strong> <small style="display:inline" dir="ltr">· V5 Auto</small>
 <p id="findSummary" role="status"></p>
-<button type="button" class="btn teal" id="findAll" data-ar="البحث عن مجسّمات الدرس">Rechercher pour tout le cours</button>
+<div class="as-actions"><button type="button" class="btn teal" id="findQuick" data-ar="إعادة البحث للمقاطع الناقصة">Relancer pour les sujets manquants</button>
+<button type="button" class="btn ghost" id="findAll" data-ar="مقارنة الاقتراحات">Comparer les suggestions</button></div>
+<small data-ar="يمكنك تغيير الاختيارات التقريبية أو التراجع قبل الحفظ. لا يُستبدل أي رابط موجود تلقائياً.">Les choix peuvent être approximatifs. Tu peux les modifier ou les annuler avant l’enregistrement. Les liens existants sont conservés.</small>
 <small data-ar="نبحث في فهرس 3DAssets.dev وthree.ws. تُحمّل صور النتائج من المصدرين دون إرسال نص الدرس أو التسجيل.">Recherche dans les index de 3DAssets.dev et three.ws. Les aperçus viennent de ces sites. Le texte et l’audio restent ici.</small>
 <div id="findBody" hidden>
+<p id="findStats" role="status"></p>
+<div class="as-actions"><button id="findNearest" type="button" class="btn teal" hidden></button><button type="button" id="findBatch" hidden class="btn" data-ar="اعتماد التطابقات التامة">Appliquer les correspondances exactes</button><button type="button" id="findUndo" class="btn ghost" hidden data-ar="تراجع">Annuler</button></div>
+<p id="findProgress" role="status" hidden></p>
+<div id="findCompare">
 <label><span data-ar="موضوع المقطع">Sujet du passage</span><select id="findTopic"></select></label>
 <div class="findQuery"><input type="search" id="findQuery" dir="auto" maxlength="80" aria-label="Search" placeholder="Mot simple, ex. moteur" data-ph="كلمة بسيطة مثل محرك"><button id="findGo" class="btn ghost" type="button" data-ar="بحث">Rechercher</button></div>
 <div id="findTerms" hidden></div>
-<p id="findStatus" role="status"></p><div id="findResults"></div>
-<div class="as-actions"><button type="button" id="findBatch" class="btn" data-ar="اعتماد التطابقات التامة">Appliquer les correspondances exactes</button><button type="button" id="findUndo" class="btn ghost" hidden data-ar="تراجع">Annuler</button></div>
+<p id="findStatus" role="status"></p><div id="findResults"></div></div>
+
 </div>
 </section>
 <details id="modelEditor">
-<summary data-ar="مكتبة المجسّمات · اختر مجسّماً لكل مقطع">Bibliothèque 3D · illustrer un passage</summary>
-<p data-ar="ألصق الكود أولاً ثم اختر المقطع والمجسّم. تتوفر 61 رسمة مبسّطة، ويمكن للذكاء الاصطناعي إضافة أشكال أخرى. اعرض المعاينة للتأكد من الدقة.">Colle le JSON, puis sélectionne un passage et un objet. L’IA peut compléter les 61 schémas. Vérifie leur pertinence dans l’aperçu.</p>
+<summary data-ar="تعديل مجسّم مقطع يدوياً">Modifier un passage manuellement</summary>
+<p data-ar="يمكنك اختيار مجسّم من الدرس أو من 61 رسماً محلياً لمقطع محدد.">Tu peux choisir un objet du cours ou l’un des 61 schémas locaux pour un passage précis.</p>
 <div class="modelFields">
 <label><span data-ar="المقطع">Passage</span><select id="modelCue" dir="auto"></select></label>
 <label><span data-ar="المجسّم">Objet 3D</span><select id="modelChoice"></select></label>
@@ -106,7 +115,7 @@
 <div id="modelPanel" hidden>
 <label class="visualOpt"><input id="onlineModels" type="checkbox"><span data-ar="تحميل النماذج الخارجية عند الحاجة">Charger les modèles externes à la demande</span></label>
 <details><summary data-ar="المصادر والخصوصية">Sources et confidentialité</summary>
-<p data-ar="تبقى الرسوم المحلية متاحة دون تنزيل. عند التفعيل يتّصل جهازك بـ GitHub أو jsDelivr أو 3DAssets.dev أو three.ws ويظهر عنوان IP لهذه الخدمة. حتى 5 ميغابايت في الوضع الاقتصادي و20 في وضع HD. تحقّق من التراخيص التي اقترحها الذكاء الاصطناعي قبل المشاركة.">Les schémas locaux restent disponibles. Activer le téléchargement transmet ton adresse IP à GitHub, jsDelivr, 3DAssets.dev ou three.ws. Par fichier, Éco accepte 5 Mio et HD jusqu’à 20 Mio. Vérifie les licences proposées par l’IA avant de partager.</p><ul id="credits"></ul></details><small id="qualityNote" role="status"></small></div>
+<p data-ar="عندما يتوفر رابط، يُعرض مجسّم الإنترنت وحده. عند تعطيل التحميل يبقى الروبوت وحده في ذلك المقطع. عند التفعيل يتّصل جهازك بـ GitHub أو jsDelivr أو 3DAssets.dev أو three.ws ويظهر عنوان IP لهذه الخدمة. حتى 5 ميغابايت في الوضع الاقتصادي و20 في وضع HD. تحقّق من التراخيص التي اقترحها الذكاء الاصطناعي قبل المشاركة.">Pour un passage avec un lien, seul le modèle en ligne est utilisé. Si le chargement est désactivé, le robot reste seul. Activer le téléchargement transmet ton adresse IP à GitHub, jsDelivr, 3DAssets.dev ou three.ws. Par fichier, Éco accepte 5 Mio et HD jusqu’à 20 Mio. Vérifie les licences proposées par l’IA avant de partager.</p><ul id="credits"></ul></details><small id="qualityNote" role="status"></small></div>
 <div class="qualityRow"><label><span data-ar="دقّة العرض">Qualité 3D</span> <select id="quality">
 <option value="auto" data-ar="تلقائية">Auto</option><option value="high" data-ar="عالية HD · 20 ميغا">HD · 20 Mio</option><option value="eco" data-ar="اقتصادية · 5 ميغا">Éco · 5 Mio</option></select></label></div>
 <p id="hint" role="status"></p>
@@ -154,5 +163,5 @@
  </div>
 </dialog>
 <script src="../../js/ar-library.js?v=__V__"></script>
-<script src="../../js/ai-studio.js?v=__V__"></script><script src="lesson.js?v=__V__"></script><script src="transfer.js?v=__V__"></script><script src="finder.js?v=__V__"></script><script src="studio.js?v=__V__"></script>
+<script src="../../js/ai-studio.js?v=__V__"></script><script src="lesson.js?v=5-__V__"></script><script src="transfer.js?v=__V__"></script><script src="finder.js?v=5-__V__"></script><script src="studio.js?v=5-__V__"></script>
 </body></html>

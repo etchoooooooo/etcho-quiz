@@ -25,16 +25,27 @@ const EtchoFinder=(()=>{
  let index;
  async function load(){
   if(index)return index;
-  const read=async(url,ms)=>{
+  async function read(url,ms,packed=false){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
    try{
     const r=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
-    if(!r.ok)throw Error();return await r.json()
+    if(!r.ok)throw Error('Unavailable');
+    if(!packed)return await r.json();
+    return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
    }finally{clearTimeout(timer)}
-  };
+  }
+  async function catalog(){
+   const valid=x=>Array.isArray(x?.entries)&&x.entries.length>=22000&&Array.isArray(x.groups);
+   if(typeof DecompressionStream!=='undefined'){
+    try{const data=await read('catalog-v4.bin?v=__V__',18000,true);if(valid(data))return data}catch{}
+   }
+   const data=await read('online-index.json?v=__V__',40000);
+   if(!valid(data))throw Error('Incomplete index');
+   return data
+  }
   const [local,live]=await Promise.all([
-   read('online-index.json?v=__V__',18000).catch(()=>null),
-   read('https://three.ws/api/objects/library',7000).catch(()=>null)
+   catalog().catch(()=>null),
+   read('https://three.ws/api/objects/library',5500).catch(()=>null)
   ]);
   const rows=[];rows.semantic=local?.semantic||{};
   for(const [id,title,group,kb,ai,anim,extra] of local?.entries||[]){
@@ -48,7 +59,7 @@ const EtchoFinder=(()=>{
   }
   if(!rows.length)throw Error();
   rows.partial=!local?.entries?.length;
-  if(local&&live?.objects?.length)index=rows;return rows
+  if(local)index=rows;return rows
  }
  // Index shared vocabulary across every subject. Rare words in the title
  // carry more evidence than generic terms in the description or collection.
@@ -223,30 +234,74 @@ const EtchoFinder=(()=>{
   if(!m){
    if(!Object.hasOwn(EtchoLesson.catalog,id)||plan.models.length>=24)throw Error('limit');
    let n=1;while(plan.models.some(x=>x.id==='m_online_'+n))n++;
-   m={id:'m_online_'+n,label:t(...EtchoLesson.catalog[id]),fallback:id};
+   m={id:'m_online_'+n,label:t(...EtchoLesson.catalog[id])};
    plan.models.push(m);for(const cue of plan.cues)if(cue.model===id)cue.model=m.id
   }
   delete m.clip;delete m.hdUrl;delete m.liteUrl;
+  delete m.parts;delete m.details;delete m.fallback;
   Object.assign(m,{url:row.url,license:'CC0',author:row.author,search:query});
   return m.id
  }
  function mount({$,t,data,lib,update}){
   const panel=$('find3d'),body=$('findBody'),picker=$('findTopic'),field=$('findQuery'),list=$('findResults'),status=$('findStatus'),undo=$('findUndo'),batch=$('findBatch');
-  const edits=new Map();
-  let items=[],rows=[],previous='',version=0,limit=6,busy=false;
+  const edits=new Map(),quick=$('findQuick'),nearest=$('findNearest'),stats=$('findStats'),progress=$('findProgress');
+  const controls=[quick,$('findAll'),$('findGo'),field,picker,batch,nearest,undo];
+  function lock(on){
+   busy=on;for(const el of controls)el.disabled=on;
+   if(on)body.setAttribute('aria-busy','true');else body.removeAttribute('aria-busy')
+  }
+  function message(msg){progress.textContent=msg;progress.hidden=!msg}
+  const missing=()=>items.filter(x=>!x.url&&x.hits?.length);
+  function counts(){
+   const available=items.filter(x=>x.hits?.length).length,attached=items.filter(x=>x.url).length;
+   stats.textContent=t('Index de '+rows.length+' modèles · suggestions pour '+available+'/'+items.length+' sujets · '+attached+' déjà associés',
+    'الفهرس فيه '+rows.length+' مجسّماً · اقتراحات لـ '+available+' من '+items.length+' · المرتبطة بالدرس '+attached);
+   const n=missing().length;
+   nearest.hidden=!n||rows.partial;nearest.textContent=t('Associer les meilleurs résultats','ربط أفضل النتائج')+' ('+n+')';
+  }
+  const automatic=$('autoModels'),compare=$('findCompare');
+  let items=[],rows=[],previous='',version=0,limit=6,busy=false,timer=null,task=null,checking=null;
+  // A preview, save or QR request flushes the debounce and joins the same job.
+  function start(action){
+   if(task)return task;
+   clearTimeout(timer);timer=null;
+   const rev=version;
+   const job=Promise.resolve().then(()=>rev===version&&action()).finally(()=>{if(task===job)task=null});
+   task=job;return job
+  }
+  function autoStart(){return start(()=>runSearch(true))}
+  async function ready(){
+   const rev=version;
+   if(timer!==null)autoStart();
+   if(task)await task;
+   return rev===version
+  }
   function report(){
    let plan;try{plan=data().plan}catch{}
    items=plan?topics(plan,t):[];panel.hidden=!items.length;
+   $('noTopics').hidden=!plan||items.length>0||!automatic.checked||!$('withModels').checked;
    for(const item of items)if(edits.has(item.id)){item.query=edits.get(item.id);item.edited=true}
    const links=items.filter(i=>i.url).length;
-   $('findSummary').textContent=links? t(links+' sur '+items.length+' sujets ont un fichier GLB. Active le chargement externe dans le lecteur.',links+' من '+items.length+' موضوعاً لها رابط GLB. فعّل التحميل الخارجي في المشغّل.'):
-    t('Aucun GLB associé pour le moment. Recherche puis vérifie les suggestions avant de les utiliser.','لم تربط أي مجسّم بعد. ابحث وراجع الاقتراحات قبل اعتمادها.')
+   quick.hidden=items.length===links;
+   $('findSummary').textContent=links? t(links+' sur '+items.length+' sujets ont un fichier GLB.',links+' من '+items.length+' موضوعاً لها رابط GLB.'):
+    t(items.length+' sujet(s) à illustrer.', 'عدد المواضيع المراد توضيحها '+items.length)
   }
-  function reset(){edits.clear();version++;previous='';busy=false;body.hidden=true;body.removeAttribute('aria-busy');list.replaceChildren();$('findAll').disabled=false;report()}
+  function reset(schedule=false){
+   clearTimeout(timer);timer=task=null;checking?.abort();checking=null;version++;edits.clear();previous='';
+   lock(false);message('');body.hidden=true;list.replaceChildren();report();
+   if(schedule&&automatic.checked&&items.some(item=>!item.url)){
+    timer=setTimeout(autoStart,450)
+   }
+  }
+  automatic.onchange=()=>{
+   if(!automatic.checked&&!busy&&timer===null)return;
+   reset(true)
+  };
   const button=(label,action)=>{const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=label;b.onclick=action;return b};
   function option(i){
    const n=i.hits.length;
-   const count=!n?t('aucun résultat','لا نتائج'):i.hits[0].full?String(n):t(n+' suggestion'+(n>1?'s':''),n+' اقتراح');
+   const title=i.hits.find(h=>h.row.url===i.url)?.row.title;
+   const count=i.url?(title||t('associé','مرتبط')):!n?(rows.partial?t('index incomplet','فهرس غير مكتمل'):t('à préciser','وضّح البحث')):t(n+' suggestion'+(n>1?'s':''),n+' اقتراح');
    return (i.url?'✓ ':'')+i.name+' · '+count
   }
   function choices(preferred){
@@ -260,9 +315,10 @@ const EtchoFinder=(()=>{
   const exact=()=>items.filter(x=>!x.url&&x.hits[0]?.full&&!x.hits[1]?.full);
   function display(){
    const item=items[picker.selectedIndex];if(!item)return;
-   field.value=item.query;undo.hidden=!previous;
+   field.value=item.query;undo.hidden=!previous;counts();
    batch.hidden=exact().length===0;batch.textContent=t('Appliquer les résultats exacts','اعتماد النتائج المطابقة')+' ('+exact().length+')';
    const matches=item.hits;
+   if(compare.hidden)return;
    const alternatives=$('findTerms');
    if(alternatives){
     alternatives.replaceChildren();
@@ -271,7 +327,7 @@ const EtchoFinder=(()=>{
     alternatives.hidden=!terms.length
    }
    const warning=rows.partial?t('Index principal indisponible. Résultats partiels. ','تعذّر تحميل الفهرس الرئيسي. النتائج جزئية. '):'';
-   const feedback=matches[0]?.kind==='component'?
+   const feedback=item.url?t('Modèle associé. Tu peux choisir un autre fichier ci-dessous.','المجسّم مرتبط. يمكنك اختيار ملف آخر أدناه.'):matches[0]?.kind==='component'?
     t('Pas de correspondance exacte. Ces suggestions peuvent être différentes du sujet demandé. Vérifie avant de choisir.','لا يوجد تطابق تام. هذه اقتراحات تقريبية قد تختلف عن المطلوب. تحقّق قبل الاختيار.'):
     matches[0]?.kind==='near'?t('Suggestions proches à vérifier. Choisis uniquement un modèle qui convient au cours.','اقتراحات قريبة. اختر فقط ما يناسب الدرس.'):matches.length?
     t('Vérifie le sujet. Le choix s’applique à tous ses passages.','تأكّد من ملاءمة المجسّم. الاختيار ينطبق على كل مقاطعه.') :
@@ -287,7 +343,7 @@ const EtchoFinder=(()=>{
     }
     title.textContent=row.title;desc.textContent=[row.group,row.kb+' KB',row.anim?t('Animation','متحرك'):'',row.ai?t('Avec IA','بمساعدة AI'):''].filter(Boolean).join(' · ');
     const active=item.url===row.url;
-    const choose=button(active?t('Choisi ✓','تم الاختيار ✓'):t('Utiliser','استعمال'),()=>apply([{...item,hits:[{row}]}]));
+    const choose=button(active?t('Choisi ✓','تم الاختيار ✓'):t('Utiliser','استعمال'),()=>start(()=>apply([{...item,hits:[{row}]}])));
     choose.disabled=active;card.append(image,title,desc,choose);list.append(card)
    }
    if(matches.length>limit)list.append(button(t('Voir plus','المزيد'),()=>{limit+=6;display()}))
@@ -298,50 +354,98 @@ const EtchoFinder=(()=>{
    searchTopics(rows,[item]);limit=6;
    picker.selectedOptions[0].textContent=option(item);display()
   }
-  async function apply(entries){
+  async function apply(entries,alternatives=false){
    if(busy||!entries.length)return;
    const rev=version,before=$('json').value,plan=data().plan;
    let applied=0,selected=picker.value,hd=0,failed=0,remaining=32*1048576;
-   busy=true;body.setAttribute('aria-busy','true');
+   let nextEntry=0,done=0;
+   const controller=new AbortController();checking=controller;
+   const deadline=setTimeout(()=>controller.abort(),30000);
+   const checks=new Map(),chosen=new Map(),fresh=()=>rev===version&&before===$('json').value;
+   lock(true);
+   function validate(row){
+    if(!checks.has(row.url)){
+     const size=Math.max(1,row.kb+1)*1024;
+     if(size>remaining)return Promise.reject(Error('Budget'));
+     remaining-=size;
+     checks.set(row.url,EtchoModels.checkFile(row.url,size,controller.signal))
+    }
+    return checks.get(row.url)
+   }
+   async function worker(){
+    while(fresh()&&nextEntry<entries.length){
+     const item=entries[nextEntry++];
+     for(const {row} of item.hits.slice(0,alternatives?3:1)){
+      if(!fresh()||controller.signal.aborted)return;
+      try{
+       const info=await validate(row);chosen.set(item.id,{row,info});break
+      }catch{}
+     }
+     if(!fresh())return;
+     done++;
+     message(t('Vérification des fichiers… ','جارٍ التحقق من الملفات… ')+done+' / '+entries.length)
+    }
+   }
    try{
+    message(t('Préparation de la vérification…','جارٍ تجهيز التحقق…'));
     await lib('vendor/three.min.js');await lib('models.js');
+    await Promise.all([worker(),worker(),worker()]);
+    if(!fresh())return;
     for(const item of entries){
-     if(rev!==version)return;
-     status.textContent=t('Vérification du GLB… ','جارٍ فحص ملف GLB… ')+item.name;
-     const row=item.hits[0].row;
+     const choice=chosen.get(item.id);
+     if(!choice){failed++;continue}
      try{
-      if(row.kb*1024>remaining+1024)throw Error();
-      const info=await EtchoModels.checkFile(row.url,remaining);
-      if(rev!==version||before!==$('json').value)return;
-      remaining-=info.size;
-      const next=bind(plan,item.id,row,item.query,t);
+      const next=bind(plan,item.id,choice.row,item.query,t);
       if(selected===item.id)selected=next;
-      if(info.hd)hd++;applied++
+      if(choice.info.hd)hd++;
+      applied++
      }catch{failed++}
     }
-    if(rev!==version||before!==$('json').value)return;
     if(applied){
-     update(JSON.stringify(plan));previous=before;report();choices(selected)
+     const pretty=JSON.stringify(plan,null,2);
+     const json=pretty.length<=600000?pretty:JSON.stringify(plan);
+     if(json.length>600000)throw Error('Limit');
+     update(json);previous=before;report();choices(selected)
     }
-    status.textContent=t(applied+' GLB ajouté(s). Active le chargement externe dans le lecteur.', 'تم ربط '+applied+' ملف GLB. فعّل التحميل الخارجي في المشغّل.')+
-     (hd?t(' Choisis HD pour '+hd+' fichier(s).',' اختر HD لعرض '+hd+' من الملفات.'):'')+
-     (failed?t(' Non ajoutés ou hors limites : '+failed+'. Essaie un autre résultat.', ' لم تُضف '+failed+' من النتائج. جرّب نتيجة أخرى.'):'')
-   }catch(e){status.textContent=t('Impossible de vérifier les fichiers.','تعذّر فحص الملفات.')}
-   finally{busy=false;body.removeAttribute('aria-busy')}
+    message(t(applied+' fichier(s) associé(s). Tu peux modifier les choix.', 'تم ربط '+applied+' ملف. يمكنك تعديل الاختيارات.')+
+     (hd?t(' HD nécessaire pour '+hd+' fichier(s).',' يلزم HD لعرض '+hd+' ملفات.'):'')+
+     (failed?t(' '+failed+' non associés. Vérifie la connexion, la taille ou le nombre de modèles.', ' تعذّر ربط '+failed+' من النتائج. تحقّق من الاتصال والحجم وعدد المجسّمات.'):''))
+   }catch{if(fresh())message(t('Vérification impossible. Réessaie ou choisis un autre modèle.','تعذّر فحص الملفات. أعد المحاولة أو اختر مجسّماً آخر.'))}
+   finally{
+    clearTimeout(deadline);
+    if(rev===version){checking=null;lock(false)}
+   }
   }
-  $('findAll').onclick=async()=>{
-   const rev=version;if(busy)return;$('findAll').disabled=true;body.hidden=false;
-   $('findTerms')?.replaceChildren();picker.replaceChildren();list.replaceChildren();batch.hidden=undo.hidden=true;
-   status.textContent=t('Recherche en cours…','جارٍ البحث…');
-   try{const result=await load();if(rev!==version)return;rows=result;report();limit=6;choices()}
-   catch{status.textContent=t('Index indisponible. Réessaie en ligne.','الفهرس غير متاح. جرّب عند الاتصال.')}
-   finally{$('findAll').disabled=false}
+  async function runSearch(auto){
+   const rev=version;if(busy)return;
+   lock(true);body.hidden=false;compare.hidden=auto;stats.textContent='';
+   message(t('Recherche des meilleurs modèles…','جارٍ البحث عن أنسب المجسّمات…'));
+   $('findTerms')?.replaceChildren();picker.replaceChildren();list.replaceChildren();batch.hidden=nearest.hidden=undo.hidden=true;
+   status.textContent=t('Chargement de l’index…','جارٍ تحميل الفهرس…');
+   try{
+    const result=await load();if(rev!==version)return;
+    rows=result;report();limit=6;choices();message('');
+    if(auto&&!rows.partial&&!missing().length&&items.some(i=>!i.url)){
+     message(t('Aucun résultat pour les sujets restants. Les schémas disponibles sont conservés.','لا توجد نتائج للمواضيع المتبقية. تبقى الرسوم المتوفرة دون تغيير.'))
+    }
+    if(auto&&missing().length&&!rows.partial){lock(false);await apply(missing(),true)}
+    if(rev!==version)return;
+    if(rows.partial)message(t('Index principal indisponible. Relance la recherche avant une association automatique.','لم يكتمل تحميل الفهرس. أعد البحث قبل الربط التلقائي.'))
+   }catch{if(rev===version)message(t('Impossible de charger l’index. Relance la recherche.','تعذّر تحميل الفهرس. أعد البحث.'))}
+   finally{if(rev===version)lock(false)}
+  }
+  $('findAll').onclick=()=>{
+   if(!body.hidden&&rows.length&&!rows.partial&&items[0]?.hits){
+    compare.hidden=false;display();picker.focus()
+   }else return start(()=>runSearch(false))
   };
+  quick.onclick=autoStart;
+  nearest.onclick=()=>start(()=>apply(missing(),true));
   picker.onchange=()=>{limit=6;display()};$('findGo').onclick=search;
   field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}};
-  batch.onclick=()=>apply(exact());
-  undo.onclick=()=>{if(previous&&!busy){update(previous);previous='';report();choices()}};
-  return {reset,refresh(){report();if(!body.hidden&&rows.length&&items.length)choices(picker.value)}}
+  batch.onclick=()=>start(()=>apply(exact()));
+  undo.onclick=()=>{if(previous&&!busy){update(previous);previous='';message('');report();choices()}};
+  return {reset,ready,refresh(){if(busy)return;report();if(!body.hidden&&rows.length&&items.length)choices(picker.value)}}
  }
  return {mount,topics,match,searchTopics,bind,load}
 })();
