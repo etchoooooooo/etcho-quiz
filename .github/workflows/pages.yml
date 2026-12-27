@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html 404.html a-propos.html confidentialite.html manifest.webmanifest sw.js sitemap.xml \
-                google5c81614822bee120.html .nojekyll css js assets _site/
+                google5c81614822bee120.html 116ccc618f119f3911efde540bb7d43c.txt .nojekyll css js assets _site/
           V="${GITHUB_SHA::8}"
           grep -rl "__V__" _site | xargs -r sed -i "s/__V__/$V/g"
           echo "Version $V"
