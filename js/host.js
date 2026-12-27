@@ -11,8 +11,9 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
    <button class="back" id="bk">← Retour</button>
    <h2 style="font-size:34px">Créer une partie</h2>
    <label class="field">Quiz<select id="s-src">${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===src0?"selected":""}>✨ ${esc(z.title)} (${z.questions.length} q.)</option>`).join("")}</select></label>
+   <button id="shareDirect" class="sbtn">${dual("Partager par lien","مشاركة برابط")}</button><input id="directUrl" readonly hidden aria-label="Lien">
    <div class="muted" id="s-count" style="font-weight:800"></div>
-   <div class="field">Mode de jeu<div class="seg" id="s-teams"><button data-v="0" class="on">👤 Chacun pour soi</button><button data-v="2">2 équipes</button><button data-v="3">3 équipes</button><button data-v="4">4 équipes</button></div></div>
+   ${modePicker()}<div class="field">Mode de jeu<div class="seg" id="s-teams"><button data-v="0" class="on">👤 Chacun pour soi</button><button data-v="2">2 équipes</button><button data-v="3">3 équipes</button><button data-v="4">4 équipes</button></div></div>
    <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="0" class="on">⏱ 1 min par question</button><button data-v="1">Selon la question</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
    <label class="chk"><input type="checkbox" id="s-shuf"> 🔀 Mélanger l'ordre des questions</label>
    <div class="err" id="f-err"></div>
@@ -24,13 +25,26 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
   const src=()=>$("#s-src").value;
   const pickQs=()=>{const z=Quizzes.get(src());return z?z.questions:[]};
   const count=()=>{const qs=pickQs();const pv=+$("#s-pace .on").dataset.v,mult=pv||1;
-    const min=Math.round(qs.reduce((a,q)=>a+(pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:"Ce quiz est vide";$("#go").disabled=!qs.length};
-  $("#s-src").onchange=count;
+    const min=Math.round(qs.reduce((a,q,i)=>a+(selectedWorld()===3?[30,22,15][Math.floor(i*3/qs.length)]:pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:"Ce quiz est vide";$("#go").disabled=!qs.length};
+  $("#s-src").onchange=()=>{$("#directUrl").hidden=true;count()};
+  $("#shareDirect").onclick=async()=>{
+   const z=Quizzes.get(src()),out=$("#directUrl");
+   if(!confirm(dual("Toute personne ayant le lien pourra lire le quiz et ses réponses. Continuer ?","يمكن لكل من لديه الرابط قراءة الأسئلة والأجوبة. متابعة؟")))return;
+   try{const link=await shareQuiz(z);if(src()!==z.id)return;out.value=link;out.hidden=false;out.select();try{await navigator.clipboard.writeText(link);toast(dual("Lien copié","تم نسخ الرابط"))}catch{}}
+   catch{toast(dual("Connexion requise pour le partage.","تحتاج للاتصال للمشاركة."))}
+  };
+  app.querySelectorAll("[name=world]").forEach(b=>b.onchange=()=>{
+   const m=selectedWorld();
+   $("#s-pace").parentElement.hidden=m===3;
+   $("#s-teams").parentElement.hidden=m>=4&&m!==7;
+   if(m===7&&!+$("#s-teams .on").dataset.v)$("#s-teams [data-v='2']").click();
+   $("#go").textContent=dual("Ouvrir la salle","افتح الغرفة")+" · "+worlds()[m][0];count()
+  });
   $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
   $("#bk").onclick=renderHome;
   $("#hw").onclick=()=>{Snd.tap();const z=Quizzes.get(src());if(z)renderHwCreate(z,$("#s-shuf").checked)};
   $("#go").onclick=async()=>{if(!["ok","peer","fb"].includes(NET.status)){$("#f-err").textContent=LANG==="ar"?"تحقق من الاتصال وأعد المحاولة.":"Vérifie la connexion et réessaie.";return}Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME,teams=+$("#s-teams .on").dataset.v;
-    const z=Quizzes.get(src());let sel=registerQuiz(z);const title=z.title;if($("#s-shuf").checked)sel=shuffle(sel);
+    const world=selectedWorld();const z=Quizzes.get(src());let sel=registerQuiz(z);const title=z.title;if($("#s-shuf").checked||selectedWorld()===8)sel=shuffle(sel);
     $("#go").disabled=true;$("#go").textContent="Ouverture…";
     let code,conn=null,lastErr=null;
     for(let tries=0;tries<4&&!conn;tries++){code=String(1000+Math.floor(Math.random()*9000));
@@ -38,10 +52,10 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
     if(!conn){$("#f-err").textContent="Impossible d'ouvrir la salle ("+esc((lastErr&&lastErr.type)||"réseau")+"). Vérifie la connexion Internet et réessaie.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}
     if(!conn.peer){try{await conn.r.emit("st",{v:0,c:code,ping:1})}catch(e){
       if(e&&e.code==="not_permitted"){$("#f-err").textContent="Seul le propriétaire (ou un éditeur) de cette page peut animer une partie. Utilise ton propre compte formateur.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}}}
-    startHost(code,sel,mult,conn,title,fixT,teams)}}
+    startHost(code,sel,mult,conn,title,fixT,world===7?(teams||2):world>=4?0:teams,world)}}
 
-function startHost(code,sel,mult,conn,title,fixT,teams){
-  H={code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0,teams:teams||0};
+function startHost(code,sel,mult,conn,title,fixT,teams,world=0){
+  H={world,code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0,teams:teams||0};
   newEngine();wireHost();renderHostLobby()}
 function wireHost(){const code=H.code;
   H.r.presence({r:"h",c:code}).catch(()=>{});
@@ -53,7 +67,7 @@ const joinURL=()=>location.origin+location.pathname+"?code="+H.code;
 async function drawJoinQR(){const box=$("#qr");if(!box)return;
   try{if(!window.qrcode)await loadScriptOnce(["https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
     const q=qrcode(0,"M");q.addData(joinURL());q.make();if($("#qr")===box)box.innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){box.remove()}}
-function newEngine(e0){const e=e0||new Engine(H.sel,H.mult,H.code);e.fixT=H.fixT||0;e.teams=H.teams||0;H.engine=e;H.evSeen=0;
+function newEngine(e0){const e=e0||new Engine(H.sel,H.mult,H.code);if(!e0)e.quest=mission(e,H.world);H.world=e.quest?.m||0;e.fixT=H.fixT||0;e.teams=H.teams||0;H.engine=e;H.evSeen=0;
   e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}else if(k==="pause"){emitState();updPauseUI()}saveHost()};
   if(H.r)syncPeers(H.r.peers())}
 // pause : bouton et bandeau
@@ -75,7 +89,7 @@ function syncPeers(peers){const e=H.engine;const present=new Set();
   for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
     const n=safeName(clean(ps.n)||"Grimpeur"),av=CHARS[ps.av]?ps.av:"pixel";if(e.isBanned(pr.peer,clean(ps.n)))continue;
     // partie verrouillée : seuls les joueurs déjà inscrits (même identité, ou même prénom hors ligne) peuvent revenir
-    if(e.locked&&!e.players.has(pr.peer)&&![...e.players.values()].some(p=>!p.online&&p.n===n))continue;
+    if((e.locked||(e.quest?.m===4&&e.players.size>=2)||(e.quest?.m>=4&&e.ph!=="lobby"))&&!e.players.has(pr.peer)&&![...e.players.values()].some(p=>!p.online&&p.n===n))continue;
     present.add(pr.peer);
     const pl=e.addPlayer(pr.peer,n,av);
     if(e.ph==="q"&&ps.g===e.g&&ps.ans&&typeof ps.ans==="object"){const a=ps.ans[String(e.seq)];if(Array.isArray(a))e.submit(pr.peer,e.seq,a[0],a[1],a[2])}
@@ -98,7 +112,7 @@ function renderHostLobby(){VIEW="hlobby";
      <div class="qr" id="qr" aria-label="QR code pour rejoindre la partie"></div>
      <ol class="steps">
        <li><span class="n">1</span>Scannez le QR code avec l'appareil photo du téléphone</li>
-       <li><span class="n">2</span>Ou ouvrez ce site et touchez « Je suis stagiaire », puis entrez le code</li>
+       <li><span class="n">2</span>Ou entrez le code sur la page d’accueil</li>
        <li><span class="n">3</span>Choisissez votre prénom et votre grimpeur</li>
      </ol>
      <div style="flex:1"></div>
@@ -109,14 +123,15 @@ function renderHostLobby(){VIEW="hlobby";
      <div id="hm"></div>
      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="font-size:24px">Au camp de base</h3><span class="muted" style="font-weight:800" id="lc"></span></div><div class="players" id="pls"></div></div>
    </div></div></div>`;bindHostBar();
-  H.mtn=Mountain($("#hm"),{big:true});drawLobbyPlayers();drawJoinQR();
+  H.mtn=terrain($("#hm"),H.engine,true);drawLobbyPlayers();drawJoinQR();
   $("#pls").onclick=ev=>{const b=ev.target.closest("[data-kick]");if(b){Snd.tap();kickPlayer(b.dataset.kick)}};
   $("#start").onclick=()=>{Snd.start();H.engine.start();FB.count("parties");FB.count("joueurs",H.engine.players.size)}}
 function drawLobbyPlayers(){const e=H.engine;const list=[...e.players.values()];
   const box=$("#pls");if(!box)return;
   box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}" ${p.team>=0?`style="box-shadow:inset 0 0 0 3px ${TEAMS[p.team].c}" title="${TEAMS[p.team].n}"`:""}>${avHTML(p.av,36)}${esc(p.n)}${p.bot?"":`<button class="kick" data-kick="${esc(p.id)}" aria-label="Exclure ${esc(p.n)}" title="Exclure">✕</button>`}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;
   $("#lc").textContent=list.length+" connecté"+(list.length>1?"s":"");$("#hb-n").textContent=list.filter(p=>p.online).length;
-  $("#start").disabled=!list.length;
+  $("#start").disabled=!list.length||([4,6,7].includes(e.quest?.m)&&list.filter(p=>p.online).length<Math.max(2,e.teams));
+  if(e.quest)$("#start").textContent=worlds()[e.quest.m][0]+($("#start").disabled?" · "+dual("En attente","في الانتظار"):" ▶");
   H.mtn&&H.mtn.update(list.map(p=>({id:p.id,n:p.n,av:p.av,prog:0})))}
 
 function hostPreview(q){
@@ -151,7 +166,7 @@ function heatStrip(e){const hot=e.ranking().filter(p=>p.streak>=1).sort((a,b)=>b
 function renderHostQuestion(){VIEW="hq";const e=H.engine,q=e.q();
   countdown(Math.max(0,e.deadline-1500-now()-e.T()*1000));
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.part?`Partie ${q.part} · ${["","Historique","Fabrication","Préparation"][q.part]}`:esc(H.title||"Quiz IA")}</span><span class="qtag" style="background:var(--orange)">${TYPELABEL[q.type]}</span>${q.dbl?'<span class="qtag x2">×2 points</span>':""}<div style="flex:1"></div>${canSpeak()?'<button class="btn ghost" id="say" title="Lire la question à voix haute">🔈 Lire</button>':""}<button class="btn ghost" id="pause">${e.paused?"▶ Reprendre":"⏸ Pause"}</button><button class="btn ghost" id="skip">Révéler ⏭</button></div>
+   ${landscape(e.quest,false,true)}<div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.part?`Partie ${q.part} · ${["","Historique","Fabrication","Préparation"][q.part]}`:esc(H.title||"Quiz IA")}</span><span class="qtag" style="background:var(--orange)">${TYPELABEL[q.type]}</span>${q.dbl?'<span class="qtag x2">×2 points</span>':""}<div style="flex:1"></div>${canSpeak()?'<button class="btn ghost" id="say" title="Lire la question à voix haute">🔈 Lire</button>':""}<button class="btn ghost" id="pause">${e.paused?"▶ Reprendre":"⏸ Pause"}</button><button class="btn ghost" id="skip">Révéler ⏭</button></div>
    <div class="pause-banner ${e.paused?"":"hide"}" id="pz">⏸ Partie en pause · le chrono est arrêté</div>
    <div class="hq">
      <div class="card" style="display:flex;flex-direction:column;gap:18px">
@@ -190,7 +205,7 @@ function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.q
   const rate=st.n?Math.round(st.sum/st.total*100):0;
   Snd.good();H.climbed=false;
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.type==="poll"?`🗳️ ${st.n} vote${st.n>1?"s":""}`:rate+" % de réussite"}</span><span class="qtag" style="background:var(--orange)" id="cc"></span><div style="flex:1"></div><button class="btn big" id="nx">${e.qi+1>=e.sel.length?"Podium final 🏁":"Question suivante ▶"}</button></div>
+   ${landscape(e.quest,false,true)}<div class="qhead"><span class="qtag">Question ${e.qi+1} / ${e.sel.length}</span><span class="qtag p">${q.type==="poll"?`🗳️ ${st.n} vote${st.n>1?"s":""}`:rate+" % de réussite"}</span><span class="qtag" style="background:var(--orange)" id="cc"></span><div style="flex:1"></div><button class="btn big" id="nx">${e.qi+1>=e.sel.length?"Podium final 🏁":"Question suivante ▶"}</button></div>
    <div class="hr">
      <div class="card" style="display:flex;flex-direction:column;gap:14px">
        <div class="qtext" style="font-size:clamp(22px,2.2vw,32px)">${esc(q.q)}</div>
@@ -202,10 +217,10 @@ function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.q
        <div class="hgrid"><div class="card feed" id="feed"></div><div class="card top5" id="top5"></div></div>
        ${heatStrip(e)}${teamBoard(e)}
      </div></div></div>`;bindHostBar();hotBanner(e.hot);
-  H.mtn=Mountain($("#hm"),{big:true});H.mtn.update(hostClimb(e,true));
+  H.mtn=terrain($("#hm"),H.engine,true);H.mtn.update(hostClimb(e,true));
   setTimeout(()=>{H.climbed=true;if(VIEW==="hrev")H.mtn.update(hostClimb(e))},700);
   updHostReveal();
-  $("#nx").onclick=()=>{Snd.start();e.next()}}
+  $("#nx").onclick=()=>{Snd.start();advanceQuest(e)}}
 
 function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
   // résultats détaillés gardés pour le formateur (écran 📊 Résultats, export Excel)
@@ -213,9 +228,9 @@ function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
   const pod=[rk[1],rk[0],rk[2]].map((p,i)=>p?`<div class="pod hid ${["p2","p1","p3"][i]}" data-r="${[2,1,3][i]}"><div class="e">${charSVG(p.av,"happy",i===1?5:0)}</div><div class="nm">${esc(p.n)}</div><div class="blk"><b>${[2,1,3][i]}</b><span>${p.score} pts</span></div></div>`:"").join("");
   const weak=e.qstats.map((s,i)=>({q:QBY[e.sel[i]],r:s&&s.total?s.sum/s.total:0})).filter(w=>w.q&&w.q.type!=="poll").sort((a,b)=>a.r-b.r).slice(0,3);
   app.innerHTML=hostBar()+`<div class="wrap">
-   <div style="display:flex;align-items:center;gap:16px"><div class="end-char" aria-hidden="true">${charSVG(randChar(),"happy",5)}</div><h1 style="font-size:52px;color:var(--deep)" id="endt">Qui atteint le sommet ?</h1><div style="flex:1"></div><button class="btn ghost" id="res">📊 Résultats</button><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
+   <div style="display:flex;align-items:center;gap:16px"><div class="end-char" aria-hidden="true">${charSVG(randChar(),"happy",5)}</div><h1 style="font-size:52px;color:var(--deep)" id="endt">${e.quest?"Podium":"Qui atteint le sommet ?"}</h1><div style="flex:1"></div><button class="btn ghost" id="res">📊 Résultats</button><button class="btn teal" id="again">Nouvelle partie 🔁</button></div>
    ${e.teams?`<div class="card">${teamBoard(e,true)}</div>`:""}
-   <div class="endgrid">
+   ${landscape(e.quest,true)}<div class="endgrid">
      <div class="card"><div class="podium">${pod}</div>
        <div class="top5" style="margin-top:16px">${rk.slice(3).map((p,i)=>`<div class="row"><span class="rk">${i+4}</span>${avHTML(p.av,34)}<span class="nm">${esc(p.n)} <small>record 🔥${p.best}</small></span><span class="pts">${p.score}</span></div>`).join("")}</div></div>
      <div class="card"><h3 style="font-size:26px;margin-bottom:12px">📌 Points à revoir ensemble</h3><div class="review">${weak.map(w=>`<div class="rv"><span class="pc">${Math.round(w.r*100)} %</span><b>${esc(w.q.q)}</b>${esc(w.q.ex)}${w.q.sl?`<div class="slideref">Diapo ${esc(w.q.sl)}</div>`:""}</div>`).join("")}</div></div>
@@ -223,7 +238,7 @@ function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
   const show=r=>{const el=document.querySelector(`.pod[data-r="${r}"]`);if(el)el.classList.remove("hid")};
   let t=0;const roll=setInterval(()=>{Snd.tick();if(++t>34)clearInterval(roll)},90);
   setTimeout(()=>{show(3);Snd.good()},1200);setTimeout(()=>{show(2);Snd.good()},2600);
-  setTimeout(()=>{show(1);Snd.win();confetti(4500);const h=$("#endt");if(h&&rk[0])h.textContent=`${rk[0].n} atteint le sommet ! 🏔️`},4200);
+  setTimeout(()=>{show(1);Snd.win();confetti(4500);const h=$("#endt");if(h&&!e.quest&&rk[0])h.textContent=`${rk[0].n} atteint le sommet ! 🏔️`},4200);
   $("#again").onclick=()=>{newEngine();emitState();renderHostLobby()};
   $("#res").onclick=()=>renderResults(Results.get(e.resultId)?e.resultId:undefined)}
 // tableau des équipes (révélation et fin de partie)
@@ -245,6 +260,8 @@ function bindHostTabs(initialAR=false){
     <div class="library-actions"><button class="btn" id="ar-new">Créer un cours AR</button>
     <button class="btn ghost" id="ar-import">Importer un cours</button></div>
     <div id="ar-list" aria-live="polite"></div></div>`);
+  back.insertAdjacentHTML('afterend',toolsBar(true));
+  bindTools(true);
   const arPane=$('#ar-pane'),list=$('#ar-list');
   const open=(query='')=>location.assign('./assets/ar/index.html'+query);
   $('#ar-new').onclick=()=>open();

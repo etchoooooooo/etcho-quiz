@@ -40,7 +40,7 @@ const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+ms
   if(!M102){check(G("h",`document.getElementById("s-src").value`)===rep.id,"sélecteur Source présélectionné sur le quiz");
   check(G("h",`!document.getElementById("s-part")`),"plus de choix de parties (cours M102 retiré)")}
   log("Hôte : "+G("h",`document.getElementById("s-count").textContent`));
-  G("h",`document.getElementById("go").click()`);
+  const mode=Number(new URLSearchParams(location.search).get("mode"));if(mode)G("h",`document.querySelector('[name=world][value="${mode}"]').click()`);G("h",`document.getElementById("go").click()`);
   const code=await until(()=>G("h","H&&H.code"),"ouverture de la salle");
   log("Salle ouverte, code "+code);
   // élèves
@@ -69,9 +69,11 @@ const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+ms
     for(const id of ["p1","p2"])G(id,`(()=>{const c=document.querySelector(".chest[data-i]");if(c)c.click()})()`);
     await sleep(1300);
     G("h",`document.getElementById("nx").click()`);
+    if(mode===2)G("h",`(()=>{const d=document.querySelector("dialog");if(d){const s=String(H.engine.quest.code);d.querySelector("input").value=s.slice(1)+s[0];d.querySelector("form").requestSubmit()}})()`)
   }
   await until(()=>G("h","VIEW")==="hend","podium");
   for(const id of ["p1","p2"])await until(()=>G(id,"VIEW")==="pend","fin chez "+id);
+  if(mode)check(["p1","p2"].every(id=>G(id,"P.st.quest.m")===mode&&G(id,"P.st.quest.value")===G("h","H.engine.quest.value")),"objectif synchronisé");
   check(got===N,`${got}/${N} questions ${M102?"du cours intégré sans cq":"reçues par les élèves via cq"}`);
   check(G("h","document.querySelectorAll('.pod').length")===2,"podium affiché chez l'hôte");
   check(G("h","document.querySelectorAll('.review .rv').length")>0,"« Points à revoir ensemble » affiché");

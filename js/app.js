@@ -95,26 +95,28 @@ function renderHome(){VIEW="home";
   const sh=typeof savedHost==="function"&&savedHost(),sp=typeof savedPlayer==="function"&&savedPlayer();
   const resume=(sh&&!sp)?`<div class="card resume-card"><div><b>⏯ Une partie est en cours</b><span>Code ${esc(sh.code)} · ${sh.e.ph==="lobby"?"salle d'attente":sh.e.ph==="end"?"podium":`question ${sh.e.qi+1}/${sh.e.sel.length}`}</span></div><button class="btn" id="rs-host">Reprendre</button><button class="btn ghost" id="rs-drop">Terminer</button></div>`
     :sp?`<div class="card resume-card"><div><b>🎒 Tu étais dans la partie ${esc(sp.code)}</b><span>${esc(sp.n)}</span></div><button class="btn" id="rs-pl">Rejoindre à nouveau</button><button class="btn ghost" id="rs-pdrop">Non merci</button></div>`:"";
-  let welcome="";try{welcome=!resume&&!localStorage.getItem("etcho_welcome")?`<div class="card welcome"><b>👋 Bienvenue sur Etcho Quiz !</b><ol><li><span>✨</span><div><b>Crée un quiz</b> à partir de ton cours avec l'IA (2 minutes)</div></li><li><span>🧑‍🏫</span><div><b>Ouvre une partie</b> et affiche-la au vidéoprojecteur</div></li><li><span>📱</span><div><b>Les stagiaires scannent le QR code</b> et jouent sur leur téléphone</div></li></ol><div class="as-actions"><button class="btn" id="wl-go">✨ Créer mon premier quiz</button><button class="btn ghost" id="wl-ok">J'ai compris</button></div></div>`:""}catch(e){}
-  app.innerHTML=topbar()+`<div class="wrap">${resume}${welcome}<div class="home">
+  const progress=profilePlus();
+  app.innerHTML=topbar()+`<div class="wrap landing">${resume}
+   <div class="home">
    <div class="hero">
-     <button class="hero-char" id="hero-char" aria-label="Changer de personnage"></button><div class="hero-cap" id="hero-cap" aria-live="polite"></div>
-     <h1>Grimpe la montagne du <span>savoir</span></h1>
-     <p class="muted" style="font-weight:700">Réponds juste et vite pour grimper plus haut que les autres. Transforme n'importe quel cours en quiz avec l'IA, puis joue en classe ou en solo.</p>
+    <button class="hero-char" id="hero-char" aria-label="Changer de personnage"></button>
+    <h1>${dual("Apprendre en <span>jouant.</span>","تعلّم <span>باللعب.</span>")}</h1>
+    <button id="profilePlus">${dual("Mon profil","ملفي")} · ${progress.xp} XP　🔥 ${progress.days}</button>
    </div>
    <div class="roles">
-     <button class="role" id="r-join" ${dis?"disabled":""}><div class="ic">🎒</div><div><b>Je suis stagiaire</b><span>Rejoindre une partie avec le code du formateur</span></div></button>
-     <button class="role" id="r-host"><div class="ic">🧑‍🏫</div><div><b>Je suis formateur</b><span>Créer une partie et l'afficher au vidéoprojecteur</span></div></button>
-     <button class="role" id="r-solo"><div class="ic">🎯</div><div><b>Entraînement solo</b><span>S'entraîner contre 3 robots</span></div></button>
-     <button class="role" id="r-ai"><div class="ic">✨</div><div><b>Créer un quiz avec l'IA</b><span>Transformer n'importe quel cours en quiz jouable</span></div></button>
-     <button class="role" id="r-ar"><img class="ic" src="./assets/ar/robot.png" alt=""><div><b>Explication en AR</b><span>Anime ton cours avec le robot et partage-le par QR code</span></div></button>
-     ${note?`<div class="netnote">${esc(note)}</div>`:""}
+    <form id="quick" class="card"><label for="pin">${dual("Rejoindre une partie","انضم للعبة")}</label><div><input id="pin" dir="ltr" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" value="${esc($("#pin")?.value||"")}"><button class="btn" id="r-join" ${dis?"disabled":""}>${dual("Entrer","دخول")}</button></div>${note?`<small class="muted">${esc(note)}</small>`:""}</form>
+    <button class="role" id="r-host"><div class="ic">✎</div><div><b>Je suis formateur</b><span>${dual("Quiz, cours AR, examens et médias","اختبارات ودروس AR وامتحانات ووسائط")}</span></div></button>
+    <button class="role" id="r-solo"><div class="ic">▶</div><div><b>Entraînement solo</b><span>Boss Battle · Escape Room · Bomb Mode</span></div></button>
+    <details class="student"><summary>${dual("Espace stagiaire · Réviser","فضاء المتدرب · المراجعة")}</summary>${toolsBar(false)}</details>
    </div></div></div>${footerHTML()}`;
-  bindBar();heroStart();
-  const wl=()=>{try{localStorage.setItem("etcho_welcome","1")}catch(e){}};if($("#wl-ok")){$("#wl-ok").onclick=()=>{wl();$(".welcome").remove()};$("#wl-go").onclick=()=>{wl();renderStudio()}}
+  bindBar();heroStart();bindTools(false);
+  $(".landing").onpointermove=e=>e.currentTarget.style.setProperty("--lightX",Math.round(e.clientX/innerWidth*100)+"%");
+  $("#profilePlus").onclick=showProfilePlus;
+  $("#quick").onsubmit=e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;renderJoin();$("#f-code").value=pin;if(pin)$("#f-name").focus()};
+  $("#pin").oninput=e=>e.target.value=e.target.value.replace(/[^0-9]/g,"");
   const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}
   const rp=$("#rs-pl");if(rp){rp.onclick=()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}const s=savedPlayer();rp.disabled=true;rp.textContent="Connexion…";startPlayer({n:s.n,av:s.av,code:s.code})};$("#rs-pdrop").onclick=()=>{clearPlayer();renderHome()}}
-  $("#r-join").onclick=renderJoin;$("#r-host").onclick=renderHostSetup;$("#r-solo").onclick=()=>renderProfile("solo");$("#r-ai").onclick=()=>renderStudio();$("#r-ar").onclick=openARStudio;
+  $("#r-host").onclick=renderHostSetup;$("#r-solo").onclick=()=>renderProfile("solo");
 }
 
 /* ================= PROFILE / JOIN ================= */
@@ -146,23 +148,23 @@ function renderProfile(mode,pre){VIEW="profile";const needCode=mode==="join";
   if(draft){const i=quizzes.findIndex(z=>z.id===draft.id);if(i>=0)quizzes.splice(i,1);quizzes.unshift(draft)}
   const preId=draft?draft.id:pre;
   // solo : il faut au moins un quiz (plus de cours intégré)
-  if(mode==="solo"&&!quizzes.length){VIEW="profile";app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Entraînement solo</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="to-ai">✨ Créer un quiz avec l'IA</button></div></div></div>`;
-    bindBar();$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();return}
+  if(mode==="solo"&&!quizzes.length){VIEW="profile";app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Entraînement solo</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="demoPlus">${dual("Essayer avec 6 questions","جرّب 6 أسئلة")}</button><button class="btn ghost" id="to-ai">✨ Créer un quiz avec l'IA</button></div></div></div>`;
+    bindBar();$("#demoPlus").onclick=demoPlus;$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();return}
   const srcSel=quizzes.length?`<label class="field">Quiz<select id="f-src">${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===preId?"selected":""}>✨ ${esc(z.title)}${z===draft?" (brouillon)":""} · ${z.questions.length} q.</option>`).join("")}</select></label>`:"";
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
     <button class="back" id="bk">← Retour</button>
     <h2 style="font-size:34px">${needCode?"Rejoindre la partie":"Entraînement solo"}</h2>
-    ${srcSel}${profileFields(needCode)}
+    ${srcSel}${needCode?"":modePicker(true)}${profileFields(needCode)}
     <button class="btn big full" id="go">${needCode?"C'est parti !":"Commencer l'entraînement"}</button>
   </div></div>`;bindBar();bindProfile();$("#bk").onclick=renderHome;
   if(needCode)$("#f-code").focus();
   $("#go").onclick=async()=>{const p=readProfile(needCode);if(!p)return;Snd.start();
     if(mode==="solo"){const v=$("#f-src").value;const z=quizzes.find(x=>x.id===v)||quizzes[0];
-      startSolo(p,registerQuiz(z))}else startPlayer(p)}}
+      startSolo(p,registerQuiz(z),{world:selectedWorld()})}else startPlayer(p)}}
 
 /* ================= START ================= */
 new MutationObserver(()=>{document.querySelectorAll(".zbmp:empty").forEach(zoomBmp)}).observe(document.getElementById("app"),{childList:true,subtree:true});
-renderHome();
+renderHome();checkProof();
 // liens directs : ?code=1234 (QR code du formateur) et ?quiz=… (quiz partagé)
 (function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz"),hw=q.get("hw");
   if(hw)openHw(hw);

@@ -122,7 +122,7 @@ function renderPlayerQuestion(st){VIEW="pq";const q=qOf(st);(P.qs=P.qs||[])[st.q
   const submit=v=>{if(answered)return;answered=true;Snd.tap();vib(30);const t=Math.max(0,now()-shown);sendAnswer(v,t,usedJoker);renderSent(q)};
   const line=h>=5?pick(LINES.qmax):h>=3?pick(LINES.qhot):pick(LINES.q);
   app.innerHTML=playerHeader()+`<div class="pwrap">
-   <div class="pmeta"><span>Question ${st.qi+1}/${st.n} · ${TYPELABEL[q.type]}${q.dbl?' <b class="x2">×2</b>':""}</span>${canSpeak()?'<button class="say" id="say" aria-label="Lire la question à voix haute" title="Lire à voix haute">🔈</button>':""}<span id="p-left"></span></div>
+   ${landscape(st.quest,false,true)}<div class="pmeta"><span>Question ${st.qi+1}/${st.n} · ${TYPELABEL[q.type]}${q.dbl?' <b class="x2">×2</b>':""}</span>${canSpeak()?'<button class="say" id="say" aria-label="Lire la question à voix haute" title="Lire à voix haute">🔈</button>':""}<span id="p-left"></span></div>
    <div class="ptimer"><i id="p-bar"></i></div>
    <div class="qtop">${buddy(h>=3?"fire":"idle",line,"s",h)}<div class="qside">${heatMeter(h)}${f&2?`<span class="pw">🚀 ×${jet||2} si tu réponds juste</span>`:""}${f&1?'<span class="pw">🛡️ Protégé</span>':""}<button class="joker hide" id="jk">💡 Joker <small>×${jokers}</small></button></div></div>
    <div class="pq">${esc(q.q)}</div>${q.hint?`<div class="hintline">${esc(q.hint)}</div>`:""}
@@ -178,20 +178,20 @@ function renderPlayerReveal(st){VIEW="prev";stopSpeak();const q=qOf(st);const r=
     <div id="pm"></div>
     ${reactBar()}
     <details class="corr" ${ok===2?"":"open"}><summary>Voir la correction</summary>${answerHTML(q,answered?mineRaw:undefined)}${explainHTML(q)}</details>
-    ${P.mode==="solo"?`<button class="btn big full" id="nx">${st.qi+1>=st.n?"Voir le classement 🏁":"Question suivante ▶"}</button>`:`<p class="muted center" style="font-weight:800;flex:0">Regarde l'écran : la montagne bouge !</p>`}
+    ${P.mode==="solo"?`<button class="btn big full" id="nx">${st.qi+1>=st.n?"Voir le classement 🏁":"Question suivante ▶"}</button>`:`<p class="muted center" style="font-weight:800;flex:0">Regarde l’écran du formateur !</p>`}
   </div>`;bindBar();bindReacts();
   if(lost&&prevHeat>=2){document.body.classList.add("cooling");setTimeout(()=>document.body.classList.remove("cooling"),1600)}
-  P.mtn=Mountain($("#pm"));updPlayerReveal(st,true);
-  if(P.mode==="solo")$("#nx").onclick=()=>P.engine.next()}
+  P.mtn=terrain($("#pm"),st);updPlayerReveal(st,true);
+  if(P.mode==="solo")$("#nx").onclick=()=>advanceQuest(P.engine)}
 
 function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r=myRow(st);const rank=r?r.i+1:"–";applyHeat(0);
   Snd.win();if(r&&r.i<3)confetti(3500);
-  const recap=recapHTML(st);if(P.hw)hwSubmit(st);
+  const reward=earn(st,r);const recap=recapHTML(st);if(P.hw)hwSubmit(st);
   const best=r?r.p[19]:0;
-  app.innerHTML=playerHeader()+`<div class="pwrap">
+  app.innerHTML=playerHeader()+`<div class="pwrap">${reward}
    <div class="center" style="flex:0">
-     ${buddy(r&&r.i<3?"happy":"idle",rank===1?"ON A ATTEINT LE SOMMET !! 🏔️":r&&r.i<3?"Sur le podium, bravo à nous !":"Belle course ! On fera encore mieux la prochaine fois 💪","l",r&&r.i===0?5:0)}
-     <h2 style="font-size:36px">${rank===1?"Tu as atteint le sommet ! 🏔️":"Course terminée !"}</h2>
+     ${buddy(r&&r.i<3?"happy":"idle",st.quest?dual("Fin de la partie !","انتهت اللعبة!"):rank===1?"ON A ATTEINT LE SOMMET !! 🏔️":r&&r.i<3?"Sur le podium, bravo à nous !":"Belle course ! On fera encore mieux la prochaine fois 💪","l",r&&r.i===0?5:0)}
+     <h2 style="font-size:36px">${st.quest?"Podium":rank===1?"Tu as atteint le sommet ! 🏔️":"Course terminée !"}</h2>
      <div class="fb ${r&&r.i<3?"good":"part"}" style="width:100%"><h2>${rank}${rank===1?"er":"e"} / ${st.pl.length}</h2><div class="pts">${r?r.p[3]:0} points</div><div class="streak">🔥 Meilleure série : ${best}</div></div>
    </div>
    <div id="pm"></div>${reactBar()}
@@ -200,8 +200,8 @@ function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r
    ${recap?`<h3 style="font-size:24px">Ton récap</h3><div class="review">${recap}</div>`:""}
    ${P.mode==="solo"?`${P.hw?"":'<button class="btn big full" id="again">Rejouer 🔁</button>'}<button class="btn ghost full" id="home">Accueil</button>`:`<button class="btn ghost full" id="home">Accueil</button>`}
   </div>`;bindBar();bindReacts();
-  const m=Mountain($("#pm"));m.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me);
-  const ag=$("#again");if(ag)ag.onclick=()=>startSolo(P.prof,P.engine.sel);
+  const m=terrain($("#pm"),st);m.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me);
+  const ag=$("#again");if(ag)ag.onclick=()=>startSolo(P.prof,P.engine.sel,{world:st.quest?.m});
   $("#home").onclick=()=>{if(P.mode==="solo")clearInterval(P.iv);else leaveGame();applyHeat(0);renderHome()}}
 // récap des questions (solo, devoir et partie en classe) : ✔ ½ ✗ et l'explication des erreurs
 function recapHTML(st){let rows=[];
@@ -216,18 +216,20 @@ function renderPollReveal(st,q){VIEW="prev";const mine=P.mode==="solo"?P.engine.
     ${buddy("happy","Ton avis compte !","m",P.heat||0)}
     <div id="pm"></div>${reactBar()}
     ${P.mode==="solo"?`<button class="btn big full" id="nx">${st.qi+1>=st.n?"Voir le classement 🏁":"Question suivante ▶"}</button>`:`<p class="muted center" style="font-weight:800;flex:0">Regarde l'écran : les résultats du sondage s'affichent !</p>`}
-  </div>`;bindBar();bindReacts();P.mtn=Mountain($("#pm"));P.mtn.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me);
-  if(P.mode==="solo")$("#nx").onclick=()=>P.engine.next()}
+  </div>`;bindBar();bindReacts();P.mtn=terrain($("#pm"),st);P.mtn.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me);
+  if(P.mode==="solo")$("#nx").onclick=()=>advanceQuest(P.engine)}
 
 /* ================= SOLO ================= */
 function startSolo(prof,sel,opt={}){
   if(P&&P.iv)clearInterval(P.iv);
   if(!Array.isArray(sel)||!sel.length){renderProfile("solo");return}
   sel=sel.slice();
-  const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;
+  const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;e.quest=mission(e,opt.world);
   P={mode:"solo",prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1,hw:opt.hw||null};
   e.addPlayer("me",prof.n,prof.av);
+  if(opt.world===8)sel=shuffle(sel),e.sel=sel;
   const bots=opt.hw?[]:[["Robot Pixel","pixel",.75],["Robot Trame","tampon",.6],["Robot CMJN","goutte",.5]];
+  if(opt.world===4)bots.splice(1);
   bots.forEach((b,i)=>e.addPlayer("bot"+i,b[0],b[1],true));
   const push=()=>onPlayerState(e.state());
   e.onChange=k=>{if(k==="phase"||k==="chest")push();

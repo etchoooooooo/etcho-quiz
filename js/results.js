@@ -15,7 +15,7 @@ function buildResult(e,title){const all=e.sel.map(id=>QBY[id]);const ks=all.map(
   const players=e.ranking().filter(p=>!p.bot).map((p,i)=>({rank:i+1,n:p.n,score:p.score,best:p.best||0,team:p.team!=null?p.team:-1,
     r:ks.map(k=>{const q=all[k],a=p.ans[k];return a?Math.round(grade(q,a.v)*100)/100:null})}));
   return {id:"r"+Date.now().toString(36),quiz:title||"Quiz",date:Date.now(),teams:e.teams||0,
-    questions:qs.map(q=>({q:q.q,type:q.type})),players}}
+    review:JSON.stringify(qs),questions:qs.map(q=>({q:q.q,type:q.type})),players}}
 const pct=x=>x==null?"–":Math.round(x*100)+" %";
 function qRates(r){return r.questions.map((_,k)=>{const v=r.players.map(p=>p.r[k]).filter(x=>x!=null);return r.players.length?v.reduce((a,b)=>a+b,0)/r.players.length:0})}
 function playerRate(p){return p.r.length?p.r.reduce((a,b)=>a+(b||0),0)/p.r.length:0}
@@ -32,7 +32,7 @@ function resultCSV(r){const c=v=>{v=String(v==null?"":v);return /[;"\n]/.test(v)
 function renderResults(openId){VIEW="results";const list=Results.list();const r=openId?Results.get(openId):null;
   const back=`<button class="back" id="bk">← ${r?"Tous les résultats":"Accueil"}</button>`;
   if(!r){app.innerHTML=topbar()+`<div class="wrap studio"><div class="as-head">${back}<h2>📊 Résultats des parties</h2></div>
-    <section class="card as-sec">${list.length?`<div class="myq">${list.map(x=>`<div class="it"><b>${esc(x.quiz)}<br><span class="as-meta">${new Date(x.date).toLocaleString(LANG==="ar"?"ar-MA":"fr-FR",{dateStyle:"medium",timeStyle:"short"})} · ${x.players.length} stagiaire${x.players.length>1?"s":""} · réussite ${pct(x.players.length?x.players.reduce((a,p)=>a+playerRate(p),0)/x.players.length:0)}</span></b>
+    ${weeklyPlus(list)}<section class="card as-sec">${list.length?`<div class="myq">${list.map(x=>`<div class="it"><b>${esc(x.quiz)}<br><span class="as-meta">${new Date(x.date).toLocaleString(LANG==="ar"?"ar-MA":"fr-FR",{dateStyle:"medium",timeStyle:"short"})} · ${x.players.length} stagiaire${x.players.length>1?"s":""} · réussite ${pct(x.players.length?x.players.reduce((a,p)=>a+playerRate(p),0)/x.players.length:0)}</span></b>
       <button class="sbtn" data-open="${esc(x.id)}">Voir</button><button class="sbtn" data-csv="${esc(x.id)}">⬇ Excel</button><button class="sbtn" data-del="${esc(x.id)}">🗑</button></div>`).join("")}</div>`
       :`<div class="empty-q"><div style="font-size:44px">📊</div><b>Pas encore de résultats</b><p>Les résultats apparaissent ici à la fin de chaque partie en classe.</p></div>`}</section>
     <section class="card as-sec" id="hw-list"></section></div>`;
@@ -45,12 +45,19 @@ function renderResults(openId){VIEW="results";const list=Results.list();const r=
   app.innerHTML=topbar()+`<div class="wrap studio"><div class="as-head">${back}<h2>📊 ${esc(r.quiz)}</h2></div>
    <div class="as-meta">${new Date(r.date).toLocaleString(LANG==="ar"?"ar-MA":"fr-FR",{dateStyle:"full",timeStyle:"short"})} · ${r.players.length} stagiaires · ${r.questions.length} questions</div>
    <div class="as-actions"><button class="btn" id="csv">⬇ Télécharger pour Excel</button></div>
-   <section class="card as-sec"><h3>Points à revoir</h3><div class="review">${r.questions.map((q,i)=>({q,i,x:rates[i]})).sort((a,b)=>a.x-b.x).slice(0,3).map(o=>`<div class="rv"><span class="pc">${pct(o.x)}</span><b>Q${o.i+1} · ${esc(o.q.q)}</b></div>`).join("")}</div></section>
+   ${insights(r,rates)}<section class="card as-sec"><h3>Points à revoir</h3><div class="review">${r.questions.map((q,i)=>({q,i,x:rates[i]})).sort((a,b)=>a.x-b.x).slice(0,3).map(o=>`<div class="rv"><span class="pc">${pct(o.x)}</span><b>Q${o.i+1} · ${esc(o.q.q)}</b></div>`).join("")}</div></section>
    <section class="card as-sec"><h3>Stagiaires × questions</h3><div class="rtab-wrap"><table class="rtab"><thead><tr><th>#</th><th>Prénom</th>${r.teams?"<th>Équipe</th>":""}<th>Score</th>${r.questions.map((q,i)=>`<th title="${esc(q.q)}">Q${i+1}</th>`).join("")}<th>Réussite</th></tr></thead>
-     <tbody>${r.players.map(p=>`<tr><td>${p.rank}</td><td class="nm">${esc(p.n)}</td>${r.teams?`<td>${p.team>=0?`<span class="tdot" style="background:${TEAMS[p.team].c}"></span>${esc(TEAMS[p.team].n)}`:""}</td>`:""}<td><b>${p.score}</b></td>${p.r.map(cell).join("")}<td><b>${pct(playerRate(p))}</b></td></tr>`).join("")}</tbody>
+     <tbody>${r.players.map(p=>`<tr><td>${p.rank}</td><td class="nm">${esc(p.n)} ${playerRate(p)>=.5?`<button data-proof="${r.players.indexOf(p)}" aria-label="Attestation">🎓</button>`:""}</td>${r.teams?`<td>${p.team>=0?`<span class="tdot" style="background:${TEAMS[p.team].c}"></span>${esc(TEAMS[p.team].n)}`:""}</td>`:""}<td><b>${p.score}</b></td>${p.r.map(cell).join("")}<td><b>${pct(playerRate(p))}</b></td></tr>`).join("")}</tbody>
      <tfoot><tr><td></td><td>Réussite</td>${r.teams?"<td></td>":""}<td></td>${rates.map(x=>`<td>${pct(x)}</td>`).join("")}<td></td></tr></tfoot></table></div></section>
    <section class="card as-sec"><h3>Questions</h3><ol class="rq">${r.questions.map(q=>`<li>${esc(q.q)} <span class="as-meta">· ${esc(TYPELABEL[q.type]||q.type)}</span></li>`).join("")}</ol></section></div>`;
-  bindBar();$("#bk").onclick=()=>renderResults();$("#csv").onclick=()=>resDownload(r)}
+  bindBar();$("#bk").onclick=()=>renderResults();$("#csv").onclick=()=>resDownload(r);
+  app.querySelectorAll("[data-proof]").forEach(b=>b.onclick=()=>certificatePlus(r,+b.dataset.proof));
+  if($("#remediate"))$("#remediate").onclick=()=>{
+    const questions=JSON.parse(r.review).filter((_,i)=>rates[i]<.6).map(q=>normQ(q,{shuffle:false})).filter(Boolean);
+    if(!questions.length)return toast("Quiz indisponible");
+    const z=reId({id:Quizzes.newId(),title:"Révision · "+r.quiz,questions});
+    if(Quizzes.upsert(z))renderHostSetup(z.id);else toast("Stockage plein")
+  }}
 function saveBlob(b,name){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}
 // vrai fichier Excel mis en forme ; repli sur CSV si la bibliothèque ne peut pas se charger (hors ligne)
 async function resDownload(r){if(!r)return;const d=new Date(r.date).toISOString().slice(0,10),base=`resultats-${slug(r.quiz)}-${d}`;

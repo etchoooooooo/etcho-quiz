@@ -10,7 +10,10 @@ const Quizzes={
   // chaque enregistrement est daté ("updated") et envoyé au cloud si le formateur est connecté (js/firebase.js)
   upsert(z){const a=this.list();const i=a.findIndex(x=>x.id===z.id);const c=JSON.parse(JSON.stringify(z));c.updated=Date.now();
     if(i>=0)a[i]=c;else a.unshift(c);const ok=this.saveAll(a);if(ok&&typeof Cloud!=="undefined")Cloud.put(c);return ok},
-  remove(id){const ok=this.saveAll(this.list().filter(z=>z.id!==id));if(typeof Cloud!=="undefined")Cloud.del(id);return ok},
+  remove(id){const z=this.get(id);if(!z)return false;
+    const keep=[z,...readPlus("bin",[]).filter(x=>x.id!==id)].slice(0,20);
+    if(!storePlus("bin",keep))return false;
+    const ok=this.saveAll(this.list().filter(z=>z.id!==id));if(ok&&typeof Cloud!=="undefined")Cloud.del(id);return ok},
   // compteur + 3 caractères au hasard : pas de collision entre deux appareils synchronisés (ex. "qz4k7f")
   newId(){let n=+(ls.get("m102_qzseq")||0)||0;const used=new Set(this.list().map(z=>z.id));let id;
     do{n++;id="qz"+n+Math.random().toString(36).slice(2,5)}while(used.has(id));ls.set("m102_qzseq",String(n));return id}
@@ -595,7 +598,7 @@ function asDrawMine(){const box=$("#as-myq");if(!box)return;const list=Quizzes.l
       case "dl":downloadFile(slug(z.title)+".json",JSON.stringify({title:z.title,created:z.created,questions:z.questions},null,2));break;
       case "del":AS.confirmDel=id;asDrawMine();break;
       case "delno":AS.confirmDel=null;asDrawMine();break;
-      case "delok":Quizzes.remove(id);AS.confirmDel=null;if(AS.draft&&AS.draft.id===id)AS.saved=false;toast("Quiz supprimé");asDrawMine();asDrawPreview();asDrawStepper();break}};
+      case "delok":if(!Quizzes.remove(id))return;AS.confirmDel=null;if(AS.draft&&AS.draft.id===id)AS.saved=false;toast("Quiz supprimé");asDrawMine();asDrawPreview();asDrawStepper();break}};
   $("#as-jin").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
     try{const data=aiParse(await f.text());const arr=Array.isArray(data)&&data.length&&data[0]&&Array.isArray(data[0].questions)?data:data&&Array.isArray(data.quizzes)?data.quizzes:[data];
       const msgs=[];let n=0,nb=0;for(const one of arr){const {quiz,bad}=buildQuiz(one,f.name.replace(/\.json$/i,""),{shuffle:false});nb+=bad.length;
