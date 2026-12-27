@@ -1,6 +1,6 @@
-const readPlus=(key,initial)=>{try{return JSON.parse(ls.get("plus_"+key))??initial}catch{return initial}};
+const readPlus=(key,initial)=>{try{return JSON.parse(ls.get(Account.key("plus_"+key)))??initial}catch{return initial}};
 function storePlus(key,data){
- try{localStorage.setItem("plus_"+key,JSON.stringify(data));return true}
+ try{localStorage.setItem(Account.key("plus_"+key),JSON.stringify(data));return true}
  catch{toast(dual("Stockage plein. Sauvegarde impossible.","مساحة التخزين ممتلئة."));return false}
 }
 const profilePlus=()=>readPlus("progress",{xp:0,coins:0,days:0,seen:[],skins:[0],skin:0,wins:[]});
@@ -23,20 +23,28 @@ function pagePlus(title,content,back=renderHome){
  bindBar();$("#returnPlus").onclick=back;scrollTo(0,0)
 }
 function showProfilePlus(){
- const p=profilePlus(),av=ls.get("m102av")||"pixel";
+ const p=profilePlus(),av=ls.get(Account.key("m102av"))||"pixel";
  const badges=[p.xp&&"🏅 "+dual("Premier quiz","أول اختبار"),p.days>=3&&"🔥 3 "+dual("jours","أيام"),...p.wins.map(m=>"★ "+worlds()[m][0])].filter(Boolean);
- pagePlus(dual("Mon profil","ملفي"),`<section class="card center"><div class="portrait" style="background:${skins[p.skin]}">${charSVG(AV.includes(av)?av:"pixel","happy")}</div>
+ pagePlus(dual("Mon profil","ملفي"),`${Account.founder?founderCollection(AV.includes(av)?av:"pixel"):""}
+ <section class="card center">
+ <div class="tools"><button id="accountOpen">${Account.user?dual("Gérer mon compte","إدارة حسابي"):dual("Se connecter","دخول")}</button>
+ ${Account.user?"":`<button id="accountJoin">${dual("Créer un compte","إنشاء حساب")}</button>`}</div>
+ ${Account.user&&!Account.founder?`<h2>${Account.label()}</h2>`:""}
+ <div ${Account.founder?"hidden":""} class="portrait" style="background:${skins[p.skin]}">${charSVG(AV.includes(av)?av:"pixel","happy")}</div>
  <b>${dual("Niveau","المستوى")} ${1+Math.floor(p.xp/200)} · ${p.xp} XP · 🔥 ${p.days} ${dual("jours","أيام")} · ◆ ${p.coins}</b>
  <p>${badges.join("　")||dual("Termine un quiz pour gagner ton premier badge.","أكمل اختباراً لتحصل على شارتك الأولى.")}</p>
  <div class="tools">${AV.map(a=>`<button data-avplus="${a}" aria-label="${CHARS[a].n}">${charSVG(a,"idle")}</button>`).join("")}</div>
  <h3>${dual("Couleur du profil et de l’interface","لون الملف والواجهة")}</h3>
- <div class="tools">${skins.map((s,i)=>`<button data-skin="${i}" style="background:${s};color:white">${p.skin===i?"✓":p.skins.includes(i)?"●":"20 ◆"}</button>`).join("")}</div>
+ <div class="tools">${skins.map((s,i)=>`<button data-skin="${i}" style="background:${s};color:white">${p.skin===i?"✓":p.skins.includes(i)||Account.founder?"●":"20 ◆"}</button>`).join("")}</div>
  <p class="muted">${dual("Progression et accessoires enregistrés sur cet appareil.","يُحفظ التقدم على هذا الجهاز.")}</p>
  <button class="btn" id="installer">${dual("Installer Etcho Quiz","ثبّت التطبيق")}</button><p id="installTip"></p></section>`);
- app.querySelectorAll("[data-avplus]").forEach(b=>b.onclick=()=>{ls.set("m102av",b.dataset.avplus);showProfilePlus()});
+ VIEW="collection";bindRegalia();
+ $("#accountOpen").onclick=()=>accountScreen();
+ if($("#accountJoin"))$("#accountJoin").onclick=()=>accountScreen("join");
+ app.querySelectorAll("[data-avplus]").forEach(b=>b.onclick=()=>{ls.set(Account.key("m102av"),b.dataset.avplus);showProfilePlus()});
  app.querySelectorAll("[data-skin]").forEach(b=>b.onclick=()=>{
   const i=+b.dataset.skin;
-  if(!p.skins.includes(i)){if(p.coins<20)return toast(dual("Il faut 20 ◆","تحتاج إلى 20 ◆"));p.coins-=20;p.skins.push(i)}
+  if(!Account.founder&&!p.skins.includes(i)){if(p.coins<20)return toast(dual("Il faut 20 ◆","تحتاج إلى 20 ◆"));p.coins-=20;p.skins.push(i)}
   p.skin=i;storePlus("progress",p);applySkin();showProfilePlus()
  });
  $("#installer").onclick=()=>{if(installEvent){installEvent.prompt();installEvent=null}else $("#installTip").textContent=dual("Menu du navigateur → Installer l’application ou Partager → Sur l’écran d’accueil sur iPhone.","من قائمة المتصفح اختر تثبيت التطبيق أو من مشاركة على آيفون اختر إضافة للشاشة الرئيسية.")}

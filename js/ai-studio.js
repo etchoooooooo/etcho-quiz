@@ -4,8 +4,8 @@
 /* ================= SAUVEGARDE (localStorage "m102_quizzes") ================= */
 const QZ_KEY="m102_quizzes";
 const Quizzes={
-  list(){try{const a=JSON.parse(ls.get(QZ_KEY)||"[]");return Array.isArray(a)?a.filter(z=>z&&typeof z.id==="string"&&Array.isArray(z.questions)):[]}catch(e){return []}},
-  saveAll(a){try{localStorage.setItem(QZ_KEY,JSON.stringify(a));return true}catch(e){return false}},
+  list(){try{const a=JSON.parse(ls.get(Account.key(QZ_KEY))||"[]");return Array.isArray(a)?a.filter(z=>z&&typeof z.id==="string"&&Array.isArray(z.questions)):[]}catch(e){return []}},
+  saveAll(a){try{localStorage.setItem(Account.key(QZ_KEY),JSON.stringify(a));return true}catch(e){return false}},
   get(id){return this.list().find(z=>z.id===id)||null},
   // chaque enregistrement est daté ("updated") et envoyé au cloud si le formateur est connecté (js/firebase.js)
   upsert(z){const a=this.list();const i=a.findIndex(x=>x.id===z.id);const c=JSON.parse(JSON.stringify(z));c.updated=Date.now();
@@ -292,10 +292,11 @@ async function extractFile(file){const ext=(file.name.split(".").pop()||"").toLo
   throw new Error(ext==="ppt"||ext==="doc"?"ancien format : enregistre-le en ."+ext+"x":"format non pris en charge");}
 
 /* ================= ÉCRAN DE L'ATELIER ================= */
-const AS={course:"",full:"",pf:"",pt:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_DEFAULT),prompt:"",copied:false,resp:"",
-  draft:null,report:null,saved:false,editing:-1,confirmDel:null,say:null};
+const freshStudio=()=>({course:"",full:"",pf:"",pt:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_DEFAULT),prompt:"",copied:false,resp:"",
+  draft:null,report:null,saved:false,editing:-1,confirmDel:null,say:null});
+const AS=freshStudio();
 const AS_STEPS=["Le cours","Réglages","Consigne","Réponse","Aperçu"];
-function asAv(){const a=ls.get("m102av");return CHARS[a]?a:"pixel"}
+function asAv(){const a=ls.get(Account.key("m102av"));return CHARS[a]?a:"pixel"}
 function asSay(text,mood="happy"){AS.say=[text,mood];const b=$("#as-buddy");if(!b)return;
   b.innerHTML=`<div class="bsvg">${charSVG(asAv(),mood)}</div><div class="bubble pop">${esc(text)}</div>`}
 function asStepState(){return [AS.course.trim().length>=40,AS.types.size>0&&AS.course.trim().length>=40,AS.copied,!!AS.draft,AS.saved]}
@@ -303,9 +304,10 @@ function asDrawStepper(){const s=$("#as-stepper");if(!s)return;const st=asStepSt
   s.innerHTML=AS_STEPS.map((t,i)=>`<a href="#as-s${i+1}" data-go="${i+1}" class="${st[i]?"done":""} ${i===cur?"cur":""}"><span class="n">${st[i]?"✓":i+1}</span><span class="lb">${t}</span></a>`).join("")}
 // brouillon de l'atelier gardé dans ce navigateur (cours, réglages, réponse de l'IA, quiz non enregistré)
 const AS_KEY="etcho_studio";
-function asSaveDraft2(){clearTimeout(AS._t);AS._t=setTimeout(()=>{try{localStorage.setItem(AS_KEY,JSON.stringify({course:AS.course,cut:AS.cut,fname:AS.fname,title:AS.title,n:AS.n,level:AS.level,qlang:AS.qlang,
+function asSaveDraft2(){const key=Account.key(AS_KEY);clearTimeout(AS._t);AS._t=setTimeout(()=>{if(key!==Account.key(AS_KEY))return;try{localStorage.setItem(key,JSON.stringify({course:AS.course,cut:AS.cut,fname:AS.fname,title:AS.title,n:AS.n,level:AS.level,qlang:AS.qlang,
   pf:AS.pf,pt:AS.pt,types:[...AS.types],resp:AS.resp,draft:AS.draft,saved:AS.saved,copied:AS.copied}))}catch(e){}},400)}
-(function asRestore(){try{const o=JSON.parse(localStorage.getItem(AS_KEY)||"null");if(!o)return;Object.assign(AS,o,{types:new Set(Array.isArray(o.types)&&o.types.length?o.types:AI_DEFAULT)})}catch(e){}})();
+function resetStudioAccount(){Object.assign(AS,freshStudio());try{const o=JSON.parse(localStorage.getItem(Account.key(AS_KEY))||"null");if(!o)return;Object.assign(AS,o,{types:new Set(Array.isArray(o.types)&&o.types.length?o.types:AI_DEFAULT)})}catch(e){}}
+resetStudioAccount();
 function renderStudio(){VIEW="studio";applyHeat0();
   const ty=AI_TYPES.map(t=>`<button class="tchip ${AS.types.has(t)?"on":""}" data-t="${t}">${esc(TYPELABEL[t])}</button>`).join("");
   app.innerHTML=topbar()+`<div class="wrap studio">
@@ -570,7 +572,7 @@ function downloadFile(name,text){const b=new Blob([text],{type:"application/json
 function cloudBarHTML(){
   if(typeof FB==="undefined"||!FB.ready)return `<div class="cloudbar"><span>💾 Tes quiz sont enregistrés dans ce navigateur. Pense à les télécharger en .json pour les garder.</span></div>`;
   if(!Cloud.user)return `<div class="cloudbar"><span>☁️ Connecte-toi pour retrouver tes quiz sur tous tes appareils.</span><button class="sbtn" data-cloud="in">Se connecter avec Google</button></div>`;
-  return `<div class="cloudbar on"><span>☁️ Connecté : <b>${esc(Cloud.user.displayName||Cloud.user.email||"formateur")}</b> · ${Cloud.busy?"synchronisation…":"quiz synchronisés"}</span><button class="sbtn" data-cloud="sync">↻ Synchroniser</button><button class="sbtn" data-cloud="out">Se déconnecter</button></div>`}
+  return `<div class="cloudbar on"><span>☁️ Connecté : <b>${Account.label()}</b> · ${Cloud.busy?"synchronisation…":"quiz synchronisés"}</span><button class="sbtn" data-cloud="sync">↻ Synchroniser</button><button class="sbtn" data-cloud="out">Se déconnecter</button></div>`}
 function bindCloudBar(box){box.querySelectorAll("[data-cloud]").forEach(b=>b.onclick=async()=>{Snd.tap();const a=b.dataset.cloud;
   try{if(a==="in"){await Cloud.signIn();asSay("Mzyan ! Tes quiz sont maintenant sauvegardés en ligne ☁️","happy")}
     else if(a==="out"){await Cloud.signOut();toast("Déconnecté (les quiz restent dans ce navigateur)")}

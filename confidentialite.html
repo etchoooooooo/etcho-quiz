@@ -31,6 +31,7 @@
   <div class="box"><ul>
     <li>La progression, les favoris, les textes de révision et de préparation et les 20 derniers quiz supprimés restent dans ce navigateur. La corbeille peut être vidée. Les enregistrements vidéo et podcast restent sur votre appareil. Les résultats enregistrés incluent les questions pour les révisions. Le QR d'attestation renvoie à une référence de résultat sur l'appareil du formateur.</li>
     <li>Sans connexion : les quiz créés restent <b>dans votre navigateur</b> (stockage local). Ces quiz ne sont pas envoyés à Etcho.</li>
+    <li>Le compte est facultatif. Firebase Authentication traite les identifiants de connexion. Le profil utilise votre pseudo et, pour la collection du fondateur, votre adresse vérifiée. Les quiz et résultats du compte sont synchronisés. La progression, les brouillons et les favoris sont séparés par compte dans le navigateur. Les cours AR restent communs à cet appareil.</li>
     <li>Avec « Se connecter avec Google » : Google nous transmet votre <b>nom</b>, votre <b>e-mail</b> et votre <b>photo de profil</b>, utilisés uniquement pour vous identifier. Vos quiz sont alors enregistrés en ligne pour les retrouver sur vos autres appareils. Personne d'autre ne peut les lire.</li>
     <li>Le <b>texte des cours</b> que vous déposez dans l'Atelier IA est lu <b>dans votre navigateur</b> et n'est jamais envoyé à Etcho. C'est vous qui copiez la consigne dans ChatGPT, Gemini ou Claude : ces services appliquent leurs propres règles de confidentialité.</li>
   </ul></div>
@@ -62,6 +63,7 @@
   <h2 class="ar">ملخص بالعربية</h2>
   <div class="box ar">
     <p>لا يطلب Etcho Quiz من التلاميذ إلا اسمًا أو لقبًا وشخصية للعب، ويحفظ إجاباتهم أثناء اللعبة فقط. لا بريد ولا رقم هاتف ولا حساب. المعرّف التقني للتلميذ مجهول ويُحذف تلقائيًا بعد 30 يومًا.</p>
+    <p>الحساب اختياري. تعالج Firebase بيانات الدخول، ويُستعمل البريد المؤكد لتحديد حساب المؤسس. تتم مزامنة الاختبارات والنتائج. يبقى التقدم محلياً لكل حساب، وتبقى دروس الواقع المعزز مشتركة على الجهاز.</p>
     <p>الأستاذ الذي يسجّل الدخول بـ Google تُحفظ اختباراته في Firebase (خوادم في بلجيكا) ولا يراها أحد غيره. نص الدرس يُقرأ داخل المتصفح ولا يُرسل إلينا.</p>
     <p lang="ar" dir="rtl">يقرأ المتصفح الدرس محلياً. تختار بنفسك ما ترسله لخدمة الذكاء الاصطناعي. المشاركة عبر الرمز ترسل العنوان وتوقيت الحركات والترجمة والتسجيل لحاملي الرابط عبر WebRTC. تساعد خدمات PeerJS وSTUN على الاتصال وقد تعالج عناوين الشبكة. يُحفظ النص والإعدادات والتسجيل والحركات في هذا المتصفح دون مزامنة Firebase. يمكن لمن يستعمل نفس ملف المتصفح فتحها. احذفها من فضاء الأستاذ ضمن دروس AR. يحتوي ملف التصدير أيضاً على نص الدرس. إغلاق المشاركة يوقف النقل الجديد ولا يحذف النسخ التي وصلت. تُستخدم الكاميرا محلياً لتثبيت الروبوت.</p>
     <p>نستعمل تلقائياً Google Analytics لقياس الزيارات والصفحات المشاهدة. قد تستخدم Google ملفات تعريف الارتباط وتتلقى معلومات عن جهازك ومتصفحك. نحفظ اختيارك في هذا المتصفح. <button type="button" lang="ar" data-ga-reset>تغيير اختياري</button></p>

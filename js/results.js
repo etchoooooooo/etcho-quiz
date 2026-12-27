@@ -4,8 +4,8 @@
    Écran « 📊 Résultats » : tableau stagiaires × questions, réussite par question, export Excel (CSV). */
 const RES_KEY="etcho_results";
 const Results={
-  list(){try{const a=JSON.parse(ls.get(RES_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}},
-  saveAll(a){try{localStorage.setItem(RES_KEY,JSON.stringify(a.slice(0,50)));return true}catch(e){return false}},
+  list(){try{const a=JSON.parse(ls.get(Account.key(RES_KEY))||"[]");return Array.isArray(a)?a:[]}catch(e){return []}},
+  saveAll(a){try{localStorage.setItem(Account.key(RES_KEY),JSON.stringify(a.slice(0,50)));return true}catch(e){return false}},
   add(r){const a=this.list().filter(x=>x.id!==r.id);a.unshift(r);this.saveAll(a);if(typeof Cloud!=="undefined"&&Cloud.enabled())Cloud.putResult(r)},
   remove(id){this.saveAll(this.list().filter(x=>x.id!==id));if(typeof Cloud!=="undefined"&&Cloud.enabled())Cloud.delResult(id)},
   get(id){return this.list().find(x=>x.id===id)||null}};

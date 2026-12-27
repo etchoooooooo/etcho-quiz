@@ -23,13 +23,18 @@ const FB={ready:false,online:false,main:null,play:null,playUid:null,
     // App Check (reCAPTCHA v3) : seules les pages du site peuvent utiliser la base (clé dans firebase-config.js)
     if(typeof RECAPTCHA_SITE_KEY!=="undefined"&&RECAPTCHA_SITE_KEY){try{await loadScriptOnce([b+"firebase-app-check-compat.js"]);
       for(const a of [this.main,this.play])firebase.appCheck(a).activate(new firebase.appCheck.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),true)}catch(e){console.warn("App Check indisponible",e)}}
+    if(!this.authBound){
+      this.authBound=true;
+      this.main.auth().onAuthStateChanged(u=>Cloud.onUser(u));
+      this.main.auth().getRedirectResult().catch(e=>toast(accountError(e),4500));
+    }
     // une identité par onglet (gardée si on recharge la page : le formateur retrouve sa salle, l'élève son score) ;
     // dans une iframe (pages de test : 3 joueurs dans un même onglet) chacun garde une identité à part
     await this.play.auth().setPersistence(window.top!==window?firebase.auth.Auth.Persistence.NONE:firebase.auth.Auth.Persistence.SESSION);
     const cred=await this.play.auth().signInAnonymously();this.playUid=cred.user.uid;
     this.play.database().ref(".info/connected").on("value",s=>{this.online=!!s.val()});
-    this.main.auth().onAuthStateChanged(u=>Cloud.onUser(u));
-    this.main.auth().getRedirectResult().catch(e=>toast("Connexion Google impossible : "+(e.message||e.code),4500));
+
+
     this.ready=true;return true},
   // statistiques anonymes : compteurs par jour (stats/AAAA-MM-JJ/clé), aucune donnée personnelle
   count(key,n=1){if(!this.ready||!n)return;const d=new Date().toISOString().slice(0,10);
@@ -79,25 +84,27 @@ async function fbPlayerRoom(code){
 
 /* ---------- quiz dans le cloud (formateur connecté avec Google) ---------- */
 const Cloud={user:null,lastSync:0,busy:false,
-  enabled(){return !!(FB.ready&&this.user)},
+  enabled(){return !!(FB.main&&this.user&&this.user.uid===FB.main.auth().currentUser?.uid)},
   ref(){return FB.main.database().ref("users/"+this.user.uid+"/quizzes")},
   async signIn(){const p=new firebase.auth.GoogleAuthProvider();
     try{await FB.main.auth().signInWithPopup(p)}
     catch(e){if(e&&/popup-blocked|popup-closed|operation-not-supported/.test(e.code||""))await FB.main.auth().signInWithRedirect(p);else throw e}},
   signOut(){return FB.main.auth().signOut()},
-  onUser(u){this.user=u||null;if(u)this.sync().catch(e=>{console.warn(e);toast("Synchronisation des quiz impossible : "+(e.message||e),4500)});
+  onUser(u){const previous=this.user;this.user=u||null;Account.changed(this.user,previous);if(u)this.sync().catch(e=>{console.warn(e);toast("Synchronisation des quiz impossible : "+(e.message||e),4500)});
     if(VIEW==="studio"&&typeof asDrawMine==="function")asDrawMine()},
   // fusion : pour chaque quiz, la version modifiée le plus récemment gagne
-  async sync(){if(!this.enabled())return;this.busy=true;
-    try{const remote=(await this.ref().get()).val()||{};const byId=new Map(Quizzes.list().map(z=>[z.id,z]));let changed=false;
+  async sync(){if(!this.enabled())return;const session=this.user;this.busy=true;
+    try{const remote=(await this.ref().get()).val()||{};if(this.user!==session)return;const byId=new Map(Quizzes.list().map(z=>[z.id,z]));let changed=false;
       const rz={};for(const [id,str] of Object.entries(remote)){try{rz[id]=JSON.parse(str)}catch(e){}}
       for(const z of Object.values(rz)){if(!z||!z.id||!Array.isArray(z.questions))continue;const l=byId.get(z.id);if(!l||(z.updated||0)>(l.updated||0)){byId.set(z.id,z);changed=true}}
       const ups={};for(const z of byId.values()){const r=rz[z.id];if(!r||(z.updated||0)>(r.updated||0))ups[z.id]=JSON.stringify(z)}
       if(Object.keys(ups).length)await this.ref().update(ups);
+      if(this.user!==session)return;
       // résultats : on récupère ceux des autres appareils
-      try{const rr=(await FB.main.database().ref("users/"+this.user.uid+"/results").get()).val()||{};const loc=Results.list();const ids=new Set(loc.map(x=>x.id));let add=0;
+      try{const rr=(await FB.main.database().ref("users/"+this.user.uid+"/results").get()).val()||{};if(this.user!==session)return;const loc=Results.list();const ids=new Set(loc.map(x=>x.id));let add=0;
         for(const s of Object.values(rr)){try{const x=JSON.parse(s);if(x&&x.id&&!ids.has(x.id)){loc.push(x);add++}}catch(e){}}
         for(const x of loc)if(!rr[x.id])this.putResult(x);if(add)Results.saveAll(loc.sort((a,b)=>b.date-a.date))}catch(e){}
+      if(this.user!==session)return;
       if(changed)Quizzes.saveAll([...byId.values()].sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0)));
       this.lastSync=Date.now()}
     finally{this.busy=false;if(VIEW==="studio"&&typeof asDrawMine==="function")asDrawMine()}},

@@ -13,7 +13,7 @@ function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#men
 /* ================= MENU LATÉRAL ================= */
 // écrans où l'on est en pleine partie : on demande confirmation avant de partir
 const IN_GAME=["pwait","pq","psent","prev","pend","hlobby","hq","hrev","hend"];
-const MENU_ITEMS=[["home","🏠","Accueil"],["ai","✨","Créer un quiz avec l'IA"],["ar","🤖","Explication en AR"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
+const MENU_ITEMS=[["account","◎","Mon compte"],["home","🏠","Accueil"],["ai","✨","Créer un quiz avec l'IA"],["ar","🤖","Explication en AR"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
 function menuEl(){let d=document.getElementById("drawer");if(d)return d;
   d=document.createElement("div");d.id="drawer";d.className="drawer";d.setAttribute("aria-hidden","true");
   d.innerHTML=`<div class="dr-back" data-close></div><nav class="dr-panel" role="dialog" aria-label="Menu">
@@ -57,7 +57,7 @@ function menuGo(k,confirmed){const d=menuEl();
     c.classList.remove("hide");return}
   if(IN_GAME.includes(VIEW))leaveGame();
   closeMenu();
-  ({home:renderHome,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
+  ({account:()=>accountScreen(),home:renderHome,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@etchomind</bdi></a><a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a></footer>`}
 
@@ -96,7 +96,7 @@ function renderHome(){VIEW="home";
   const resume=(sh&&!sp)?`<div class="card resume-card"><div><b>⏯ Une partie est en cours</b><span>Code ${esc(sh.code)} · ${sh.e.ph==="lobby"?"salle d'attente":sh.e.ph==="end"?"podium":`question ${sh.e.qi+1}/${sh.e.sel.length}`}</span></div><button class="btn" id="rs-host">Reprendre</button><button class="btn ghost" id="rs-drop">Terminer</button></div>`
     :sp?`<div class="card resume-card"><div><b>🎒 Tu étais dans la partie ${esc(sp.code)}</b><span>${esc(sp.n)}</span></div><button class="btn" id="rs-pl">Rejoindre à nouveau</button><button class="btn ghost" id="rs-pdrop">Non merci</button></div>`:"";
   const progress=profilePlus();
-  app.innerHTML=topbar()+`<div class="wrap landing">${resume}
+  app.innerHTML=topbar(`<button id="accountTop">${Account.user?Account.label():dual("Connexion","دخول")}</button>`)+`<div class="wrap landing">${resume}
    <div class="home">
    <div class="hero">
     <button class="hero-char" id="hero-char" aria-label="Changer de personnage"></button>
@@ -112,6 +112,7 @@ function renderHome(){VIEW="home";
   bindBar();heroStart();bindTools(false);
   $(".landing").onpointermove=e=>e.currentTarget.style.setProperty("--lightX",Math.round(e.clientX/innerWidth*100)+"%");
   $("#profilePlus").onclick=showProfilePlus;
+  $("#accountTop").onclick=()=>Account.user?showProfilePlus():accountScreen();
   $("#quick").onsubmit=e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;renderJoin();$("#f-code").value=pin;if(pin)$("#f-name").focus()};
   $("#pin").oninput=e=>e.target.value=e.target.value.replace(/[^0-9]/g,"");
   const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}
@@ -125,9 +126,9 @@ const NICK_A=["Lynx","Aigle","Panda","Renard","Koala","Tigre","Faucon","Dauphin"
 const NICK_B=["Agile","Rapide","Malin","Génial","Futé","Zen","Cool","Sage","Brave","Vif","Rusé","Joyeux","Super","Turbo"];
 function randNick(){for(let i=0;i<30;i++){const n=NICK_A[Math.random()*NICK_A.length|0]+" "+NICK_B[Math.random()*NICK_B.length|0];if(n.length<=14)return n}return "Lynx Agile"}
 function profileFields(needCode){
-  const name=ls.get("m102name")||"";let av=ls.get("m102av");if(!CHARS[av])av=AV[Math.random()*AV.length|0];
+  const name=Account.founder?"etcho":ls.get(Account.key("m102name"))||clean(Account.user?.displayName);let av=ls.get(Account.key("m102av"));if(!CHARS[av])av=AV[Math.random()*AV.length|0];
   return `${needCode?`<label class="field">Code de la partie<input id="f-code" class="code-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"></label>`:""}
-  <label class="field">Ton prénom<span class="namerow"><input id="f-name" maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
+  <label class="field">Ton prénom<span class="namerow"><input id="f-name" ${Account.founder?"readonly":""} maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" ${Account.founder?"hidden":""} title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
   <div class="field">Choisis ton personnage : il grimpera et t'encouragera !
     <div class="pickrow"><div class="pickprev" id="f-prev">${charSVG(av,"happy")}</div><div class="pickinfo"><b id="f-pn">${CHARS[av].n}</b><span id="f-pt">${CHARS[av].tag}</span></div></div>
     <div class="avgrid chars" id="f-av">${AV.map(a=>`<button class="av ${a===av?"on":""}" data-a="${a}" title="${CHARS[a].n}">${charSVG(a,"idle")}<small>${CHARS[a].n}</small></button>`).join("")}</div></div>
@@ -136,11 +137,11 @@ function bindProfile(){$("#f-av").onclick=e=>{const b=e.target.closest(".av");if
     const a=b.dataset.a;$("#f-prev").innerHTML=charSVG(a,"happy");$("#f-pn").textContent=CHARS[a].n;$("#f-pt").textContent=CHARS[a].tag;$("#f-prev").classList.remove("jump");void $("#f-prev").offsetWidth;$("#f-prev").classList.add("jump")};
   const dz=$("#f-dice");if(dz)dz.onclick=e=>{e.preventDefault();Snd.tap();const n=$("#f-name");n.value=randNick();n.classList.remove("jump");void n.offsetWidth;n.classList.add("jump")};
   const c=$("#f-code");if(c)c.oninput=()=>{c.value=c.value.replace(/\D/g,"").slice(0,4)}}
-function readProfile(needCode){const n=clean($("#f-name").value),av=$("#f-av .on")?.dataset.a||AV[0];const code=needCode?$("#f-code").value:"";
+function readProfile(needCode){const n=Account.founder?"etcho":clean($("#f-name").value),av=$("#f-av .on")?.dataset.a||AV[0];const code=needCode?$("#f-code").value:"";
   if(needCode&&!/^\d{4}$/.test(code)){$("#f-err").textContent="Le code contient 4 chiffres.";return null}
   if(!n){$("#f-err").textContent="Écris ton prénom.";return null}
   if(isBadName(n)){$("#f-err").textContent="Ce prénom n'est pas accepté. Choisis-en un autre.";return null}
-  ls.set("m102name",n);ls.set("m102av",av);return {n,av,code}}
+  ls.set(Account.key("m102name"),n);ls.set(Account.key("m102av"),av);return {n,av,code}}
 function renderJoin(){renderProfile("join")}
 // pre (solo) : id d'un quiz enregistré, ou brouillon {id,title,questions} venant de l'Atelier IA
 function renderProfile(mode,pre){VIEW="profile";const needCode=mode==="join";
@@ -172,3 +173,8 @@ renderHome();checkProof();
   if(share)importShared(share);
   if(q.get("host")==="ar"&&!code&&!share&&!hw){renderHostSetup(null,true);history.replaceState(null,"",location.pathname)}
   if(code||share||hw)history.replaceState(null,"",location.pathname)})();
+
+if(location.hash==="#account"&&!location.search){
+  accountScreen();
+  history.replaceState(null,"",location.pathname)
+}

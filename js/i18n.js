@@ -12,6 +12,7 @@ const I18N_SKIP=[".pq",".qtext",".qhint",".hintline",".tile .sh~*",".ptiles .til
   ".pchip",".row .nm",".hchip",".pod .nm",".climber","#f-src","#s-src",".myq .it>b",".as-ta","textarea","code",".swatch",".ink",".stlist","[data-noi18n]"].join(",");
 
 const AR={
+  "Mon compte":"حسابي",
   // barre, menu, pied de page
   "Quiz multijoueur en classe":"اختبار جماعي في القسم","Accueil":"الرئيسية","Créer un quiz avec l'IA":"أنشئ اختبارًا بالذكاء الاصطناعي",
   "Entraînement solo":"تدريب فردي","Rejoindre une partie":"الانضمام إلى لعبة","Créer une partie":"إنشاء لعبة","À propos":"من نحن",

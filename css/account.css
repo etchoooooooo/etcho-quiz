@@ -1,0 +1,41 @@
+.accountForm{width:min(100%,460px);margin-inline:auto;text-align:center;overflow-wrap:anywhere}
+.accountForm,.accountForm form,.accountForm label{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.accountForm form{text-align:start}
+.accountForm label{gap:5px;font-weight:800}
+.accountForm input{padding:13px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--cream);width:100%;font-size:16px}
+.accountForm .back{justify-self:center}
+.accountForm button{min-height:44px}
+#accountNotice{font-weight:800}
+#accountNotice:empty{display:none}
+#accountTop{font-weight:800;font-size:15px;padding:9px 13px;border-radius:14px;background:#ffffff1f;color:white;white-space:nowrap}
+.accountLabel{display:inline-flex;align-items:center;direction:ltr;gap:.22em;vertical-align:middle}
+.verified{width:1.12em;height:1.12em;flex:none}
+#profilePlus{gap:6px;flex-wrap:wrap}
+[data-founder]{--shine:#ffd983;--halo:#9a5b19}
+[data-regalia="1"]{--shine:#73ffe0;--halo:#0c997e}
+[data-regalia="2"]{--shine:#efa5ff;--halo:#9e4fe0}
+[data-founder] #accountTop,[data-founder] #profilePlus,[data-founder] .founderChip{
+ background:linear-gradient(118deg,#131630,#30284b);color:var(--shine);box-shadow:inset 0 0 0 1px var(--shine),0 3px 16px #13142e26
+}
+.regalia{isolation:isolate;position:relative;overflow:hidden;text-align:center;color:#fff;border-radius:26px;background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--halo) 60%,#121930),transparent 50%),linear-gradient(150deg,#171a38,#0b0e20 75%);padding:22px;border:1px solid var(--shine);box-shadow:0 12px 34px #120e3021}
+.regalia:after{position:absolute;inset:0;content:"";z-index:-1;background:radial-gradient(#fff9 1px,transparent 1.6px) 5px 14px/109px 97px,radial-gradient(var(--shine) .6px,transparent 1px) 15px 29px/53px 71px;opacity:.55;mask-image:linear-gradient(black,transparent 80%)}
+.edition,.auras,.medals{display:flex;justify-content:center;gap:10px}
+.edition{justify-content:space-between;color:var(--shine);font-size:11px;font-weight:900;letter-spacing:.11em}
+.orbit{margin:26px auto 20px;width:134px;aspect-ratio:1;position:relative;padding:9px;border:1px solid var(--shine);border-radius:50%;box-shadow:0 0 34px var(--halo)}
+.orbit>div{height:100%;border-radius:50%;background:#11152d;display:grid;place-items:center}
+.orbit .char{width:92%;height:92%}
+.orbit:after{content:"";position:absolute;inset:-8px;border:2px solid transparent;border-block-color:var(--shine);border-radius:50%;transform:rotate(-30deg)}
+@media(prefers-reduced-motion:no-preference){.orbit:after{animation:haloTurn 9s linear infinite}@keyframes haloTurn{to{transform:rotate(330deg)}}}
+.regalia h2{font:900 36px/1.15 system-ui;color:white}
+.founderTitle{margin:6px auto 16px;font-weight:800;color:var(--shine)}
+.medals button{color:#ffda83;font-size:14px;font-weight:800;flex:1;max-width:155px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 2px;border:1px solid transparent;border-radius:15px}
+.medals button:nth-child(2){color:#96f8ff}
+.medals button:nth-child(3){color:#e3a6ff}
+.medals svg{width:64px;filter:drop-shadow(0 0 10px color-mix(in srgb,currentColor 25%,transparent))}
+.auras{margin-top:18px;flex-wrap:wrap}
+.auras button{padding:9px 14px;border-radius:22px;border:1px solid #fff4;font-size:14px;font-weight:800}
+.regalia [aria-pressed=true]{background:#ffffff13;border-color:currentColor}
+.auras [aria-pressed=true]{background:var(--shine);color:#11152d}
+@media(max-width:480px){.regalia{padding:15px 10px}.medals,.auras{gap:4px}.medals button{font-size:12px}.medals svg{width:52px}.auras button{padding:9px}.edition{font-size:9px}#accountTop{font-size:13px;padding:8px}.bar:has(#accountTop){gap:6px;padding-inline:10px}}
+@media(max-width:850px){.hostFounder{display:none!important}}
+@media(max-width:380px){.bar:has(#accountTop) .ttl small{display:none}.bar:has(#accountTop) .ttl{font-size:16px}.bar:has(#accountTop) img{display:none}}
