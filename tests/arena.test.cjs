@@ -79,3 +79,12 @@ test("founder game award is +25% of earned answer points; no bonus for impersona
  e.addPlayer(0,"etcho","pixel",false,[1,1,1,1],false);
  play(0,0,0);assert.equal(p[0].last,980);
 });
+
+test("all nine modes award the 25 percent founder answer bonus",()=>{
+ for(let mode=0;mode<=8;mode++){
+  const {e,p}=game(mode,3,2);
+  e.addPlayer(0,"etcho","pixel",false,[1,1,1,1],true);
+  e.submit(0,e.seq,0,1000);e.submit(1,e.seq,0,1000);e.reveal();
+  assert.equal(p[0].last,Math.round(p[1].last*1.25),"mode "+mode)
+ }
+});

@@ -1,6 +1,6 @@
 // Founder profile and perks; database access remains scoped by Firebase UID.
 // Public fingerprint only: the verified founder can copy it from their profile.
-const FOUNDER_UID_SHA256="";
+const FOUNDER_UID_SHA256="5ad4de038ffe919e982ac58656240cfc34f67248ee54ac3f2df7f85b8b161db7";
 const Account={
   founder:false,ready:false,revision:0,working:false,
   get user(){return Cloud.user},

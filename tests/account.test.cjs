@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const vm=require("node:vm"),fs=require("node:fs"),{webcrypto,createHash}=require("node:crypto");
 const email="owner@example.test";
 const digest=createHash("sha256").update("etcho-quiz/owner/v1:"+email).digest("hex");
-const source=fs.readFileSync(__dirname+"/../js/account.js","utf8").replace(/[a-f0-9]{64}/,digest);
+const source=fs.readFileSync(__dirname+"/../js/account.js","utf8").replace(/const FOUNDER_UID_SHA256="[a-f0-9]*";/,'const FOUNDER_UID_SHA256="";').replace(/[a-f0-9]{64}/,digest);
 function setup(){
  const Cloud={user:null};
  const account=vm.runInNewContext(source+"\nAccount",{crypto:webcrypto,Cloud,TextEncoder,dual:s=>s,clean:s=>s,esc:s=>s});
@@ -52,4 +52,29 @@ test("live identity is unavailable until the exact UID fingerprint is linked",as
  assert.equal(await account.matchesUid(uid),false);
  const linked=vm.runInNewContext(source.replace('FOUNDER_UID_SHA256=""','FOUNDER_UID_SHA256="'+hash+'"')+"\nAccount",{crypto:webcrypto,Cloud:{user:null},TextEncoder,dual:s=>s,clean:s=>s,esc:s=>s});
  assert.equal(await linked.matchesUid(uid),true);assert.equal(await linked.matchesUid("fake-uid"),false)
+});
+
+test("Firebase host verifies only the authenticated database path, never a claimed identity",async()=>{
+ const uid="verified-account-uid",fake="another-uid",hash=createHash("sha256").update("etcho-quiz/live-owner/v1:"+uid).digest("hex");
+ let onValue;const writes=[];
+ const db={ref:p=>ref(p)};
+ function ref(p){return {child:k=>ref(p+"/"+k),
+  transaction:async()=>({committed:true}),remove:async()=>{},on:(event,f)=>{if(p.endsWith("/p"))onValue=f},
+  off(){},set:async x=>writes.push([p,x]),get:async()=>({val:()=>({uid:"host",at:Date.now()})}),
+  onDisconnect:()=>({remove:async()=>{}})}}
+ const ctx={crypto:webcrypto,TextEncoder,now:()=>Date.now(),setInterval:()=>0,clearInterval(){},dual:s=>s,clean:s=>s,esc:s=>s};
+ const config=source.replace('FOUNDER_UID_SHA256=""','FOUNDER_UID_SHA256="'+hash+'"');
+ const fb=fs.readFileSync(__dirname+"/../js/firebase.js","utf8");
+ const api=vm.runInNewContext(config+"\n"+fb+"\n;({Account,FB,Cloud,fbHostRoom,fbPlayerRoom})",ctx);
+ api.FB.play={database:()=>db};api.FB.playUid="anonymous";
+ const host=await api.fbHostRoom("1234");
+ let peers=[];host.onPeers(x=>peers=x.peers);
+ onValue({val:()=>({[uid]:JSON.stringify({n:"etcho",royal:[0,0,0,0]}),[fake]:JSON.stringify({n:"etcho",royal:[0,0,0,0],founderVerified:true})})});
+ for(let i=0;i<20&&!peers.find(p=>p.peer===uid)?.founderVerified;i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(peers.find(p=>p.peer===uid).founderVerified,true);
+ assert.equal(peers.find(p=>p.peer===fake).founderVerified,false);
+ api.Cloud.user={uid};api.FB.main={database:()=>db,auth:()=>({currentUser:api.Cloud.user})};api.Account.founder=true;
+ const owner=await api.fbPlayerRoom("1234");assert.equal(owner.peers()[0].peer,uid);
+ api.Account.founder=false;
+ const guest=await api.fbPlayerRoom("1234");assert.equal(guest.peers()[0].peer,"anonymous")
 });
