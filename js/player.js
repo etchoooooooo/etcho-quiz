@@ -17,6 +17,8 @@ async function startPlayer(prof){
   const go=$("#go");if(go){go.disabled=true;go.textContent="Connexion…"}
   let conn,why="";try{conn=await openGameRoom(prof.code)}catch(e){conn=null;why=e&&e.type}
   if(!conn||!conn.r){const fe=$("#f-err");if(fe){fe.textContent=joinError(why);go.disabled=false;go.textContent="C'est parti !"}else{clearPlayer();toast(joinError(why),5000);renderHome()}return}
+  // The account may have changed during the asynchronous connection.
+  prof={...prof,av:allowedAvatar(prof.av,Account.avatarFounder===true&&Account.user?.uid===profileUid)};
   try{sessionStorage.setItem(PL_KEY,JSON.stringify({code:prof.code,n:prof.n,av:prof.av,at:Date.now()}))}catch(e){}
   P={mode:"net",profileUid,prof,code:prof.code,r:conn.r,filter:conn.filter,me:conn.r.peers().find(x=>x.isMe)?.peer||null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
   P.r.on("st",msg=>{const d=msg.data;if(!d||d.v!==3||d.c!==P.code)return;onPlayerState(d)});
@@ -26,6 +28,7 @@ async function startPlayer(prof){
   setTimeout(()=>{if(P&&!P.heard&&VIEW==="pwait")$("#pw-note").innerHTML="Aucune partie trouvée pour l'instant avec le code <b>"+esc(P.code)+"</b>. Vérifie le code ou attends que le formateur lance la partie."},7000);
 }
 function pushPresence(){if(!P||P.mode!=="net")return;
+  P.prof.av=allowedAvatar(P.prof.av,Account.avatarFounder===true&&Account.user?.uid===P.profileUid);
   P.r.presence({royal:royalSettings(),r:"p",c:P.code,n:P.prof.n,av:P.prof.av,g:P.g||"",ans:P.ans}).catch(()=>{})}
 function sendAnswer(v,t,j){
   if(P.mode==="solo"){P.engine.submit("me",P.st.seq,v,t,j);return}
@@ -245,8 +248,10 @@ function startSolo(prof,sel,opt={}){
   if(!Array.isArray(sel)||!sel.length){renderProfile("solo");return}
   sel=sel.slice();
   const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;e.quest=mission(e,opt.world);
+  const avatarVerified=Account.avatarFounder===true;
+  prof={...prof,av:allowedAvatar(prof.av,avatarVerified)};
   P={mode:"solo",profileUid:Account.user?.uid||null,prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1,hw:opt.hw||null};
-  e.addPlayer("me",prof.n,prof.av,false,royalSettings(),!!Account.founder&&!opt.hw);
+  e.addPlayer("me",prof.n,prof.av,false,royalSettings(),!!Account.founder&&!opt.hw,avatarVerified);
   if(opt.world===8)sel=shuffle(sel),e.sel=sel;
   const bots=opt.hw?[]:[["Robot Pixel","pixel",.75],["Robot Trame","tampon",.6],["Robot CMJN","goutte",.5]];
   if([4,5].includes(opt.world))bots.splice(1);if([1,3].includes(opt.world))bots.length=0;

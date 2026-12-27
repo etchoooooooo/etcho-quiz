@@ -71,7 +71,7 @@ async function openHw(id){if(!/^[a-z0-9]{6,20}$/.test(id))return;
 // fin du devoir : envoi du résultat au formateur (une fois)
 async function hwSubmit(st){const hw=P&&P.hw;if(!hw||hw.sent)return;hw.sent=1;
   const me=P.engine.players.get("me"),qs=st.sel.map(id=>QBY[id]);
-  const res={n:P.prof.n,av:P.prof.av,score:me.score,best:me.best||0,at:Date.now(),
+  const res={n:P.prof.n,av:allowedAvatar(P.prof.av),score:me.score,best:me.best||0,at:Date.now(),
     q:qs.map(q=>q.q.slice(0,120)),r:qs.map((q,k)=>q.type==="poll"?null:(me.ans[k]?Math.round(grade(q,me.ans[k].v)*100)/100:0)),
     ty:qs.map(q=>q.type)};
   const box=()=>$("#hw-sent");

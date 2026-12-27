@@ -8,56 +8,175 @@ function toggleSound(){Snd.on=!Snd.on;Snd.save();const m=$("#mute");if(m)m.textC
 function musicLevel(){if(Music.out&&Snd.ctx)Music.out.gain.setValueAtTime(Snd.on&&Snd.music?Math.max(.0001,.9*Snd.vol):.0001,Snd.ctx.currentTime)}
 // texte plus grand (lisibilité, vidéoprojecteur éloigné)
 function setBig(on){document.documentElement.toggleAttribute("data-big",!!on);try{localStorage.setItem("etcho_big",on?"1":"")}catch(e){}}
-function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#menu-btn");if(b)b.onclick=openMenu}
+function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#menu-btn");if(b){b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls","drawer");b.setAttribute("aria-expanded","false");b.onclick=()=>openMenu()}}
 
 /* ================= MENU LATÉRAL ================= */
-// écrans où l'on est en pleine partie : on demande confirmation avant de partir
+// Navigation pendant une partie : confirmation avant tout départ, y compris les pages d'aide.
 const IN_GAME=["pwait","pq","psent","prev","pend","hlobby","hq","hrev","hend"];
-const MENU_ITEMS=[["account","◎","Mon compte"],["home","🏠","Accueil"],["library","📚","Bibliothèque","المكتبة"],["ai","✨","Créer un quiz avec l'IA"],["ar","🤖","Explication en AR"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
+const DRAWER_ICONS={
+ home:'<path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/>',
+ library:'<path d="M4 5h4v14H4zM10 5h4v14h-4zM17 6l3 1-2 12-3-1z"/>',
+ join:'<path d="M7 8H4v3m13-3h3v3M7 16H4v-3m13 3h3v-3M9 9h6v6H9z"/>',
+ solo:'<path d="m8 5 11 7-11 7z"/>',
+ ai:'<path d="m12 2 2.3 6.7L21 11l-6.7 2.3L12 20l-2.3-6.7L3 11l6.7-2.3zM20 2v4m-2-2h4"/>',
+ ar:'<path d="m12 3 9 5v8l-9 5-9-5V8zm0 10 9-5m-9 5v8m0-8L3 8"/>',
+ host:'<path d="M4 5h16v12H4zM8 21h8m-4-4v4M8 10h8m-8 3h5"/>',
+ results:'<path d="M4 20h16M6 16v-5h3v5m2 0V7h3v9m2 0V3h3v13"/>',
+ account:'<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
+ crown:'<path d="m3 6 4 5 5-7 5 7 4-5-2 12H5zM6 21h12"/>',
+ admin:'<path d="M12 3 21 7v6a9 9 0 0 1-9 8 9 9 0 0 1-9-8V7zM8 12l3 3 5-6"/>',
+ sound:'<path d="M3 10v4h4l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>',
+ muted:'<path d="M3 10v4h4l5 4V6l-5 4zM16 9l5 6m0-6-5 6"/>',
+ fx:'<path d="M12 20a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2ZM6 9a6 6 0 0 1 12 0v5l2 3H4l2-3z"/>',
+ music:'<path d="M9 17V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="17" rx="3" ry="2"/>',
+ volume:'<path d="M4 10v4h4l5 4V6l-5 4zM17 10v4m3-7v10"/>',
+ lang:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+ moon:'<path d="M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z"/>',
+ text:'<path d="M3 18 8 6l5 12M5 14h6m3-4 4 8 4-8m-7 5h6"/>',
+ about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
+ privacy:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+ instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
+ arrow:'<path d="m9 6 6 6-6 6"/>',
+ x:'<path d="m6 6 12 12M18 6 6 18"/>'
+};
+const drawerIcon=key=>`<span class="dr-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${DRAWER_ICONS[key]||""}</svg></span>`;
+const MENU_GROUPS=[
+ {label:["Explorer","استكشف"],items:[
+  ["home","home","Accueil","الرئيسية"],
+  ["library","library","Bibliothèque","المكتبة"],
+  ["join","join","Rejoindre une partie","انضم للعبة"],
+  ["solo","solo","Entraînement solo","التدريب الفردي"]
+ ]},
+ {label:["Créer & gérer","أنشئ وأدر"],items:[
+  ["host","host","Créer une partie","أنشئ لعبة"],
+  ["ai","ai","Créer un quiz avec l’IA","أنشئ اختباراً بالذكاء الاصطناعي"],
+  ["ar","ar","Studio AR","استوديو الواقع المعزز"],
+  ["results","results","Résultats","النتائج"]
+ ]}
+];
+let menuDraw=0,menuPreviousFocus=null,menuConfirmFocus=null,menuAppInert=false;
+function menuSection(label,contents,extra=""){return `<section class="dr-section ${extra}"><h3>${label}</h3>${contents}</section>`}
+function menuItem(key,ic,label,active=false,disabled=false){return `<button type="button" class="dr-it${active?" active":""}" data-go="${key}" ${active?'aria-current="page"':""} ${disabled?"disabled":""}>${drawerIcon(ic)}<span class="dr-label">${label}</span><span class="dr-chevron">${drawerIcon("arrow")}</span></button>`}
+function menuToggle(key,ic,label,state,caption=""){return `<button type="button" class="dr-it dr-toggle" data-${key} aria-pressed="${state}">${drawerIcon(ic)}<span class="dr-label">${label}${caption?`<small>${caption}</small>`:""}</span><span class="dr-switch" aria-hidden="true"><i></i></span></button>`}
+function menuCurrent(){
+ if(VIEW==="home")return "home";
+ if(VIEW==="studio")return "ai";
+ if(VIEW==="hsetup"||["hlobby","hq","hrev","hend"].includes(VIEW))return "host";
+ if(VIEW==="collection")return "profile";
+ if(VIEW==="account")return "account";
+ if(VIEW==="results")return "results";
+ if(VIEW==="learn"&&$("#pl-root"))return "library";
+ return "";
+}
+async function menuAdminAllowed(){
+ // A signed-in verified founder plus the server-managed admin marker; no local nickname can grant access.
+ const u=Account.user;
+ if(!u?.uid||!u.emailVerified||!Account.founder||!Account.avatarFounder||typeof openAdminDashboard!=="function"||typeof Account.matchesUid!=="function")return false;
+ try{
+  if(!await Account.matchesUid(u.uid)||!Cloud.enabled()||Account.user!==u)return false;
+  const db=FB.main.database();
+  return (await db.ref("libraryAdmins/"+u.uid).get()).val()===true&&Account.user===u&&Account.founder&&Account.avatarFounder&&u.emailVerified&&Cloud.enabled()&&FB.main.database()===db
+ }catch{return false}
+}
 function menuEl(){let d=document.getElementById("drawer");if(d)return d;
-  d=document.createElement("div");d.id="drawer";d.className="drawer";d.setAttribute("aria-hidden","true");
-  d.innerHTML=`<div class="dr-back" data-close></div><nav class="dr-panel" role="dialog" aria-label="Menu">
-    <div class="dr-head"><img src="${IMG.logo}" alt=""><b>Etcho Quiz</b><button class="dr-x" data-close aria-label="Fermer">✕</button></div>
-    <div class="dr-list"></div><div class="dr-confirm hide"></div></nav>`;
-  document.body.appendChild(d);
-  d.addEventListener("input",e=>{if(e.target.matches("[data-vol]")){Snd.vol=+e.target.value/100;Snd.save();musicLevel()}});
-  d.addEventListener("change",e=>{if(e.target.matches("[data-vol]"))Snd.tap()});
-  d.addEventListener("click",e=>{if(e.target.closest("[data-close]")){closeMenu();return}
-    const it=e.target.closest("[data-go]");if(it){Snd.tap();menuGo(it.dataset.go,false);return}
-    const ok=e.target.closest("[data-ok]");if(ok){menuGo(ok.dataset.ok,true);return}
-    if(e.target.closest("[data-cancel]")){d.querySelector(".dr-confirm").classList.add("hide")}
-    if(e.target.closest("[data-sound]")){toggleSound();drawMenu()}
-    if(e.target.closest("[data-fx]")){Snd.fx=!Snd.fx;Snd.save();Snd.tap();drawMenu()}
-    if(e.target.closest("[data-music]")){Snd.music=!Snd.music;Snd.save();musicLevel();drawMenu()}
-    if(e.target.closest("[data-big]")){setBig(!document.documentElement.hasAttribute("data-big"));drawMenu()}
-    if(e.target.closest("[data-lang]")){setLang(LANG==="ar"?"fr":"ar");if(VIEW==="home"){renderHome();openMenu()}else drawMenu()}
-    if(e.target.closest("[data-theme-btn]")){setTheme(THEME==="dark"?"light":"dark");drawMenu()}});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
-  return d}
-function drawMenu(){const d=menuEl();
-  const multi=["ok","peer","fb"].includes(NET.status);
-  d.querySelector(".dr-list").innerHTML=MENU_ITEMS.map(([k,ic,l,ar])=>`<button class="dr-it ${k==="home"?"main":""}" data-go="${k}" ${k==="join"&&!multi?"disabled":""}><span>${ic}</span>${ar?dual(l,ar):l}</button>`).join("")+
-    `<div class="dr-sep"></div><button class="dr-it" data-sound><span>${Snd.on?"🔊":"🔇"}</span>Son : ${Snd.on?"activé":"coupé"}</button>`+
-    `<button class="dr-it sub" data-fx><span>🔔</span>Effets sonores : ${Snd.fx?"oui":"non"}</button><button class="dr-it sub" data-music><span>🎵</span>Musique : ${Snd.music?"oui":"non"}</button>`+
-    `<label class="dr-vol"><span>🔉 Volume</span><input type="range" min="0" max="100" step="5" value="${Math.round(Snd.vol*100)}" data-vol aria-label="Volume"></label>`+
-    `<button class="dr-it" data-big><span>🔠</span>${document.documentElement.hasAttribute("data-big")?"Texte normal":"Texte plus grand"}</button>`+
-    `<button class="dr-it" data-lang><span>🌐</span>${LANG==="ar"?"Français":"العربية"}</button>`+
-    `<button class="dr-it" data-theme-btn><span>${THEME==="dark"?"☀️":"🌙"}</span>${THEME==="dark"?"Mode clair":"Mode sombre"}</button>`+
-    `<div class="dr-sep"></div><a class="dr-it" href="./a-propos.html"><span>ℹ️</span>À propos</a><a class="dr-it" href="./confidentialite.html"><span>🔒</span>Confidentialité</a><a class="dr-it" href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener"><span>📷</span>Instagram <bdi dir="ltr">@etchomind</bdi></a><a class="dr-it" href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener"><span>📷</span>Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a>`;
-  d.querySelector(".dr-confirm").classList.add("hide")}
-function openMenu(){Snd.tap();drawMenu();const d=menuEl();d.classList.add("open");d.setAttribute("aria-hidden","false");setTimeout(()=>d.querySelector(".dr-it")?.focus(),50)}
-function closeMenu(){const d=document.getElementById("drawer");if(d){d.classList.remove("open");d.setAttribute("aria-hidden","true")}}
+ d=document.createElement("div");d.id="drawer";d.className="drawer";d.setAttribute("aria-hidden","true");d.inert=true;
+ d.innerHTML=`<div class="dr-back" data-close aria-hidden="true"></div><div class="dr-panel" role="dialog" aria-modal="true" aria-labelledby="dr-title" tabindex="-1">
+   <header class="dr-head"><img src="${IMG.logo}" alt=""><div class="dr-brand"><b id="dr-title">Etcho Quiz</b><small id="dr-subtitle"></small></div><button type="button" class="dr-x" data-close aria-label="Fermer">${drawerIcon("x")}</button></header>
+   <nav class="dr-list" aria-label="Navigation"></nav><div class="dr-confirm hide" role="alertdialog" aria-modal="true" aria-labelledby="dr-confirm-title" aria-describedby="dr-confirm-note"></div></div>`;
+ document.body.appendChild(d);
+ d.addEventListener("input",e=>{if(e.target.matches("[data-vol]")){Snd.vol=+e.target.value/100;Snd.save();musicLevel();const value=d.querySelector("#dr-volume-value");if(value)value.textContent=e.target.value+"%"}});
+ d.addEventListener("change",e=>{if(e.target.matches("[data-vol]"))Snd.tap()});
+ d.addEventListener("click",e=>{
+  if(e.target.closest("[data-close]")){closeMenu(true);return}
+  const it=e.target.closest("[data-go]");if(it){if(it.disabled)return;Snd.tap();menuGo(it.dataset.go,false);return}
+  const ok=e.target.closest("[data-ok]");if(ok){menuGo(ok.dataset.ok,true);return}
+  if(e.target.closest("[data-cancel]")){menuCancel();return}
+  if(e.target.closest("[data-sound]")){toggleSound();drawMenu(false,"[data-sound]");return}
+  if(e.target.closest("[data-fx]")){Snd.fx=!Snd.fx;Snd.save();Snd.tap();drawMenu(false,"[data-fx]");return}
+  if(e.target.closest("[data-music]")){Snd.music=!Snd.music;Snd.save();musicLevel();drawMenu(false,"[data-music]");return}
+  if(e.target.closest("[data-big]")){setBig(!document.documentElement.hasAttribute("data-big"));drawMenu(false,"[data-big]");return}
+  if(e.target.closest("[data-lang]")){
+   const pos=d.querySelector(".dr-list").scrollTop;setLang(LANG==="ar"?"fr":"ar");
+   if(VIEW==="home"){renderHome();openMenu(false,pos,"[data-lang]")}else drawMenu(false,"[data-lang]");
+   return
+  }
+  if(e.target.closest("[data-theme-btn]")){setTheme(THEME==="dark"?"light":"dark");drawMenu(false,"[data-theme-btn]")}
+ });
+ document.addEventListener("keydown",e=>{
+  if(!d.classList.contains("open"))return;
+  if(e.key==="Escape"){e.preventDefault();if(!d.querySelector(".dr-confirm").classList.contains("hide"))menuCancel();else closeMenu(true);return}
+  if(e.key!=="Tab")return;
+  const confirmation=d.querySelector(".dr-confirm"),area=confirmation.classList.contains("hide")?d.querySelector(".dr-panel"):confirmation;
+  const controls=[...area.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),[tabindex="0"]')].filter(x=>x.getClientRects().length&&!x.closest("[inert]"));
+  const first=controls[0],last=controls[controls.length-1];if(!first){e.preventDefault();area.focus();return}
+  if(e.shiftKey&&(document.activeElement===first||!area.contains(document.activeElement))){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&(document.activeElement===last||!area.contains(document.activeElement))){e.preventDefault();first.focus()}
+ });
+ return d
+}
+function drawerAccountAvatar(){const avatar=typeof currentProfileAvatar==="function"?currentProfileAvatar():"pixel";const royal=!!Account.avatarFounder&&typeof isRoyalAvatar==="function"&&isRoyalAvatar(avatar);return `<span class="dr-account-avatar ${royal?"dr-royal-avatar":""}" aria-hidden="true">${charSVG(typeof allowedAvatar==="function"?allowedAvatar(avatar,!!Account.avatarFounder):"pixel","idle")}</span>`}
+function drawMenu(reset=false,focusSelector="",scrollTop=null){const d=menuEl(),v=++menuDraw,list=d.querySelector(".dr-list");
+ const scroll=scrollTop??(reset?0:list.scrollTop),current=menuCurrent(),u=Account.user,multi=["ok","peer","fb"].includes(NET.status);
+ d.querySelector("#dr-subtitle").textContent=dual("Ton espace d’apprentissage","فضاؤك للتعلّم");
+ d.querySelector(".dr-x").setAttribute("aria-label",dual("Fermer le menu","إغلاق القائمة"));
+ list.setAttribute("aria-label",dual("Navigation","التنقّل"));
+ list.innerHTML=`<div class="dr-account-card${Account.avatarFounder&&u?.emailVerified?" dr-founder":""}">
+  <button class="dr-account" type="button" data-go="${u?"profile":"account"}">${drawerAccountAvatar()}
+   <span class="dr-account-copy"><b>${u?Account.label():dual("Bienvenue !","مرحباً!")}</b><small>${u?(Account.avatarFounder&&u.emailVerified?dual("Fondateur · Mon profil","المؤسس · ملفي"):dual("Mon profil","ملفي")):dual("Connecte-toi pour retrouver tes progrès","سجّل الدخول لحفظ تقدمك")}</small></span><span class="dr-chevron">${drawerIcon("arrow")}</span></button>
+  ${u?menuItem("account","account",dual("Gérer mon compte","إدارة حسابي"),current==="account"):""}
+  <div class="dr-admin-slot" data-admin-slot hidden></div></div>`+
+ MENU_GROUPS.map(group=>menuSection(dual(...group.label),group.items.map(([k,ic,fr,ar])=>menuItem(k,ic,dual(fr,ar),current===k,k==="join"&&!multi)).join(""))).join("")+
+ menuSection(dual("Réglages","الإعدادات"),
+  menuToggle("sound",Snd.on?"sound":"muted",dual("Son","الصوت"),Snd.on,dual(Snd.on?"Activé":"Coupé",Snd.on?"مفعّل":"مكتوم"))+
+  menuToggle("fx","fx",dual("Effets sonores","المؤثرات الصوتية"),Snd.fx)+
+  menuToggle("music","music",dual("Musique","الموسيقى"),Snd.music)+
+  `<label class="dr-vol"><span class="dr-vol-head">${drawerIcon("volume")}<span>${dual("Volume","مستوى الصوت")}</span><output id="dr-volume-value">${Math.round(Snd.vol*100)}%</output></span><input type="range" min="0" max="100" step="5" value="${Math.round(Snd.vol*100)}" data-vol aria-label="${dual("Volume","مستوى الصوت")}"></label>`+
+  `<button type="button" class="dr-it" data-lang>${drawerIcon("lang")}<span class="dr-label">${dual("Langue","اللغة")}</span><span class="dr-value">${LANG==="ar"?"Français":"العربية"}</span></button>
+   <button type="button" class="dr-it" data-theme-btn>${drawerIcon(THEME==="dark"?"sun":"moon")}<span class="dr-label">${dual("Apparence","المظهر")}</span><span class="dr-value">${THEME==="dark"?dual("Clair","فاتح"):dual("Sombre","داكن")}</span></button>`+
+   menuToggle("big","text",dual("Texte plus grand","تكبير النص"),document.documentElement.hasAttribute("data-big")),"dr-settings")+
+ menuSection(dual("À propos & aide","حول التطبيق والمساعدة"),
+  menuItem("about","about",dual("À propos","حول التطبيق"))+menuItem("privacy","privacy",dual("Confidentialité","الخصوصية"))+
+  `<a class="dr-it" href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener">${drawerIcon("instagram")}<span class="dr-label"><bdi dir="ltr">@etchomind</bdi></span><span class="dr-value">Instagram</span></a><a class="dr-it" href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener">${drawerIcon("instagram")}<span class="dr-label"><bdi dir="ltr">@yassir_youssfi</bdi></span><span class="dr-value">Instagram</span></a>`)+
+ `<div class="dr-foot">Etcho Quiz · © 2026</div>`;
+ list.inert=false;d.querySelector(".dr-confirm").classList.add("hide");list.scrollTop=scroll;
+ if(focusSelector)list.querySelector(focusSelector)?.focus({preventScroll:true});
+ menuAdminAllowed().then(allowed=>{
+  if(!allowed||v!==menuDraw||!d.classList.contains("open"))return;
+  const slot=list.querySelector("[data-admin-slot]");if(!slot)return;
+  slot.innerHTML=menuItem("admin","admin",dual("Administration","لوحة الإدارة"));slot.hidden=false
+ });
+}
+function openMenu(sound=true,scrollTop=0,focusSelector=""){if(sound)Snd.tap();const d=menuEl();if(d.classList.contains("open"))return;
+ menuPreviousFocus=document.activeElement;menuAppInert=!!app.inert;d.inert=false;d.classList.add("open");d.setAttribute("aria-hidden","false");app.inert=true;document.body.classList.add("menu-open");
+ $("#menu-btn")?.setAttribute("aria-expanded","true");drawMenu(true,focusSelector,scrollTop);
+ if(!focusSelector)d.querySelector(".dr-x")?.focus({preventScroll:true})
+}
+function closeMenu(restoreFocus=false){const d=document.getElementById("drawer");if(!d||!d.classList.contains("open"))return;
+ ++menuDraw;app.inert=menuAppInert;document.body.classList.remove("menu-open");$("#menu-btn")?.setAttribute("aria-expanded","false");
+ if(restoreFocus){const returnTo=menuPreviousFocus?.isConnected&&menuPreviousFocus!==document.body?menuPreviousFocus:$("#menu-btn");returnTo?.focus({preventScroll:true})}
+ else if(d.contains(document.activeElement))document.activeElement.blur();
+ d.classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");
+ d.querySelector(".dr-list").inert=false;d.querySelector(".dr-confirm").classList.add("hide");menuConfirmFocus=null;menuPreviousFocus=null
+}
+function menuCancel(){const d=menuEl();d.querySelector(".dr-confirm").classList.add("hide");d.querySelector(".dr-list").inert=false;
+ (menuConfirmFocus?.isConnected?menuConfirmFocus:d.querySelector(".dr-x"))?.focus({preventScroll:true});menuConfirmFocus=null
+}
 // quitte proprement la partie en cours (minuteries, musique, chaleur du fond)
 function leaveGame(){try{clearHost();clearPlayer();pauseOverlay(0)}catch(e){}try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
-  P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
-function menuGo(k,confirmed){const d=menuEl();
-  if(IN_GAME.includes(VIEW)&&!confirmed){const c=d.querySelector(".dr-confirm");const host=VIEW.startsWith("h");
-    c.innerHTML=`<p><b>Quitter la partie ?</b><br>${host?"La partie s'arrêtera pour les stagiaires.":"Tu ne pourras plus répondre aux questions."}</p>
-      <div class="dr-row"><button class="btn" data-ok="${k}">Oui, quitter</button><button class="btn ghost" data-cancel>Rester</button></div>`;
-    c.classList.remove("hide");return}
-  if(IN_GAME.includes(VIEW))leaveGame();
-  closeMenu();
-  ({account:()=>accountScreen(),home:renderHome,library:homeLibrary,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
+ P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
+async function menuGo(k,confirmed){const d=menuEl();
+ const routes={account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
+ if(!Object.hasOwn(routes,k))return;
+ if(k==="admin"){const generation=menuDraw;if(!await menuAdminAllowed()||generation!==menuDraw||!d.classList.contains("open")){toast(dual("Administration non autorisée.","صلاحية الإدارة غير متاحة."));return}}
+ if(IN_GAME.includes(VIEW)&&!confirmed){const c=d.querySelector(".dr-confirm"),host=VIEW.startsWith("h");menuConfirmFocus=document.activeElement;
+  c.innerHTML=`<p><b id="dr-confirm-title">${dual("Quitter la partie ?","مغادرة اللعبة؟")}</b><br><span id="dr-confirm-note">${host?dual("La partie s’arrêtera pour les stagiaires.","ستتوقّف اللعبة بالنسبة للمتدربين."):dual("Tu ne pourras plus répondre aux questions.","لن تتمكّن من متابعة الإجابة.")}</span></p>
+   <div class="dr-row"><button type="button" class="btn ghost" data-cancel>${dual("Rester","البقاء")}</button><button type="button" class="btn" data-ok="${k}">${dual("Oui, quitter","نعم، غادر")}</button></div>`;
+  c.classList.remove("hide");d.querySelector(".dr-list").inert=true;c.querySelector("[data-cancel]").focus({preventScroll:true});return
+ }
+ if(IN_GAME.includes(VIEW))leaveGame();
+ closeMenu(false);routes[k]()
+}
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@etchomind</bdi></a><a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a></footer>`}
 
@@ -80,8 +199,8 @@ function setTheme(t){THEME=t==="dark"?"dark":"light";document.documentElement.da
 const HERO_MOODS=["happy","idle","think","happy","fire"];let HERO={id:null,t:null};
 function heroNext(){const box=$("#hero-char");if(!box){clearInterval(HERO.t);HERO.t=null;return}
   if(Account.founder){
-    const chosen=ls.get(Account.key("m102av"));
-    box.innerHTML=charSVG(AV.includes(chosen)?chosen:"pixel","happy");return
+    const chosen=currentProfileAvatar();
+    box.innerHTML=charSVG(chosen,"happy",0,isRoyalAvatar(chosen)?"hero-sovereign":"");return
   }
   let id;do{id=CHAR_IDS[Math.random()*CHAR_IDS.length|0]}while(id===HERO.id&&CHAR_IDS.length>1);HERO.id=id;
   box.innerHTML=charSVG(id,HERO_MOODS[Math.random()*HERO_MOODS.length|0]);box.classList.remove("swap");void box.offsetWidth;box.classList.add("swap");
@@ -152,19 +271,27 @@ function renderHome(){VIEW="home";
 const NICK_A=["Lynx","Aigle","Panda","Renard","Koala","Tigre","Faucon","Dauphin","Hibou","Loup","Lion","Gazelle","Castor","Zèbre","Fennec","Chamois"];
 const NICK_B=["Agile","Rapide","Malin","Génial","Futé","Zen","Cool","Sage","Brave","Vif","Rusé","Joyeux","Super","Turbo"];
 function randNick(){for(let i=0;i<30;i++){const n=NICK_A[Math.random()*NICK_A.length|0]+" "+NICK_B[Math.random()*NICK_B.length|0];if(n.length<=14)return n}return "Lynx Agile"}
+function avatarPickerHTML(av){
+  const card=a=>`<button type="button" class="av ${a===av?"on":""} ${isRoyalAvatar(a)?"royal-avatar-option":""}" data-a="${a}" title="${esc(avatarName(a))}" aria-label="${esc(avatarName(a))}" aria-pressed="${a===av}">${charSVG(a,"idle")}<small>${esc(avatarName(a))}</small>${isRoyalAvatar(a)?`<span class="founder-card-tag">♛ ${dual("Exclusif","حصري")}</span>`:""}</button>`;
+  return (Account.avatarFounder?`<div class="avatar-group-heading"><span>♛</span> ${dual("Collection royale · 5 exclusifs","المجموعة الملكية · 5 حصرية")}</div>${ROYAL_AVATARS.map(card).join("")}<div class="avatar-group-heading standard">${dual("Personnages classiques","الشخصيات العادية")}</div>`:"")+CHAR_IDS.map(card).join("")
+}
+function refreshAvatarPicker(){
+  const grid=$("#f-av");if(!grid)return;const av=currentProfileAvatar();grid.innerHTML=avatarPickerHTML(av);
+  $("#f-prev").innerHTML=charSVG(av,"happy");$("#f-pn").textContent=avatarName(av);$("#f-pt").textContent=avatarTag(av)
+}
 function profileFields(needCode){
-  const name=Account.founder?"etcho":ls.get(Account.key("m102name"))||clean(Account.user?.displayName);let av=ls.get(Account.key("m102av"));if(!CHARS[av])av=AV[Math.random()*AV.length|0];
+  const name=Account.founder?"etcho":ls.get(Account.key("m102name"))||clean(Account.user?.displayName);const av=currentProfileAvatar(AV[Math.random()*AV.length|0]);
   return `${needCode?`<label class="field">Code de la partie<input id="f-code" class="code-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"></label>`:""}
   ${Account.founder?Account.label():""}<label class="field">Ton prénom<span class="namerow"><input id="f-name" ${Account.founder?"readonly":""} maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" ${Account.founder?"hidden":""} title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
   <div class="field">Choisis ton personnage : il grimpera et t'encouragera !
-    <div class="pickrow"><div class="pickprev" id="f-prev">${charSVG(av,"happy")}</div><div class="pickinfo"><b id="f-pn">${CHARS[av].n}</b><span id="f-pt">${CHARS[av].tag}</span></div></div>
-    <div class="avgrid chars" id="f-av">${AV.map(a=>`<button class="av ${a===av?"on":""}" data-a="${a}" title="${CHARS[a].n}">${charSVG(a,"idle")}<small>${CHARS[a].n}</small></button>`).join("")}</div></div>
+    <div class="pickrow"><div class="pickprev" id="f-prev">${charSVG(av,"happy")}</div><div class="pickinfo"><b id="f-pn">${esc(avatarName(av))}</b><span id="f-pt">${esc(avatarTag(av))}</span></div></div>
+    <div class="avgrid chars" id="f-av">${avatarPickerHTML(av)}</div></div>
   <div class="err" id="f-err"></div>`}
-function bindProfile(){$("#f-av").onclick=e=>{const b=e.target.closest(".av");if(!b)return;Snd.tap();$("#f-av .on")?.classList.remove("on");b.classList.add("on");
-    const a=b.dataset.a;$("#f-prev").innerHTML=charSVG(a,"happy");$("#f-pn").textContent=CHARS[a].n;$("#f-pt").textContent=CHARS[a].tag;$("#f-prev").classList.remove("jump");void $("#f-prev").offsetWidth;$("#f-prev").classList.add("jump")};
+function bindProfile(){$("#f-av").onclick=e=>{const b=e.target.closest(".av");if(!b)return;const a=b.dataset.a;if(allowedAvatar(a,!!Account.avatarFounder)!==a)return;Snd.tap();const last=$("#f-av .on");last?.classList.remove("on");last?.setAttribute("aria-pressed","false");b.classList.add("on");b.setAttribute("aria-pressed","true");
+    $("#f-prev").innerHTML=charSVG(a,"happy");$("#f-pn").textContent=avatarName(a);$("#f-pt").textContent=avatarTag(a);$("#f-prev").classList.remove("jump");void $("#f-prev").offsetWidth;$("#f-prev").classList.add("jump")};
   const dz=$("#f-dice");if(dz)dz.onclick=e=>{e.preventDefault();Snd.tap();const n=$("#f-name");n.value=randNick();n.classList.remove("jump");void n.offsetWidth;n.classList.add("jump")};
   const c=$("#f-code");if(c)c.oninput=()=>{c.value=c.value.replace(/\D/g,"").slice(0,4)}}
-function readProfile(needCode){const n=Account.founder?"etcho":clean($("#f-name").value),av=$("#f-av .on")?.dataset.a||AV[0];const code=needCode?$("#f-code").value:"";
+function readProfile(needCode){const n=Account.founder?"etcho":clean($("#f-name").value),av=allowedAvatar($("#f-av .on")?.dataset.a||currentProfileAvatar(),!!Account.avatarFounder);const code=needCode?$("#f-code").value:"";
   if(needCode&&!/^\d{4}$/.test(code)){$("#f-err").textContent="Le code contient 4 chiffres.";return null}
   if(!n){$("#f-err").textContent="Écris ton prénom.";return null}
   if(isBadName(n)){$("#f-err").textContent="Ce prénom n'est pas accepté. Choisis-en un autre.";return null}

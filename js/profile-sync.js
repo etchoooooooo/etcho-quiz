@@ -8,9 +8,9 @@ const ProfileModel=(()=>{
  const id=v=>typeof v==="string"&&v.length>0&&v.length<=160;
  const distinct=a=>[...new Set(a)];
  const fresh=()=>({v:1,xp:0,coins:0,ranges:[],seen:[],wins:[],skins:[0],prefs:{},fav:{}});
- const prefs=["skin","avatar","regalia_aura","regalia_frame","regalia_sigil","regalia_title"];
+ const prefs=["skin","avatar","founder_avatar","regalia_aura","regalia_frame","regalia_sigil","regalia_title"];
  function prefValue(key,v){
-  if(key==="avatar")return typeof v==="string"&&/^[a-z0-9_-]{1,32}$/i.test(v)?v:null;
+  if(key==="avatar"||key==="founder_avatar")return typeof v==="string"&&/^[a-z0-9_-]{1,32}$/i.test(v)?v:null;
   if(key==="skin")return Number.isInteger(v)&&v>=0&&v<5?v:null;
   if(prefs.includes(key))return Number.isInteger(v)&&v>=0&&v<3?v:null;
   return null
@@ -101,8 +101,8 @@ const ProfileSync=(()=>{
  function projected(uid=safeUid()){return ProfileModel.apply(base(uid),pending(uid).map(x=>x.op))}
  function updateUI(s){
   if(!valid(s))return;
-  const p=projected(s.uid),avatar=p.prefs.avatar?.[0];
-  if(avatar&&typeof CHARS!=="undefined"&&CHARS[avatar])ls.set(ns(s.uid)+"m102av",avatar);
+  const p=projected(s.uid),owner=!!Account.avatarFounder,key=owner?"founder_avatar":"avatar",avatar=p.prefs[key]?.[0];
+  if(avatar&&typeof CHARS!=="undefined"&&CHARS[avatar]&&(typeof allowedAvatar==="undefined"||allowedAvatar(avatar,owner)===avatar))ls.set(ns(s.uid)+(owner?"m102founderav":"m102av"),avatar);
   if(typeof applySkin==="function")applySkin();if(typeof Account.paint==="function")Account.paint();
   if(refreshQueued)return;refreshQueued=true;
   setTimeout(()=>{refreshQueued=false;if(!valid(s))return;
@@ -188,10 +188,11 @@ const ProfileSync=(()=>{
   return enqueue({type:"award",game,amount,day,win,founder:!!Account.founder})
  }
  function setAvatar(value){
-  if(ProfileModel.prefValue("avatar",value)===null)return false;
-  if(pref("avatar",null)===value){ls.set(ns(safeUid())+"m102av",value);return true}
-  if(!enqueue({type:"pref",key:"avatar",value}))return false;
-  ls.set(ns(safeUid())+"m102av",value);return true
+  const owner=!!Account.avatarFounder,key=owner?"founder_avatar":"avatar",local=ns(safeUid())+(owner?"m102founderav":"m102av");
+  if(ProfileModel.prefValue(key,value)===null||(typeof allowedAvatar==="function"&&allowedAvatar(value,owner)!==value))return false;
+  if(pref(key,null)===value){ls.set(local,value);return true}
+  if(!enqueue({type:"pref",key,value}))return false;
+  ls.set(local,value);return true
  }
  function setPref(key,value){return ProfileModel.prefValue(key,value)!==null&&enqueue({type:"pref",key,value})}
  function favorite(quiz,value){return enqueue({type:"favorite",quiz,value})}

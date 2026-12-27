@@ -1,11 +1,12 @@
 // Scenes consume only the engine snapshot. Replaying a scene never changes a score.
 const actor=p=>p[21]||{};
 const actorName=p=>displayNamePlate(p[1],actor(p).royal);
-const arenaAv=p=>CHARS[AV.includes(p[2])?p[2]:"pixel"];
+const arenaAvatarId=p=>allowedAvatar(p[2],(actor(p).avatarVerified===true||(actor(p).avatarVerified==null&&actor(p).founderBonus===true))&&!p[7]);
+const arenaAv=p=>CHARS[arenaAvatarId(p)];
 // Render fewer SVG nodes for large classrooms and lightweight/mobile clients.
-const avatarInScene=(p,mood="idle",lite=false)=>lite
+const avatarInScene=(p,mood="idle",lite=false)=>lite&&!isRoyalAvatar(arenaAvatarId(p))
  ? `<span class="arenaAvatar" aria-hidden="true" style="--av-color:${arenaAv(p).c};--av-edge:${arenaAv(p).d}">${mood==="sad"?"−":mood==="fire"?"✦":"• •"}</span>`
- : charSVG(AV.includes(p[2])?p[2]:"pixel",mood);
+ : charSVG(arenaAvatarId(p),mood);
 function arenaPreferences(){
  const matches=s=>typeof matchMedia==="function"&&matchMedia(s).matches;
  const nav=typeof navigator==="undefined"?{}:navigator;
@@ -72,7 +73,7 @@ function bossScene(st,me,opts){
   const royal=safeRoyal(actor(p).royal);
   const halo=royal?["#ffdd76","#74ffe0","#efafff"][royal[0]]:color;
   squad+=`<g transform="translate(${x} ${y})">${royal?`<circle fill="#170e3670" stroke="${halo}" stroke-dasharray="12 4" stroke-width="4" r="${size*.53}"/><path transform="translate(0 ${-size*.51}) scale(${size/130})" fill="${halo}" stroke="#3b1532" stroke-width="2" d="M-20 2-25-20-10-12 0-28 10-12 25-20 20 2Z"/>`:""}<ellipse cy="${size*.43}" rx="${size*.43}" ry="${size*.1}" fill="#100d24bb" stroke="${halo}" stroke-width="2"/>
-   <g transform="translate(${-size/2} ${-size/2}) scale(${size/130})">${opts.lite&&!royal?`<rect x="21" y="26" width="78" height="84" rx="25" fill="${arenaAv(p).c}" stroke="${arenaAv(p).d}" stroke-width="6"/><path d="M42 57v12m36-12v12 M43 87q17 12 34 0" fill="none" stroke="#111a32" stroke-linecap="round" stroke-width="7"/>`:charInner(AV.includes(p[2])?p[2]:"pixel",hit?"fire":"idle")}</g></g>`
+   <g transform="translate(${-size/2} ${-size/2}) scale(${size/130})">${opts.lite&&!royal&&!isRoyalAvatar(arenaAvatarId(p))?`<rect x="21" y="26" width="78" height="84" rx="25" fill="${arenaAv(p).c}" stroke="${arenaAv(p).d}" stroke-width="6"/><path d="M42 57v12m36-12v12 M43 87q17 12 34 0" fill="none" stroke="#111a32" stroke-linecap="round" stroke-width="7"/>`:charInner(arenaAvatarId(p),hit?"fire":"idle")}</g></g>`
  });
  const life=bossLife(a),prior=Math.max(1,a.target-a.value+(a.strike||0));
  return `<div class="volcano ${shooting&&a.strike?"impacted":""} ${dead?"slain":""}">

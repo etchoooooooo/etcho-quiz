@@ -89,11 +89,12 @@ async function resumeHost(){const o=savedHost();if(!o)return false;for(const q o
   newEngine(Engine.fromJSON(o.e));wireHost();renderHostPhase();toast("Partie reprise ✔ Les stagiaires reviennent automatiquement.",4000);return true}
 function syncPeers(peers){const e=H.engine;const present=new Set();
   for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
-    const n=safeName(clean(ps.n)||"Grimpeur"),av=CHARS[ps.av]?ps.av:"pixel";if(e.isBanned(pr.peer,clean(ps.n)))continue;
-    const verified=!!pr.founderVerified&&NET.status==="fb";
-    const royal=n==="etcho"&&(!FOUNDER_UID_SHA256||verified)?safeRoyal(ps.royal):null;
+    const n=safeName(clean(ps.n)||"Grimpeur");if(e.isBanned(pr.peer,clean(ps.n)))continue;
+    // Only metadata derived from the rule-protected Firebase UID path can authorize an exclusive avatar.
+    const verified=pr.founderVerified===true&&NET.status==="fb";
+    const av=allowedAvatar(ps.av,verified),royal=n==="etcho"&&verified?safeRoyal(ps.royal):null;
     // partie verrouillée : seuls les joueurs déjà inscrits (même identité, ou même prénom hors ligne) peuvent revenir
-    if((e.locked||([4,5].includes(e.quest?.m)&&e.players.size>=2)||(e.quest?.m>=4&&e.ph!=="lobby"))&&!e.players.has(pr.peer)&&![...e.players.values()].some(p=>!p.online&&p.n===n&&!p.royal&&!royal))continue;
+    if((e.locked||([4,5].includes(e.quest?.m)&&e.players.size>=2)||(e.quest?.m>=4&&e.ph!=="lobby"))&&!e.players.has(pr.peer)&&![...e.players.values()].some(p=>!p.online&&p.n===n&&!p.royal&&!royal&&!p.founderBonus&&!verified))continue;
     present.add(pr.peer);
     const pl=e.addPlayer(pr.peer,n,av,false,royal,verified);
     if(e.ph==="q"&&ps.g===e.g&&ps.ans&&typeof ps.ans==="object"){const a=ps.ans[String(e.seq)];if(Array.isArray(a))e.submit(pr.peer,e.seq,a[0],a[1],a[2])}

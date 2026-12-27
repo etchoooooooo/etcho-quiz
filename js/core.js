@@ -169,10 +169,10 @@ class Engine{
   // question courante envoyée aux élèves quand elle ne fait pas partie du cours intégré (quiz IA)
   cq(){const id=this.sel[this.qi];return this.qi>=0&&this.qi<this.sel.length&&!BUILTIN_IDS.has(id)?QBY[id]:undefined}
   fresh(){return {out:0,place:0,escapeAt:null,loot:false,keys:0,lives:3,hit:0,damage:0,rounds:0,score:0,last:0,ok:0,ans:{},streak:0,best:0,bonus:0,shield:false,jet:0,jetUsed:0,jokers:1,canChest:0,chestTier:0,chestRes:null}}
-  addPlayer(id,n,av,bot=false,royal=null,founderBonus=false){let p=this.players.get(id);founderBonus=!!founderBonus&&!bot;
-    if(!p){for(const [oid,op] of this.players){if(!op.online&&op.n===n&&!op.bot&&!op.royal&&!royal){this.players.delete(oid);op.id=id;this.players.set(id,op);p=op;break}}}
-    if(!p){p=Object.assign({id,n,av,bot,royal,founderBonus,online:true,join:now()},this.fresh());p.team=this.teams&&!bot?this.pickTeam():-1;this.players.set(id,p);this.onChange("players")}
-    else{const ch=p.n!==n||p.av!==av||!p.online||JSON.stringify(p.royal)!==JSON.stringify(royal)||!!p.founderBonus!==founderBonus;p.royal=royal;p.founderBonus=founderBonus;p.n=n;p.av=av;p.online=true;if(ch)this.onChange("players")}
+  addPlayer(id,n,av,bot=false,royal=null,founderBonus=false,avatarVerified=founderBonus){let p=this.players.get(id);founderBonus=founderBonus===true&&!bot;avatarVerified=avatarVerified===true&&!bot;av=allowedAvatar(av,avatarVerified);
+    if(!p){for(const [oid,op] of this.players){if(!op.online&&op.n===n&&!op.bot&&!op.royal&&!royal&&!op.founderBonus&&!founderBonus&&!op.avatarVerified&&!avatarVerified){this.players.delete(oid);op.id=id;this.players.set(id,op);p=op;break}}}
+    if(!p){p=Object.assign({id,n,av,bot,royal,founderBonus,avatarVerified,online:true,join:now()},this.fresh());p.team=this.teams&&!bot?this.pickTeam():-1;this.players.set(id,p);this.onChange("players")}
+    else{const ch=p.n!==n||p.av!==av||!p.online||JSON.stringify(p.royal)!==JSON.stringify(royal)||!!p.founderBonus!==founderBonus||!!p.avatarVerified!==avatarVerified;p.royal=royal;p.founderBonus=founderBonus;p.avatarVerified=avatarVerified;p.n=n;p.av=av;p.online=true;if(ch)this.onChange("players")}
     return p}
   // équipe la moins nombreuse
   pickTeam(){const c=Array(this.teams).fill(0);for(const q of this.players.values())if(q.team>=0&&q.team<this.teams)c[q.team]++;return c.indexOf(Math.min(...c))}
@@ -243,12 +243,12 @@ class Engine{
   static fromJSON(o){const e=new Engine(o.sel,o.mult,o.code);
     Object.assign(e,{quest:o.quest||null,teams:o.teams||0,fixT:o.fixT||0,g:o.g,qi:o.qi,ph:o.ph,seq:o.seq,deadline:o.deadline,qstats:o.qstats||[],ev:o.ev||[],evSeq:o.evSeq||0,hot:o.hot||[],
       paused:o.paused||0,pauseLeft:o.pauseLeft||0,locked:!!o.locked,banned:new Set(o.banned||[]),bannedN:new Set(o.bannedN||[]),kicked:o.kicked||[],resultId:o.resultId||null});
-    for(const p of o.players||[]){p.online=!!p.bot;e.players.set(p.id,p)}return e}
+    for(const p of o.players||[]){p.online=!!p.bot;p.founderBonus=p.founderBonus===true&&!p.bot;p.avatarVerified=(p.avatarVerified===true||(p.avatarVerified==null&&p.founderBonus))&&!p.bot;p.av=allowedAvatar(p.av,p.avatarVerified);e.players.set(p.id,p)}return e}
   ranking(){return [...this.players.values()].sort((a,b)=>(a.place||Infinity)-(b.place||Infinity)||(b.out||Infinity)-(a.out||Infinity)||(b.rounds||0)-(a.rounds||0)||b.score-a.score||a.join-b.join)}
   state(lim=60){const pl=this.ranking().slice(0,lim).map(p=>{const r=p.chestRes;
       const flags=(p.shield?1:0)|(p.jet?2:0)|(p.canChest===this.seq&&!r?4:0)|(p.jetUsed?8:0);
-      return [p.id,p.n,p.av,p.score,p.last,p.ok,p.ans[this.qi]?1:0,p.bot?1:0,p.streak,flags,r?r.c:"",r?r.v:0,r?r.t:"",p.bonus,r?r.b:0,p.jet||p.jetUsed,p.jokers,p.chestTier,p.lostStreak||0,p.best,p.team!=null?p.team:-1,
-        {lives:p.lives,place:p.place,keys:p.keys,hit:p.hit,damage:p.damage,out:p.out,loot:p.loot,rounds:p.rounds,join:p.join,online:p.online,royal:p.royal||null,founderBonus:!!p.founderBonus}]});
+      return [p.id,p.n,allowedAvatar(p.av,p.avatarVerified===true&&!p.bot),p.score,p.last,p.ok,p.ans[this.qi]?1:0,p.bot?1:0,p.streak,flags,r?r.c:"",r?r.v:0,r?r.t:"",p.bonus,r?r.b:0,p.jet||p.jetUsed,p.jokers,p.chestTier,p.lostStreak||0,p.best,p.team!=null?p.team:-1,
+        {lives:p.lives,place:p.place,keys:p.keys,hit:p.hit,damage:p.damage,out:p.out,loot:p.loot,rounds:p.rounds,join:p.join,online:p.online,royal:p.royal||null,founderBonus:!!p.founderBonus,avatarVerified:!!p.avatarVerified}]});
     return {v:3,quest:this.quest||null,c:this.code,g:this.g,tm:this.teams,pz:this.paused?1:0,lk:this.locked?1:0,kk:this.kicked||[],ph:this.ph,qi:this.qi,n:this.sel.length,sel:this.sel,seq:this.seq,T:this.qi>=0?this.T():0,
       left:this.ph==="q"?Math.max(0,this.deadline-now()-1500):0,pl,hot:this.ph==="rev"?(this.hot||[]):[],ev:this.ev.slice(-5).map(e=>[e[0],e[1],e[2],e[4],e[3],e[5]]),cq:this.cq()}}
 }

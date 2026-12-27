@@ -2,7 +2,7 @@
 // Public fingerprint only: the verified founder can copy it from their profile.
 const FOUNDER_UID_SHA256="5ad4de038ffe919e982ac58656240cfc34f67248ee54ac3f2df7f85b8b161db7";
 const Account={
-  founder:false,ready:false,revision:0,working:false,
+  founder:false,avatarFounder:false,ready:false,revision:0,working:false,
   get user(){return Cloud.user},
   key(k){return this.user?"account/"+this.user.uid+"/"+k:k},
   name(){return this.founder?"etcho":clean(this.user?.displayName)||dual("Mon compte","حسابي")},
@@ -22,14 +22,15 @@ const Account={
   async matchesUid(uid){return !!FOUNDER_UID_SHA256&&await this.uidFingerprint(uid)===FOUNDER_UID_SHA256},
   async changed(u,previous){
     const rev=++this.revision;
-    this.founder=false;this.ready=true;
+    this.founder=false;this.avatarFounder=false;this.ready=true;
     if(previous?.uid!==u?.uid){
       if(typeof ProfileSync!=="undefined")ProfileSync.detach();
       clearTimeout(AS._t);resetStudioAccount();applySkin();
     }
     const founder=await this.matches(u).catch(()=>false);
+    const avatarFounder=founder&&await this.matchesUid(u.uid).catch(()=>false);
     if(rev!==this.revision||this.user!==u)return;
-    this.founder=founder;
+    this.founder=founder;this.avatarFounder=avatarFounder;
     if(typeof ProfileSync!=="undefined")try{ProfileSync.attach(u)}catch(e){console.warn("Profile sync:",e)}
     if(founder&&u.displayName!=="etcho")u.updateProfile({displayName:"etcho"}).catch(()=>{});
     this.paint();
@@ -39,7 +40,7 @@ const Account={
     else if(VIEW==="collection")showProfilePlus();
     else if(previous&&u?.uid!==previous.uid&&!IN_GAME.includes(VIEW))renderHome();
     const nick=$("#f-name");
-    if(nick&&this.founder){nick.value="etcho";nick.readOnly=true;if($("#f-dice"))$("#f-dice").hidden=true}
+    if(nick&&this.founder){nick.value="etcho";nick.readOnly=true;if($("#f-dice"))$("#f-dice").hidden=true;if(typeof refreshAvatarPicker==="function")refreshAvatarPicker()}
   },
   paint(){
     const root=document.documentElement;
@@ -145,13 +146,15 @@ function founderCollection(av){
  const auras=[dual("Éclipse","الكسوف"),dual("Aurore","الشفق"),dual("Supernova","المستعر")];
  return `<section class="regalia" aria-label="Etcho • 001">
  <div class="edition"><span>ETCHO　 /　 001</span><span>✦　${dual("ÉDITION FONDATEUR","نسخة المؤسس")}</span></div>
- <div class="orbit"><div>${charSVG(av,"happy")}</div></div>
+ <div class="orbit ${Account.avatarFounder&&isRoyalAvatar(av)?"royal-avatar-orbit":""}"><div>${charSVG(av,"happy")}</div></div>
+ ${Account.avatarFounder&&isRoyalAvatar(av)?`<div class="royal-avatar-edition">♛ ${esc(avatarName(av))+" · "+dual("Exclusif","حصري")}</div>`:""}
  <h2>${Account.label()}</h2><div class="founderTitle">${Account.title()}</div>
  <p>👑 ${dual("Bonus +0,25 (25 %)","Bonus +0.25 (25%)")} · ${dual("Entraînement","التدريب")}${FOUNDER_UID_SHA256?dual(" et parties vérifiées"," والمباريات الموثّقة"):""}</p>
  <div class="tools"><button class="btn" id="founderAdmin">${dual("Administration","لوحة الإدارة")}</button><button class="sbtn" id="founderAdminUid">${dual("Copier mon UID d’administration","نسخ UID الإدارة الخاص بي")}</button></div>
  <p class="muted">${dual("UID de compte (pas un mot de passe). Les droits administrateur sont vérifiés par le serveur.","معرّف الحساب UID (ليس كلمة السر). صلاحيات الإدارة يتحقق منها الخادم.")}</p>
  <input id="founderAdminUidValue" aria-label="UID" dir="ltr" readonly hidden>
  ${FOUNDER_UID_SHA256?"":`<button id="founderFingerprint" class="sbtn">${dual("Copier mon identifiant de vérification","نسخ معرّف التحقق الخاص بي")}</button><input id="founderFingerprintValue" aria-label="${dual("Identifiant de vérification","معرّف التحقق")}" dir="ltr" readonly hidden>`}
+ ${royalCollectionPicker(av)}
  <div class="medals">${titles.map((title,i)=>`<button data-regal="title" data-choice="${i}" aria-pressed="${Account.choice("title")===i}"><svg viewBox="0 0 72 84" aria-hidden="true"><path d="M19 43 14 79l22-10 22 10-5-36" fill="currentColor" opacity=".55"/><path d="M36 2 65 18v32L36 67 7 50V18Z" stroke="currentColor" stroke-width="2" fill="#14162a"/><path d="${symbols[i]}" transform="translate(14 12) scale(.78)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${title}</button>`).join("")}</div>
  <h3>${dual("Cadre et emblème","الإطار والرمز")}</h3>${regaliaPicker()}<h3>${dual("Aura","الهالة")}</h3><div class="auras">${auras.map((name,i)=>`<button data-regal="aura" data-choice="${i}" aria-pressed="${Account.choice("aura")===i}">${name}</button>`).join("")}</div>
  </section>`

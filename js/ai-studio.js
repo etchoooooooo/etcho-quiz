@@ -296,7 +296,7 @@ const freshStudio=()=>({course:"",full:"",pf:"",pt:"",cut:false,fname:"",title:"
   draft:null,report:null,saved:false,editing:-1,confirmDel:null,say:null});
 const AS=freshStudio();
 const AS_STEPS=["Le cours","Réglages","Consigne","Réponse","Aperçu"];
-function asAv(){const a=ls.get(Account.key("m102av"));return CHARS[a]?a:"pixel"}
+function asAv(){return currentProfileAvatar()}
 function asSay(text,mood="happy"){AS.say=[text,mood];const b=$("#as-buddy");if(!b)return;
   b.innerHTML=`<div class="bsvg">${charSVG(asAv(),mood)}</div><div class="bubble pop">${esc(text)}</div>`}
 function asStepState(){return [AS.course.trim().length>=40,AS.types.size>0&&AS.course.trim().length>=40,AS.copied,!!AS.draft,AS.saved]}

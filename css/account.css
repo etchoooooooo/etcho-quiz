@@ -59,3 +59,46 @@
 @media(prefers-reduced-motion:no-preference){.royalPlate:before,.royalPlate:after{animation:royalShine 3.8s ease-in-out alternate infinite}@keyframes royalShine{to{background-position:100% 0}}}
 .regalia h3{font-size:14px;color:var(--shine);margin:16px auto 6px}
 [data-founder] #profilePlus{padding:5px 14px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center}
+
+/* A distinct, founder-only collectible. The avatar ID is gated by the linked
+   account and validated on the host; these styles do not grant access. */
+.royal-avatar-edition{margin:2px auto 12px;display:inline-flex;gap:5px;align-items:center;justify-content:center;border:1px solid #f8d58c66;border-radius:999px;padding:6px 13px;background:linear-gradient(105deg,#332045,#181224);color:#f9dca0;font-weight:800;font-size:.82rem;box-shadow:0 6px 20px #08051555}
+.royal-avatar-orbit{filter:drop-shadow(0 4px 15px #ce9d4860)}
+.profile-avatar-options button[aria-pressed=true]{outline:2px solid var(--accentPlus,#189aa7);outline-offset:2px}
+.profile-avatar-options .royal-avatar-option,.avgrid.chars .royal-avatar-option{border:1px solid #d4ae60;background:linear-gradient(155deg,#342452,#110d22);color:#ffdf91;box-shadow:0 2px 12px #dcb75122;min-height:60px}
+.profile-avatar-options .royal-avatar-option{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.profile-avatar-options .royal-avatar-option small,.avgrid.chars .royal-avatar-option small{color:#ffe39a;font-size:10px;font-weight:800}
+.avgrid.chars .royal-avatar-option.on,.profile-avatar-options .royal-avatar-option[aria-pressed=true]{outline:2px solid #f2c968;outline-offset:2px}
+.hero-sovereign{filter:drop-shadow(0 4px 8px #b6954880)}
+@media(prefers-reduced-motion:reduce){.hero-sovereign,.royal-avatar-orbit{animation:none!important}}
+
+/* Founder-only wardrobe: five visually distinct collectibles, not unlockable skin tiers. */
+.royal-gallery{margin:24px auto 20px;text-align:start;background:#0b0c1fbb;border:1px solid #e0bd7355;border-radius:18px;padding:12px}
+.royal-gallery-head{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.royal-gallery-head>span:first-child{display:grid;place-items:center;color:#ffe19d;width:35px;height:35px;flex:none;border-radius:11px;border:1px solid #f8d58c66;background:#f4cb6b15;font-size:22px}
+.royal-gallery-head h3{font:800 15px/1.3 system-ui;color:#ffe4a8;margin:0;text-align:start}
+.royal-gallery-head p{font-size:11px;line-height:1.5;color:#d3c8dd;margin:3px 0 0}
+.royal-gallery-count{margin-inline-start:auto;flex:none;font:800 19px/1 system-ui;color:#ffdb83;opacity:.75}
+.royal-gallery-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.royal-gallery-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;padding:9px 5px;border:1px solid #d6c3e42e;border-radius:12px;background:linear-gradient(155deg,color-mix(in srgb,var(--avatar-accent) 17%,#141326),#101021 72%);color:#f8edff;text-align:center;transition:border-color .18s,box-shadow .18s}
+.royal-gallery-card .royal-gallery-art{display:grid;place-items:center;width:100%;aspect-ratio:1;max-height:104px;background:radial-gradient(ellipse,color-mix(in srgb,var(--avatar-accent) 25%,transparent),transparent 70%);border-radius:10px}
+.royal-gallery-art .char{width:100%;height:100%;max-width:98px;filter:drop-shadow(0 3px 5px #0008)}
+.royal-gallery-card b{font:700 11px/1.35 system-ui;overflow-wrap:anywhere}
+.royal-gallery-card small{margin-top:auto;font:700 10px/1.4 system-ui;color:#e6c78b}
+.regalia .royal-gallery-card[aria-pressed=true]{border-color:#ffda85;background:linear-gradient(155deg,color-mix(in srgb,var(--avatar-accent) 29%,#1a1633),#181225 75%);box-shadow:0 0 0 1px #ffda8566,inset 0 0 14px #ffdc7115}
+.royal-gallery-card:focus-visible{outline:2px solid #ffda85;outline-offset:3px}
+.avatar-group-heading{grid-column:1/-1;display:flex;align-items:center;gap:5px;font-weight:850;color:var(--deep);font-size:13px;padding:5px 0}
+.avatar-group-heading:not(.standard)>span{color:#ae7e25;font-size:17px}
+.avgrid.chars .founder-card-tag{font-size:9px;font-weight:700;color:#dabd88;padding:2px}
+.avgrid.chars .royal-avatar-option small{color:#ffe6ac;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.standard-avatar-heading{margin:15px 0 8px;font-size:14px}
+@media(max-width:600px){.royal-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.royal-gallery-card .royal-gallery-art{max-height:90px}.royal-gallery{padding:10px 8px}}
+@media(max-width:345px){.royal-gallery-grid{gap:5px}.royal-gallery-card{padding:6px 3px}.royal-gallery-card b{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.royal-gallery-card{transition:none}}
+.avgrid.chars:has(.royal-avatar-option){grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:560px){.avgrid.chars:has(.royal-avatar-option){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.royal-gallery-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.royal-gallery-card{grid-column:span 2}.royal-gallery-card:nth-child(4){grid-column:2/span 2}.royal-gallery-card:nth-child(5){grid-column:4/span 2}}
+/* Royal profile remains dark in either global theme; keep text and actions legible. */
+.regalia .muted{color:#d0c5dc;line-height:1.6}
+.regalia #founderAdmin{background:linear-gradient(135deg,#8c59dc,#6133ac);color:white;border:1px solid #b892f5;box-shadow:0 4px 0 #402075}
+.regalia #founderAdminUid{background:#ffffff10;color:#f0e8ff;border:1px solid #ddc8ff55}

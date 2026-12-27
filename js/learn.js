@@ -6,9 +6,31 @@ const readPlus=(key,initial)=>{
  }
  try{return JSON.parse(ls.get(Account.key("plus_"+key)))??initial}catch{return initial}
 };
+// Localized labels for the founder's cosmetic collection; IDs remain stable.
+function avatarName(id){
+ const ar={sovereign:"إيتشو الملك",onyx:"حارس الأونيكس",astral:"رحّال النجوم",emerald:"حكيم الزمرد",phoenix:"العنقاء الملكية"};
+ return isRoyalAvatar(id)?dual(CHARS[id].n,ar[id]||CHARS[id].n):CHARS[id].n
+}
+function avatarTag(id){
+ const ar={sovereign:"سيّد الممالك · درع مخملي وتاج ذهبي",onyx:"حارس الأونيكس · قوة وهيبة",astral:"رحّال النجوم · نور المجرات",emerald:"حكيم الزمرد · حكمة ووقار",phoenix:"العنقاء الملكية · بريق النار"};
+ return isRoyalAvatar(id)?dual(CHARS[id].tag,ar[id]||"شخصية حصرية للمؤسس"):CHARS[id].tag
+}
+function royalCollectionPicker(av){
+ if(!Account.avatarFounder)return "";
+ return `<div class="royal-gallery"><div class="royal-gallery-head"><span>♛</span><div><h3>${dual("Collection royale","المجموعة الملكية")}</h3><p>${dual("5 personnages exclusifs au fondateur","5 شخصيات حصرية للمؤسس")}</p></div><span class="royal-gallery-count">05</span></div>
+ <div class="royal-gallery-grid" aria-label="${dual("Personnages exclusifs","الشخصيات الحصرية")}">${ROYAL_AVATARS.map(id=>`<button type="button" data-avplus="${id}" class="royal-gallery-card" aria-pressed="${id===av}" aria-label="${esc(avatarName(id))}" title="${esc(avatarName(id))}" style="--avatar-accent:${CHARS[id].c}"><span class="royal-gallery-art">${charSVG(id,id===av?"happy":"idle")}</span><b>${esc(avatarName(id))}</b><small>${id===av?dual("✓ Sélectionné","✓ مختار"):dual("Exclusif","حصري")}</small></button>`).join("")}</div></div>`
+}
+function currentProfileAvatar(fallback="pixel"){
+ const owner=!!Account.avatarFounder, key=owner?"founder_avatar":"avatar";
+ const local=ls.get(Account.key(owner?"m102founderav":"m102av"));
+ const value=signedProfile()?ProfileSync.pref(key,local||(owner?ROYAL_AVATAR:fallback)):local||(owner?ROYAL_AVATAR:fallback);
+ return allowedAvatar(value,owner)
+}
 function setProfileAvatar(value){
+ const owner=!!Account.avatarFounder;
+ if(allowedAvatar(value,owner)!==value)return false;
  if(signedProfile()){if(!ProfileSync.setAvatar(value)){toast(dual("Impossible de sauvegarder ce choix.","تعذّر حفظ اختيارك."));return false}return true}
- ls.set(Account.key("m102av"),value);return true
+ ls.set(Account.key(owner?"m102founderav":"m102av"),value);return true
 }
 function storePlus(key,data){
  if(signedProfile()&&key.startsWith("regalia_")){
@@ -63,17 +85,18 @@ function pagePlus(title,content,back=renderHome){
  bindBar();$("#returnPlus").onclick=back;scrollTo(0,0)
 }
 function showProfilePlus(){
- const p=profilePlus(),av=(signedProfile()?ProfileSync.pref("avatar",ls.get(Account.key("m102av"))):ls.get(Account.key("m102av")))||"pixel";
+ const p=profilePlus(),av=currentProfileAvatar();
  const badges=[p.xp&&"🏅 "+dual("Premier quiz","أول اختبار"),p.days>=3&&"🔥 3 "+dual("jours","أيام"),...p.wins.map(m=>"★ "+worlds()[m][0])].filter(Boolean);
- pagePlus(dual("Mon profil","ملفي"),`${Account.founder?founderCollection(AV.includes(av)?av:"pixel"):""}
+ pagePlus(dual("Mon profil","ملفي"),`${Account.founder?founderCollection(av):""}
  <section class="card center">
  <div class="tools"><button id="accountOpen">${Account.user?dual("Gérer mon compte","إدارة حسابي"):dual("Se connecter","دخول")}</button>
  ${Account.user?"":`<button id="accountJoin">${dual("Créer un compte","إنشاء حساب")}</button>`}</div>
  ${Account.user&&!Account.founder?`<h2>${Account.label()}</h2>`:""}
- <div ${Account.founder?"hidden":""} class="portrait" style="background:${skins[p.skin]}">${charSVG(AV.includes(av)?av:"pixel","happy")}</div>
+ <div ${Account.founder?"hidden":""} class="portrait" style="background:${skins[p.skin]}">${charSVG(av,"happy")}</div>
  <b>${dual("Niveau","المستوى")} ${1+Math.floor(p.xp/200)} · ${p.xp} XP · 🔥 ${p.days} ${dual("jours","أيام")} · ◆ ${p.coins}</b>
  <p>${badges.join("　")||dual("Termine un quiz pour gagner ton premier badge.","أكمل اختباراً لتحصل على شارتك الأولى.")}</p>
- <div class="tools">${AV.map(a=>`<button data-avplus="${a}" aria-label="${CHARS[a].n}">${charSVG(a,"idle")}</button>`).join("")}</div>
+ ${Account.avatarFounder?`<h3 class="standard-avatar-heading">${dual("Personnages classiques","الشخصيات العادية")}</h3>`:""}
+ <div class="tools profile-avatar-options">${CHAR_IDS.map(a=>`<button type="button" data-avplus="${a}" aria-pressed="${a===av}" aria-label="${esc(avatarName(a))}" title="${esc(avatarName(a))}">${charSVG(a,"idle")}</button>`).join("")}</div>
  <h3>${dual("Couleur du profil et de l’interface","لون الملف والواجهة")}</h3>
  <div class="tools">${skins.map((s,i)=>`<button data-skin="${i}" style="background:${s};color:white">${p.skin===i?"✓":p.skins.includes(i)||Account.founder?"●":"20 ◆"}</button>`).join("")}</div>
  <p class="muted" role="status">${profileSyncNote()}</p><p class="muted">${dual("Avec un compte : XP, série, accessoires et favoris privés synchronisés. Notes et médias restent sur cet appareil.","عند تسجيل الدخول تتزامن نقاط الخبرة والأيام المتتالية والإضافات والمفضلة الخاصة. الملاحظات والوسائط تبقى على هذا الجهاز.")}</p>
@@ -81,7 +104,10 @@ function showProfilePlus(){
  VIEW="collection";bindRegalia();
  $("#accountOpen").onclick=()=>accountScreen();
  if($("#accountJoin"))$("#accountJoin").onclick=()=>accountScreen("join");
- app.querySelectorAll("[data-avplus]").forEach(b=>b.onclick=()=>{if(setProfileAvatar(b.dataset.avplus))showProfilePlus()});
+ app.querySelectorAll("[data-avplus]").forEach(b=>b.onclick=()=>{
+  const before=b.getBoundingClientRect().top,id=b.dataset.avplus;
+  if(setProfileAvatar(id)){showProfilePlus();const replacement=app.querySelector(`[data-avplus="${id}"]`);if(replacement){scrollBy(0,replacement.getBoundingClientRect().top-before);replacement.focus({preventScroll:true})}}
+ });
  app.querySelectorAll("[data-skin]").forEach(b=>b.onclick=()=>{
   const i=+b.dataset.skin;
   if(signedProfile()){
