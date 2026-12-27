@@ -47,13 +47,15 @@ async function fbHostRoom(code,opts){
   const res=await base.child("host").transaction(cur=>{if(cur&&cur.uid!==uid&&cur.at>Date.now()-ROOM_TTL)return;return {uid,at:Date.now()}});
   if(!res.committed)throw {type:"unavailable-id"};
   if(!(opts&&opts.resume))await Promise.all([base.child("p").remove(),base.child("st").remove()]).catch(()=>{});
-  const pres=new Map(),ph=[];
-  const snap=()=>[...pres.entries()].map(([id,p])=>({peer:id,by:null,isMe:false,sameTab:false,kind:"viewer",guest:false,presence:p,updatedAt:now()}));
+  const pres=new Map(),ph=[],checked=new Set(),owners=new Set();
+  const snap=()=>[...pres.entries()].map(([id,p])=>({peer:id,by:null,isMe:false,sameTab:false,kind:"viewer",guest:false,presence:p,founderVerified:owners.has(id),updatedAt:now()}));
   base.child("p").on("value",s=>{const v=s.val()||{};const next=new Map();
     for(const [id,str] of Object.entries(v)){try{const p=JSON.parse(str);if(p&&typeof p==="object")next.set(id,p)}catch(e){}}
     const joined=[...next.keys()].filter(k=>!pres.has(k)).map(peer=>({peer}));
     pres.clear();next.forEach((p,k)=>pres.set(k,p));const s2=snap();
-    ph.forEach(f=>{try{f({peers:s2,joined,left:[],updated:[]})}catch(e){}})});
+    ph.forEach(f=>{try{f({peers:s2,joined,left:[],updated:[]})}catch(e){}});
+    // Verify the rule-protected database path UID, never a field sent by a player.
+    if(FOUNDER_UID_SHA256)for(const id of next.keys())if(!checked.has(id)){checked.add(id);Account.matchesUid(id).then(ok=>{if(!ok)return;owners.add(id);const peers=snap();ph.forEach(f=>{try{f({peers,joined:[],left:[],updated:[{peer:id}]})}catch(e){}})}).catch(()=>{})}});
   const hb=setInterval(()=>base.child("host/at").set(Date.now()).catch(()=>{}),60000);
   let last="",lastAt=0;
   return {
@@ -68,7 +70,8 @@ async function fbHostRoom(code,opts){
 
 /* ---------- salle de l'élève : même forme que peerPlayerRoom ---------- */
 async function fbPlayerRoom(code){
-  const uid=FB.playUid,db=FB.play.database(),base=db.ref("rooms/"+code);
+  const founder=!!FOUNDER_UID_SHA256&&Account.founder&&Cloud.enabled()&&await Account.matchesUid(Account.user.uid).catch(()=>false);
+  const uid=founder?Account.user.uid:FB.playUid,db=(founder?FB.main:FB.play).database(),base=db.ref("rooms/"+code);
   const h=(await base.child("host").get()).val();
   if(!h||!(h.at>Date.now()-ROOM_TTL))throw {type:"nogame"};
   const meRef=base.child("p/"+uid);let my={};const th={},ph=[];

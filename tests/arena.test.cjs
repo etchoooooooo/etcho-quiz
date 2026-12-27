@@ -66,3 +66,16 @@ test("regalia is opt-in via founder account, nickname alone and invalid data giv
  e.addPlayer(42,"etcho","pixel",false,royalSettings());e.setOffline(42);
  assert.equal(e.addPlayer(43,"etcho","pixel").royal,null)
 });
+
+test("founder game award is +25% of earned answer points; no bonus for impersonators or missed answers",()=>{
+ const {e,play,p}=game(0,3,3);
+ e.addPlayer(0,"etcho","pixel",false,[1,1,1,1],true);
+ e.addPlayer(1,"etcho","pixel",false,[1,1,1,1]);
+ // same answer time: the verified owner gets exactly normal score * 1.25
+ e.submit(0,e.seq,0,1000);e.submit(1,e.seq,0,1000);e.submit(2,e.seq,0,1000);e.reveal();
+ assert.equal(p[0].last,Math.round(p[1].last*1.25));assert.equal(p[1].last,p[2].last);
+ assert.equal(e.state().pl.find(row=>row[0]===0)[21].founderBonus,true);
+ play(1,1,1);assert.equal(p[0].last,0);
+ e.addPlayer(0,"etcho","pixel",false,[1,1,1,1],false);
+ play(0,0,0);assert.equal(p[0].last,980);
+});

@@ -1,4 +1,6 @@
-// The founder collection is cosmetic. Database access remains scoped by Firebase UID.
+// Founder profile and perks; database access remains scoped by Firebase UID.
+// Public fingerprint only: the verified founder can copy it from their profile.
+const FOUNDER_UID_SHA256="";
 const Account={
   founder:false,ready:false,revision:0,working:false,
   get user(){return Cloud.user},
@@ -12,6 +14,12 @@ const Account={
     const hash=await crypto.subtle.digest("SHA-256",bytes);
     return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")==="7aab922343f3140ae123fc2916a8f477c1d9b3b59a16c7f74736c052663ba626"
   },
+  async uidFingerprint(uid){
+    if(typeof uid!=="string"||!uid||!crypto.subtle)return "";
+    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("etcho-quiz/live-owner/v1:"+uid));
+    return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")
+  },
+  async matchesUid(uid){return !!FOUNDER_UID_SHA256&&await this.uidFingerprint(uid)===FOUNDER_UID_SHA256},
   async changed(u,previous){
     const rev=++this.revision;
     this.founder=false;this.ready=true;
@@ -137,12 +145,20 @@ function founderCollection(av){
  <div class="edition"><span>ETCHO　 /　 001</span><span>✦　${dual("ÉDITION FONDATEUR","نسخة المؤسس")}</span></div>
  <div class="orbit"><div>${charSVG(av,"happy")}</div></div>
  <h2>${Account.label()}</h2><div class="founderTitle">${Account.title()}</div>
+ <p>👑 ${dual("Bonus de jeu : ×1,25","مكافأة اللعب: ×1.25")} · ${dual("Entraînement","التدريب")}${FOUNDER_UID_SHA256?dual(" et parties vérifiées"," والمباريات الموثّقة"):""}</p>
+ ${FOUNDER_UID_SHA256?"":`<button id="founderFingerprint" class="sbtn">${dual("Copier mon identifiant de vérification","نسخ معرّف التحقق الخاص بي")}</button><input id="founderFingerprintValue" aria-label="${dual("Identifiant de vérification","معرّف التحقق")}" dir="ltr" readonly hidden>`}
  <div class="medals">${titles.map((title,i)=>`<button data-regal="title" data-choice="${i}" aria-pressed="${Account.choice("title")===i}"><svg viewBox="0 0 72 84" aria-hidden="true"><path d="M19 43 14 79l22-10 22 10-5-36" fill="currentColor" opacity=".55"/><path d="M36 2 65 18v32L36 67 7 50V18Z" stroke="currentColor" stroke-width="2" fill="#14162a"/><path d="${symbols[i]}" transform="translate(14 12) scale(.78)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${title}</button>`).join("")}</div>
  <h3>${dual("Cadre et emblème","الإطار والرمز")}</h3>${regaliaPicker()}<h3>${dual("Aura","الهالة")}</h3><div class="auras">${auras.map((name,i)=>`<button data-regal="aura" data-choice="${i}" aria-pressed="${Account.choice("aura")===i}">${name}</button>`).join("")}</div>
  </section>`
 }
 function bindRegalia(){
  if(!Account.founder)return;
+ const copy=$("#founderFingerprint");if(copy)copy.onclick=async()=>{
+  const uid=Account.user?.uid,value=await Account.uidFingerprint(uid);
+  if(!value||!Account.founder||Account.user?.uid!==uid)return;
+  const field=$("#founderFingerprintValue");field.value=value;field.hidden=false;field.select();
+  try{await navigator.clipboard.writeText(value);toast(dual("Identifiant copié","تم نسخ المعرّف"))}catch{}
+ };
  app.querySelectorAll("[data-regal]").forEach(b=>b.onclick=()=>{
   if(!Account.founder)return;
   storePlus("regalia_"+b.dataset.regal,+b.dataset.choice);Account.paint();

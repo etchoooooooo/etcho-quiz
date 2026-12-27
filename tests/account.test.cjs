@@ -27,3 +27,29 @@ test("profile data stays separated from guests and other accounts",()=>{
  account.founder=true;
  assert.match(account.label(),/etcho<svg class="verified"/)
 });
+
+test("founder profile has a 999999 floor without modifying guests or other accounts",()=>{
+ const Cloud={user:null};const Account={get user(){return Cloud.user}, founder:false,key(k){return this.user?this.user.uid+"/"+k:k}};
+ const storage=new Map(),ls={get:k=>storage.get(k)};
+ const ctx={Account,ls,localStorage:{setItem:(k,v)=>storage.set(k,v)},addEventListener(){},document:{documentElement:{style:{setProperty(){}}}},dual:s=>s};
+ const api=vm.runInNewContext(fs.readFileSync(__dirname+"/../js/learn.js","utf8")+"\n;({profilePlus,earn})",ctx);
+ assert.equal(api.profilePlus().xp,0);
+ Cloud.user={uid:"founder"};Account.founder=true;
+ assert.equal(api.profilePlus().xp,999999);assert.equal(api.profilePlus().days,999999);
+ api.earn({g:"x"}, {p:[0,0,0,1000],i:0});
+ assert.equal(api.profilePlus().xp,1000019);assert.equal(api.profilePlus().days,999999);
+ api.earn({g:"x"}, {p:[0,0,0,1000],i:0});
+ assert.equal(api.profilePlus().xp,1000019);
+ Cloud.user={uid:"normal"};Account.founder=false;
+ assert.equal(api.profilePlus().xp,0);assert.equal(api.profilePlus().days,0);
+ Cloud.user=null;assert.equal(api.profilePlus().xp,0)
+});
+test("live identity is unavailable until the exact UID fingerprint is linked",async()=>{
+ const {account}=setup();
+ const uid="mock-verified-uid";
+ const hash=createHash("sha256").update("etcho-quiz/live-owner/v1:"+uid).digest("hex");
+ assert.equal(await account.uidFingerprint(uid),hash);
+ assert.equal(await account.matchesUid(uid),false);
+ const linked=vm.runInNewContext(source.replace('FOUNDER_UID_SHA256=""','FOUNDER_UID_SHA256="'+hash+'"')+"\nAccount",{crypto:webcrypto,Cloud:{user:null},TextEncoder,dual:s=>s,clean:s=>s,esc:s=>s});
+ assert.equal(await linked.matchesUid(uid),true);assert.equal(await linked.matchesUid("fake-uid"),false)
+});

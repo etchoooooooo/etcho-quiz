@@ -3,13 +3,18 @@ function storePlus(key,data){
  try{localStorage.setItem(Account.key("plus_"+key),JSON.stringify(data));return true}
  catch{toast(dual("Stockage plein. Sauvegarde impossible.","مساحة التخزين ممتلئة."));return false}
 }
-const profilePlus=()=>readPlus("progress",{xp:0,coins:0,days:0,seen:[],skins:[0],skin:0,wins:[]});
+const FOUNDER_PROGRESS=999999;
+const profilePlus=()=>{
+ const p=readPlus("progress",{xp:0,coins:0,days:0,seen:[],skins:[0],skin:0,wins:[]});
+ if(Account.founder&&Account.user){p.xp=Math.max(FOUNDER_PROGRESS,Number(p.xp)||0);p.days=Math.max(FOUNDER_PROGRESS,Number(p.days)||0)}
+ return p
+};
 const skins=["#189aa7","#955ae9","#db3977","#dd8722","#2574ea"];
 function earn(st,r){
  if(!r)return "";
  const p=profilePlus();if(p.seen.includes(st.g))return "";
  const day=new Date(),today=Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000;
- if(today!==p.last){p.days=today===p.last+1?p.days+1:1;p.last=today}
+ if(today!==p.last){p.days=today===p.last+1?p.days+1:1;if(Account.founder&&Account.user)p.days=Math.max(FOUNDER_PROGRESS,p.days);p.last=today}
  const a=st.quest;
  const win=a&&(a.m===2?!!actor(r.p).place:a.m===5?a.value===2:a.m===7?r.p[20]===a.cup?.champion:a.m>=4?r.i===0&&!actor(r.p).out:won(a));
  if(win&&!p.wins.includes(st.quest.m))p.wins.push(st.quest.m);

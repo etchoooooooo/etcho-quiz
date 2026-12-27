@@ -88,11 +88,12 @@ async function resumeHost(){const o=savedHost();if(!o)return false;for(const q o
 function syncPeers(peers){const e=H.engine;const present=new Set();
   for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
     const n=safeName(clean(ps.n)||"Grimpeur"),av=CHARS[ps.av]?ps.av:"pixel";if(e.isBanned(pr.peer,clean(ps.n)))continue;
-    const royal=n==="etcho"?safeRoyal(ps.royal):null;
+    const verified=!!pr.founderVerified&&NET.status==="fb";
+    const royal=n==="etcho"&&(!FOUNDER_UID_SHA256||verified)?safeRoyal(ps.royal):null;
     // partie verrouillée : seuls les joueurs déjà inscrits (même identité, ou même prénom hors ligne) peuvent revenir
     if((e.locked||([4,5].includes(e.quest?.m)&&e.players.size>=2)||(e.quest?.m>=4&&e.ph!=="lobby"))&&!e.players.has(pr.peer)&&![...e.players.values()].some(p=>!p.online&&p.n===n&&!p.royal&&!royal))continue;
     present.add(pr.peer);
-    const pl=e.addPlayer(pr.peer,n,av,false,royal);
+    const pl=e.addPlayer(pr.peer,n,av,false,royal,verified);
     if(e.ph==="q"&&ps.g===e.g&&ps.ans&&typeof ps.ans==="object"){const a=ps.ans[String(e.seq)];if(Array.isArray(a))e.submit(pr.peer,e.seq,a[0],a[1],a[2])}
     if(e.ph==="rev"&&ps.g===e.g&&ps.chest&&ps.chest.s===e.seq)e.chestPick(pr.peer,e.seq);
     if(ps.react&&typeof ps.react==="object"){const k=ps.react.k;if(pl.rk!==undefined&&k!==pl.rk&&REACTS.includes(ps.react.e))floatEmoji(ps.react.e);pl.rk=k}}
