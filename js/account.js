@@ -5,7 +5,7 @@ const Account={
   key(k){return this.user?"account/"+this.user.uid+"/"+k:k},
   name(){return this.founder?"etcho":clean(this.user?.displayName)||dual("Mon compte","حسابي")},
   badge(){return `<svg class="verified" role="img" aria-label="${dual("Compte vérifié","حساب موثّق")}" viewBox="0 0 24 24"><path fill="#198cff" stroke="white" stroke-width="1.2" d="M12 1 15 3 19 3.6 20.4 7 23 10 22 14 21 18 17 20 14 23 10 22 6 21 4 17 1 14 2 10 3 6 7 4Z"/><path d="m7 12 3.3 3.3L17 8.6" stroke="white" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`},
-  label(){return `<bdi class="accountLabel">${esc(this.name())}${this.founder?this.badge():""}</bdi>`},
+  label(){if(this.founder&&typeof displayNamePlate==="function")return displayNamePlate("etcho",royalSettings());return `<bdi class="accountLabel">${esc(this.name())}${this.founder?this.badge():""}</bdi>`},
   async matches(u){
     if(!u?.emailVerified||!u.email||!crypto.subtle)return false;
     const bytes=new TextEncoder().encode("etcho-quiz/owner/v1:"+u.email.trim().toLowerCase());
@@ -138,7 +138,7 @@ function founderCollection(av){
  <div class="orbit"><div>${charSVG(av,"happy")}</div></div>
  <h2>${Account.label()}</h2><div class="founderTitle">${Account.title()}</div>
  <div class="medals">${titles.map((title,i)=>`<button data-regal="title" data-choice="${i}" aria-pressed="${Account.choice("title")===i}"><svg viewBox="0 0 72 84" aria-hidden="true"><path d="M19 43 14 79l22-10 22 10-5-36" fill="currentColor" opacity=".55"/><path d="M36 2 65 18v32L36 67 7 50V18Z" stroke="currentColor" stroke-width="2" fill="#14162a"/><path d="${symbols[i]}" transform="translate(14 12) scale(.78)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${title}</button>`).join("")}</div>
- <div class="auras">${auras.map((name,i)=>`<button data-regal="aura" data-choice="${i}" aria-pressed="${Account.choice("aura")===i}">${name}</button>`).join("")}</div>
+ <h3>${dual("Cadre et emblème","الإطار والرمز")}</h3>${regaliaPicker()}<h3>${dual("Aura","الهالة")}</h3><div class="auras">${auras.map((name,i)=>`<button data-regal="aura" data-choice="${i}" aria-pressed="${Account.choice("aura")===i}">${name}</button>`).join("")}</div>
  </section>`
 }
 function bindRegalia(){

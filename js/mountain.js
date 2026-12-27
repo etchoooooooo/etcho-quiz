@@ -49,7 +49,9 @@ function Mountain(el,{big=false}={}){
       if(c.av!==it.av){c.av=it.av;c.g.querySelector(".cav").innerHTML=`<svg x="${-R*.9}" y="${-R*1.0}" width="${R*1.8}" height="${R*1.95}" viewBox="-6 -6 132 140">${charInner(it.av,"idle")}</svg>`}
       const hl=heatLvl(it.heat||0);if(c.hl!==hl){c.hl=hl;const ci=c.g.querySelector("circle");ci.setAttribute("fill",HEAT[hl]);ci.setAttribute("stroke",hl>=4?"#B3141B":"#0B3644");c.g.classList.toggle("onfire",hl>=5)}
       c.g.querySelector(".bd").textContent=it.bd||"";
-      const showName=big||it.id===meId;c.g.querySelector(".nm").textContent=showName?(it.id===meId&&!big?"Toi":it.n):"";
+      const royal=safeRoyal(it.royal);
+      if(royal){c.g.querySelector("circle").setAttribute("stroke",["#ffce51","#59ffd0","#ff8aff"][royal[0]]);c.g.querySelector(".bd").textContent="♛ "+(it.bd||"")}
+      const showName=royal||big||it.id===meId;c.g.querySelector(".nm").textContent=royal?"etcho ✔":showName?(it.id===meId&&!big?"Toi":it.n):"";
       c.g.classList.toggle("me",it.id===meId);if(it.id===meId)layer.appendChild(c.g)});
     for(const [id,c] of cl)if(!seen.has(id)){c.g.remove();cl.delete(id)}
     if(!raf)raf=requestAnimationFrame(frame)}
@@ -62,4 +64,4 @@ function Mountain(el,{big=false}={}){
       if(t<1600)requestAnimationFrame(f);else g.remove()})()}
   return {update,effect}}
 function badge(p){const f=p[9]||0;return (p[8]>=3?"🔥":"")+(f&1?"🛡️":"")+(f&2?"🚀":"")}
-function climbList(pl,n){const max=summit(n,pl.reduce((a,p)=>Math.max(a,p[3]),0));return pl.map(p=>({id:p[0],n:p[1],av:p[2],prog:Math.min(1,p[3]/max),bd:badge(p),heat:p[8]}))}
+function climbList(pl,n){const max=summit(n,pl.reduce((a,p)=>Math.max(a,p[3]),0));return pl.map(p=>({id:p[0],n:p[1],royal:p[21]?.royal,av:p[2],prog:Math.min(1,p[3]/max),bd:badge(p),heat:p[8]}))}

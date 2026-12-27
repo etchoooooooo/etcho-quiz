@@ -2,87 +2,112 @@
 const dual=(fr,ar)=>LANG==="ar"?ar:fr;
 function worlds(){return [
  ["Montagne",dual("Course aux points","سباق النقاط")],
- ["Boss Battle",dual("Ensemble, retirez tous les PV du gardien. Objectif : 70 % de réussite.","اهزموا الحارس معاً بمعدل نجاح 70٪.")],
- ["Escape Room",dual("Gagnez une clé par question réussie à 50 %. Collectez les deux tiers des clés et déchiffrez la porte finale.","كل سؤال بنسبة نجاح 50٪ يمنح مفتاحاً. اجمعوا ثلثي المفاتيح وفكوا رمز الباب.")],
+ ["Boss Battle",dual("Visez 70 % ensemble. Le bouclier du gardien ne tombe qu’à la dernière réponse.","اهزموا الحارس بمعدل 70٪. يسقط درعه بعد آخر سؤال.")],
+ ["Escape Room",dual("Une bonne réponse, un objet. Trouve deux tiers des objets pour sortir et observer les autres.","كل جواب صحيح يمنحك أداة. اجمع الثلثين واخرج لمشاهدة البقية.")],
  ["Bomb Mode",dual("Trois fusibles. Sous 50 % de réussite, un fusible saute. Le temps se réduit à chaque zone.","ثلاث فرص. تفقدون فرصة تحت 50٪. يقل الوقت في كل منطقة.")],
  ["Duel",dual("Deux adversaires. Le meilleur score de chaque manche gagne un point.","لاعبان. نقطة للفائز بكل جولة.")],
- ["Survival",dual("Trois vies chacun. À zéro, les réponses restent possibles pour réviser, sans points.","ثلاثة قلوب لكل لاعب. بعد نفادها يمكنك المراجعة دون نقاط.")],
- ["Battle Royale",dual("À chaque étape, les derniers sortent de la course et continuent en entraînement.","في كل مرحلة يخرج المتأخرون ويواصلون للتدريب.")],
- ["Tournoi",dual("Deux à quatre équipes. La meilleure moyenne gagne chaque manche.","من فريقين إلى أربعة، يفوز صاحب أعلى معدل في كل جولة.")],
+ ["Survival",dual("Deux joueurs, trois vies chacun. À zéro, les réponses restent possibles pour réviser, sans points.","لاعبان، ثلاثة قلوب لكل لاعب. بعد نفادها يمكنك المراجعة دون نقاط.")],
+ ["Battle Royale",dual("Une erreur et la soucoupe t’emporte. Le dernier en piste gagne.","من يخطئ تأخذه المركبة. آخر لاعب يفوز.")],
+ ["Tournoi",dual("2 à 4 équipes. Demi-finales puis finale à la moyenne des points. Égalité départagée par la tête de série.","من فريقين إلى أربعة. نصف نهائي ثم نهائي بمعدل النقاط. التعادل يحسمه ترتيب القرعة.")],
  ["Lucky Wheel",dual("Questions mélangées. La roue multiplie les points de chaque manche.","أسئلة عشوائية وعجلة تضاعف نقاط كل جولة.")]]}
 function modePicker(solo=false){return '<fieldset class="quests"><legend>'+dual("Choisir un univers","اختر عالم اللعبة")+'</legend>'+worlds().map(([name,hint],i)=>solo&&i===7?"":(i===4?'<details class="moreWorlds"><summary>'+dual("Autres modes","أوضاع أخرى")+'</summary><div class="quests">':'')+`<label class="world w${i}"><input type="radio" name="world" value="${i}" ${i?'':'checked'}><b>${name}</b><small>${hint}</small></label>`).join("")+'</div></details></fieldset>'}
 function selectedWorld(){return Number(document.querySelector('[name=world]:checked')?.value)||0}
+
+// All progression is decided by the quiz engine, then sent in the same snapshot as the correction.
 function mission(e,m){
  const n=e.sel.filter(id=>QBY[id].type!=="poll").length;
  if(!m||!n)return null;
- if(m>=4)return {m,n,done:0,value:0,target:n,factor:1,board:[]};
- return {m,n,done:0,value:m===3?3:0,target:m===1?Math.ceil(n*70):m===2?Math.ceil(n*2/3):3,code:Math.floor(100+Math.random()*800)}
+ return {m,n,done:0,value:m===3?3:0,target:m===1?70*n:m===2?Math.ceil(2*n/3):m===3?3:n,factor:1,final:false}
 }
 function zone(a){return Math.min(2,Math.floor(a.done*3/a.n))}
-function progressMission(e){
- const a=e.quest;if(!a||e.q().type==="poll")return;
- if(a.m>=4)return competitiveRound(e,a);
- const humans=e.ranking().filter(p=>!p.bot&&(p.online||p.ans[e.qi]));
- const rate=humans.reduce((v,p)=>v+p.lastQual,0)/Math.max(1,humans.length);
- a.done++;
- a.value=Math.min(a.target,Math.max(0,a.value+(a.m===1?Math.round(rate*100):a.m===2?Number(rate>=.5):-Number(rate<.5))));
+function startContest(e){
+ const a=e.quest;if(!a)return;
+ if(a.m===7){
+  // Seed four teams as 1v4 and 2v3. Three teams get one bye.
+  const entrants=[...new Set([...e.players.values()].filter(p=>p.online).map(p=>p.team))].sort();
+  const semis=entrants.length>2&&a.n>1;
+  a.cut=semis?Math.floor(a.n/2):a.n;
+  a.cup={round:semis?0:1,stages:[semis?[[entrants[0],entrants[3]??null],[entrants[1],entrants[2]]]:[entrants]],points:[0,0,0,0],wins:[]}
+ }
 }
-function won(a){if(a.m>=4)return false;return a.m===3?a.value>0:a.value>=a.target}
-function landscape(a,end=false,compact=false){
- if(!a||![1,2,3,4,5,6,7,8].includes(a.m)||![a.done,a.value,a.n,a.target].every(Number.isFinite)||a.n<=0)return "";
- if(a.m>=4)return competitiveView(a,compact,end);
- const {m,n,done,value,target}=a;
- const z=zone(a),loc=[[],["Cendres","Caldeira","Citadelle"],["Jungle","Crypte","Sanctuaire"],["Quais","Centrale","Réacteur"]][m][z];
- const label=[null,"♥ "+(target-value)+" PV","⚿ "+value+" / "+target,"⚡ "+value+" / 3"][m];
- const count=Math.min(n,7),step=Math.floor(done*count/n);
- const track=Array.from({length:count},(_,i)=>`<circle cx="${30+i*440/Math.max(1,count-1)}" cy="${52+22*Math.sin(i*2)}" r="15" fill="${i<step?'#5ffbd1':i===step?'#ffbf41':'#25253c'}" stroke="white" stroke-width="3"/>`).join("");
- return `<section class="world w${m} journey ${compact?'mini':''}" aria-live="polite"><b>${worlds()[m][0]} · ${loc} ${done}/${n}</b><strong>${label}</strong>
- ${compact?'':`<svg viewBox="0 0 500 100" aria-hidden="true"><polyline fill="none" stroke="white" stroke-dasharray="6 6" stroke-width="4" points="${Array.from({length:count},(_,i)=>[30+i*440/Math.max(1,count-1),52+22*Math.sin(i*2)].join(',')).join(' ')}"/>${track}</svg>
- <meter min="0" max="${target}" value="${m===1?target-value:value}"></meter>
- <small>${end?(won(a)?dual("Mission réussie !","نجحتم في المهمة!"):dual("Mission échouée","فشلت المهمة")):worlds()[m][1]}</small>`}</section>`
+function cupRound(e,a,all){
+ const c=a.cup;if(!c)return;
+ const groups=TEAMS.map((_,i)=>all.filter(p=>p.team===i));
+ groups.forEach((g,i)=>{if(g.length)c.points[i]+=Math.round(g.reduce((s,p)=>s+p.last,0)/g.length)});
+ if(a.done!==(c.round===0?a.cut:a.n))return;
+ const stage=c.stages.at(-1);
+ const winners=stage.map(pair=>pair.filter(i=>i!==null).sort((x,y)=>c.points[y]-c.points[x]||x-y)[0]);
+ c.wins.push({scores:[...c.points],winners});
+ if(c.round===0){
+  c.stages.push([winners]);c.points.fill(0);c.round=1;
+  for(const p of all)if(!winners.includes(p.team))p.out=a.done
+ }else{
+  c.champion=winners[0];
+  for(const p of all)if(p.team===c.champion)p.rounds=1
+ }
+}
+function progressMission(e){
+ const a=e.quest,all=[...e.players.values()];
+ a.final=e.qi===e.sel.length-1;a.poll=e.q().type==="poll";
+ for(const p of all){p.hit=0;p.loot=false}
+ a.strike=0;a.lost=false;
+ if(a.poll)return;
+ a.done++;
+ const humans=all.filter(p=>!p.bot&&(p.online||p.ans[e.qi]));
+ const rate=humans.reduce((v,p)=>v+p.lastQual,0)/Math.max(1,humans.length);
+ switch(a.m){
+  case 1:{
+   // 100 damage per perfect class round. Rounding the running sum keeps the individual hits exact.
+   let sum=0;
+   for(const p of humans){
+    sum+=100*p.lastQual/humans.length;
+    p.hit=Math.round(sum)-a.strike;p.damage=(p.damage||0)+p.hit;a.strike+=p.hit
+   }
+   a.value+=a.strike;break
+  }
+  case 2:{
+   const open=all.filter(p=>!p.place&&p.ok===2).sort((x,y)=>x.ans[e.qi].t-y.ans[e.qi].t||x.join-y.join);
+   for(const p of open){
+    p.keys=(p.keys||0)+1;p.loot=true;
+    if(p.keys>=a.target){p.place=++a.value;p.escapeAt=e.qi}
+   }
+   break
+  }
+  case 3:
+   if(rate<.5&&a.value>0){a.value--;a.lost=true}
+   break;
+  case 4:{
+   const top=Math.max(...all.map(p=>p.last));
+   for(const p of all)if(top&&p.last===top)p.rounds=(p.rounds||0)+1;
+   break
+  }
+  case 5:
+   for(const p of all){
+    if(!p.out&&p.ok!==2)p.lives--;
+    if(!p.lives&&!p.out)p.out=a.done
+   }
+   a.value=all.filter(p=>!p.out).length;break;
+  case 6:{
+   const active=all.filter(p=>!p.out);
+   if(active.length>1)for(const p of active)if(p.ok!==2)p.out=a.done;
+   a.value=all.filter(p=>!p.out).length;break
+  }
+  case 7:cupRound(e,a,all);break;
+ }
+}
+function won(a){return a.m===1?a.final&&a.value>=a.target:a.m===3?a.value>0:false}
+function advanceQuest(e){e.next()}
+function bossLife(a){return Math.max(a.final?0:1,a.target-a.value)}
+function landscape(a,end=false){
+ if(!a||!worlds()[a.m])return "";
+ const stat=a.m===1?bossLife(a)+" PV":a.m===2?dual("Sorties","خرجوا")+" "+Number(a.value):a.m===3?"⚡ "+Number(a.value)+"/3":a.m===8?"×"+Number(a.factor):"";
+ return `<section class="arenaRibbon"><b>${worlds()[a.m][0]}</b><span>${Number(a.done)} / ${Number(a.n)}</span><strong>${stat}</strong></section>`
 }
 function terrain(el,st,big=false){
  if(!st.quest)return Mountain(el,{big});
- el.innerHTML=landscape(st.quest,st.ph==="end");
- return {update(){},effect(){}}
-}
-function advanceQuest(e){
- const a=e.quest;
- if(a?.m!==2||e.qi+1<e.sel.length||!won(a))return e.next();
- const d=document.createElement("dialog");d.className="vault";
- const digits=String(a.code).split("").map(Number);
- d.innerHTML=`<form><h2>${dual("La dernière porte","الباب الأخير")}</h2><p dir="ltr">◆ = ${digits[0]+3} − 3　 ● = ${digits[1]+2} − 2　 ▲ = ${digits[2]+1} − 1</p><label dir="ltr">● ▲ ◆ <input required pattern="[0-9]{3}" maxlength="3" inputmode="numeric" placeholder="000"></label><button class="btn">${dual("Ouvrir","افتح")}</button><p role="alert"></p></form>`;
- document.body.append(d);d.onclose=()=>d.remove();d.showModal();
- d.querySelector("form").onsubmit=ev=>{ev.preventDefault();if(d.querySelector("input").value!==[digits[1],digits[2],digits[0]].join("")){d.querySelector("[role=alert]").textContent=dual("Réessaie","حاول مجدداً");return}d.close();e.next()}
-}
-// Eliminated players retain access to every question and correction.
-function competitiveRound(e,a){
- a.done++;
- const players=e.ranking();
- if(a.m===4||a.m===7){
-  const groups=a.m===4?players.map(p=>[p]):TEAMS.slice(0,e.teams).map((_,i)=>players.filter(p=>p.team===i));
-  const scores=groups.map(g=>g.reduce((s,p)=>s+p.last,0)/Math.max(1,g.length));
-  const top=Math.max(...scores);
-  groups.forEach((g,i)=>g.forEach(p=>p.rounds=(p.rounds||0)+Number(scores[i]===top&&top>0)));
-  if(a.m===7){
-   a.board=groups.map((g,i)=>[TEAMS[i].n,g[0]?.rounds||0]).sort((x,y)=>y[1]-x[1]);
-   return
-  }
- }
- if(a.m===5)for(const p of players){
-  p.lives=Math.max(0,(p.lives??3)-Number(p.ok!==2));
-  if(!p.lives&&!p.out)p.out=a.done
- }
- if(a.m===6){
-  const keep=Math.max(1,Math.ceil(players.length*(1-a.done/a.n)));
-  players.filter(p=>!p.out).slice(keep).forEach(p=>p.out=a.done)
- }
- a.board=e.ranking().slice(0,5).map(p=>[p.n,a.m===5?"♥ "+p.lives:a.m===6?(p.out?"×":"✓"):a.m===4?p.rounds:p.score]);
- a.value=players.filter(p=>!p.out).length
-}
-function competitiveView(a,compact,end){
- const [name,hint]=worlds()[a.m];
- const wheel=a.m===8?`<strong><i class="spinPlus"></i> ×${Number(a.factor)||1}</strong>`:"";
- const rows=Array.isArray(a.board)?a.board.slice(0,5).map(row=>`<span>${esc(row?.[0])} · ${esc(row?.[1])}</span>`).join(""):"";
- return `<section class="world journey league ${compact?'mini':''}"><b>${name} · ${a.done}/${a.n}</b>${wheel}${compact?'':`<div class="tools">${rows}</div><small>${end?dual("Classement final","الترتيب النهائي"):hint}</small>`}</section>`
+ const snapshot=()=>big?st.state(st.players.size):st;
+ const paint=()=>{el.innerHTML=arenaHTML(snapshot(),big?null:P.me);};
+ paint();
+ if(st.ph==="rev")showCinema(el,snapshot(),big?null:P.me);
+ return {update(){if(st.ph==="lobby")paint()},effect(){}}
 }

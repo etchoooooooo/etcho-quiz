@@ -10,7 +10,8 @@ function earn(st,r){
  const p=profilePlus();if(p.seen.includes(st.g))return "";
  const day=new Date(),today=Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000;
  if(today!==p.last){p.days=today===p.last+1?p.days+1:1;p.last=today}
- const win=st.quest&&won(st.quest);
+ const a=st.quest;
+ const win=a&&(a.m===2?!!actor(r.p).place:a.m===5?a.value===2:a.m===7?r.p[20]===a.cup?.champion:a.m>=4?r.i===0&&!actor(r.p).out:won(a));
  if(win&&!p.wins.includes(st.quest.m))p.wins.push(st.quest.m);
  const amount=10+Math.floor(r.p[3]/100)+(win?25:0);
  p.xp+=amount;p.coins+=Math.ceil(amount/5);p.seen=[st.g,...p.seen].slice(0,100);
@@ -173,16 +174,16 @@ function insights(r,rates){
 function weeklyPlus(list){
  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-(start.getDay()+6)%7);
  const board=new Map();
- for(const game of list)if(game.date>=start)for(const p of game.players)board.set(p.n,(board.get(p.n)||0)+p.score);
- return board.size?`<section class="card"><h3>${dual("Cette semaine · cumul par pseudo","ترتيب الأسبوع حسب الاسم المستعار")}</h3><ol>${[...board].sort((x,y)=>y[1]-x[1]).slice(0,10).map(([n,v])=>`<li>${esc(n)} · ${Number(v)} pts</li>`).join("")}</ol></section>`:""
+ for(const game of list)if(game.date>=start)for(const p of game.players){const id=JSON.stringify([p.n,!!p.royal]);board.set(id,{p,total:(board.get(id)?.total||0)+p.score})}
+ return board.size?`<section class="card"><h3>${dual("Cette semaine · cumul par pseudo","ترتيب الأسبوع حسب الاسم المستعار")}</h3><ol>${[...board.values()].sort((x,y)=>y.total-x.total).slice(0,10).map(({p,total})=>`<li>${displayNamePlate(p.n,p.royal)} · ${Number(total)} pts</li>`).join("")}</ol></section>`:""
 }
 async function certificatePlus(r,i){
  const p=r?.players[i];if(!p||playerRate(p)<.5)return;
  const ref=r.id+"-"+i;
- pagePlus(dual("Attestation de réussite","شهادة نجاح"),`<section class="paper certificate"><h3>Etcho Quiz</h3><h1>${dual("Attestation de réussite","شهادة نجاح")}</h1><h2>${esc(p.n)}</h2><p>${esc(r.quiz)}</p><b>${pct(playerRate(p))} · ${new Date(r.date).toLocaleDateString()}</b><div id="proof"></div><small>${esc(ref)} · ${dual("Vérification sur l’appareil du formateur","التحقق على جهاز المكوّن")}</small></section><div class="tools"><button id="printCert">${dual("Imprimer","طباعة")}</button></div>`,()=>renderResults(r.id));
+ pagePlus(dual("Attestation de réussite","شهادة نجاح"),`<section class="paper certificate"><h3>Etcho Quiz</h3><h1>${dual("Attestation de réussite","شهادة نجاح")}</h1><h2>${displayNamePlate(p.n,p.royal)}</h2><p>${esc(r.quiz)}</p><b>${pct(playerRate(p))} · ${new Date(r.date).toLocaleDateString()}</b><div id="proof"></div><small>${esc(ref)} · ${dual("Vérification sur l’appareil du formateur","التحقق على جهاز المكوّن")}</small></section><div class="tools"><button id="printCert">${dual("Imprimer","طباعة")}</button></div>`,()=>renderResults(r.id));
  $("#printCert").onclick=()=>print();
  try{
- if(!window.qrcode)await loadScriptOnce(["https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
+ if(!window.qrcode)await loadScriptOnce(["./assets/ar/vendor/qrcode.js","https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
  const qr=qrcode(0,"M");qr.addData(location.origin+location.pathname+"#cert="+encodeURIComponent(ref));qr.make();
  if($("#proof"))$("#proof").innerHTML=qr.createSvgTag({cellSize:3,margin:4})
  }catch{}

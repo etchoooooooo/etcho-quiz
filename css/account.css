@@ -39,3 +39,23 @@
 @media(max-width:480px){.regalia{padding:15px 10px}.medals,.auras{gap:4px}.medals button{font-size:12px}.medals svg{width:52px}.auras button{padding:9px}.edition{font-size:9px}#accountTop{font-size:13px;padding:8px}.bar:has(#accountTop){gap:6px;padding-inline:10px}}
 @media(max-width:850px){.hostFounder{display:none!important}}
 @media(max-width:380px){.bar:has(#accountTop) .ttl small{display:none}.bar:has(#accountTop) .ttl{font-size:16px}.bar:has(#accountTop) img{display:none}}
+.royalPlate{--gold:#ffdb83;--edge:#fff6dc;--hue:#ba5723;--base:#341829;display:inline-flex;align-items:center;justify-content:center;gap:.25em;color:var(--edge)!important;vertical-align:middle;isolation:isolate;position:relative;padding:.22em .6em;font:900 1em/1.1 system-ui;white-space:nowrap;text-shadow:0 1px 5px var(--hue);border-radius:.58em;background:var(--base);box-shadow:0 0 .7em color-mix(in srgb,var(--gold) 45%,transparent);margin:.16em .32em}
+.royalPlate.color1{--gold:#a0ffdf;--edge:#ebffff;--hue:#008bd6;--base:#032c43}
+.royalPlate.color2{--gold:#f6acff;--edge:#ffeffa;--hue:#7159fc;--base:#281340}
+.royalPlate:before,.royalPlate:after{content:"";position:absolute;z-index:-1;border-radius:inherit;inset:-2px;background:linear-gradient(110deg,var(--gold),var(--hue),var(--gold),white,var(--hue),var(--gold));background-size:250% 100%}
+.royalPlate:after{inset:0;background:linear-gradient(110deg,var(--base) 32%,var(--hue),var(--base) 64%);background-size:290%}
+.royalPlate i{font-style:normal;color:var(--gold);font-size:1.15em}
+.royalPlate.frame1{border-radius:2em;margin-inline:.7em}
+.royalPlate.frame1:before{inset:-3px -.6em;clip-path:polygon(0 7%,16% 18%,22% 0,78% 0,84% 18%,100% 7%,94% 45%,100% 46%,88% 82%,78% 100%,22% 100%,12% 82%,0 46%,6% 45%)}
+.royalPlate.frame2{border-radius:3px;transform:skew(-6deg)}
+.royalPlate.frame2:before{inset:-3px;transform:skew(12deg)}
+.regalia:has(.frame1) .orbit:before{content:"";position:absolute;inset:4% -65%;background:repeating-linear-gradient(30deg,var(--shine) 0 7px,var(--halo) 8px 12px);clip-path:polygon(0 0,37% 35%,63% 35%,100% 0,96% 24%,90% 34%,97% 33%,83% 65%,89% 62%,69% 92%,30% 92%,11% 62%,17% 65%,3% 33%,10% 34%,4% 24%);z-index:-1}
+.regalia:has(.frame1) .orbit{background:#161430}
+.regalia:has(.frame2) .orbit:after{border-radius:18%;border:3px double var(--shine)}
+.regalia:has(.frame0) .orbit:before{content:"♛";position:absolute;top:-38px;left:50%;transform:translateX(-50%);font-size:39px;color:var(--shine);text-shadow:0 0 15px var(--halo)}
+[data-founder] #accountTop,[data-founder] .founderChip{padding:0;background:none;box-shadow:none}
+.regalia h2{font-size:clamp(23px,4vw,32px)}
+[data-founder] .landing .hero-char{border-radius:50%;box-shadow:0 0 0 2px var(--shine),0 0 25px var(--halo);background:radial-gradient(circle,var(--halo),#14132d);margin-bottom:20px}
+@media(prefers-reduced-motion:no-preference){.royalPlate:before,.royalPlate:after{animation:royalShine 3.8s ease-in-out alternate infinite}@keyframes royalShine{to{background-position:100% 0}}}
+.regalia h3{font-size:14px;color:var(--shine);margin:16px auto 6px}
+[data-founder] #profilePlus{padding:5px 14px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center}

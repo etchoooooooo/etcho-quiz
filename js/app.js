@@ -79,10 +79,14 @@ function setTheme(t){THEME=t==="dark"?"dark":"light";document.documentElement.da
 /* ================= PERSONNAGE D'ACCUEIL (aléatoire, change tout seul) ================= */
 const HERO_MOODS=["happy","idle","think","happy","fire"];let HERO={id:null,t:null};
 function heroNext(){const box=$("#hero-char");if(!box){clearInterval(HERO.t);HERO.t=null;return}
+  if(Account.founder){
+    const chosen=ls.get(Account.key("m102av"));
+    box.innerHTML=charSVG(AV.includes(chosen)?chosen:"pixel","happy");return
+  }
   let id;do{id=CHAR_IDS[Math.random()*CHAR_IDS.length|0]}while(id===HERO.id&&CHAR_IDS.length>1);HERO.id=id;
   box.innerHTML=charSVG(id,HERO_MOODS[Math.random()*HERO_MOODS.length|0]);box.classList.remove("swap");void box.offsetWidth;box.classList.add("swap");
   const c=$("#hero-cap");if(c)c.innerHTML=`<b>${esc(CHARS[id].n)}</b> · ${esc(CHARS[id].tag)}`}
-function heroStart(){clearInterval(HERO.t);heroNext();HERO.t=setInterval(()=>{if(VIEW!=="home"||document.hidden)return;heroNext()},5000);
+function heroStart(){clearInterval(HERO.t);heroNext();if(Account.founder){$("#hero-char").onclick=showProfilePlus;return}HERO.t=setInterval(()=>{if(VIEW!=="home"||document.hidden)return;heroNext()},5000);
   const b=$("#hero-char");if(b)b.onclick=()=>{Snd.tap();heroNext()}}
 // personnage au hasard (écrans formateur)
 const randChar=()=>CHAR_IDS[Math.random()*CHAR_IDS.length|0];
@@ -101,7 +105,7 @@ function renderHome(){VIEW="home";
    <div class="hero">
     <button class="hero-char" id="hero-char" aria-label="Changer de personnage"></button>
     <h1>${dual("Apprendre en <span>jouant.</span>","تعلّم <span>باللعب.</span>")}</h1>
-    <button id="profilePlus">${dual("Mon profil","ملفي")} · ${progress.xp} XP　🔥 ${progress.days}</button>
+    <button id="profilePlus">${Account.founder?Account.label():dual("Mon profil","ملفي")} · ${progress.xp} XP　🔥 ${progress.days}</button>
    </div>
    <div class="roles">
     <form id="quick" class="card"><label for="pin">${dual("Rejoindre une partie","انضم للعبة")}</label><div><input id="pin" dir="ltr" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" value="${esc($("#pin")?.value||"")}"><button class="btn" id="r-join" ${dis?"disabled":""}>${dual("Entrer","دخول")}</button></div>${note?`<small class="muted">${esc(note)}</small>`:""}</form>
@@ -128,7 +132,7 @@ function randNick(){for(let i=0;i<30;i++){const n=NICK_A[Math.random()*NICK_A.le
 function profileFields(needCode){
   const name=Account.founder?"etcho":ls.get(Account.key("m102name"))||clean(Account.user?.displayName);let av=ls.get(Account.key("m102av"));if(!CHARS[av])av=AV[Math.random()*AV.length|0];
   return `${needCode?`<label class="field">Code de la partie<input id="f-code" class="code-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"></label>`:""}
-  <label class="field">Ton prénom<span class="namerow"><input id="f-name" ${Account.founder?"readonly":""} maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" ${Account.founder?"hidden":""} title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
+  ${Account.founder?Account.label():""}<label class="field">Ton prénom<span class="namerow"><input id="f-name" ${Account.founder?"readonly":""} maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" ${Account.founder?"hidden":""} title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
   <div class="field">Choisis ton personnage : il grimpera et t'encouragera !
     <div class="pickrow"><div class="pickprev" id="f-prev">${charSVG(av,"happy")}</div><div class="pickinfo"><b id="f-pn">${CHARS[av].n}</b><span id="f-pt">${CHARS[av].tag}</span></div></div>
     <div class="avgrid chars" id="f-av">${AV.map(a=>`<button class="av ${a===av?"on":""}" data-a="${a}" title="${CHARS[a].n}">${charSVG(a,"idle")}<small>${CHARS[a].n}</small></button>`).join("")}</div></div>

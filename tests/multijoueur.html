@@ -45,11 +45,13 @@ const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+ms
   log("Salle ouverte, code "+code);
   // élèves
   for(const [id,name,av] of [["p1","Salma","bulle"],["p2","Yassine","rouleau"]]){
+    if(mode===1&&id==="p1")G(id,"Account.founder=true");
     G(id,`renderProfile("join");document.getElementById("f-code").value=${JSON.stringify(code)};document.getElementById("f-name").value=${JSON.stringify(name)};document.querySelector('#f-av [data-a="${av}"]').click();document.getElementById("go").click()`);
   }
   await until(()=>G("h","H.engine.players.size")===2,"arrivée des 2 élèves");
   check(true,"2 élèves au camp de base : "+G("h","[...H.engine.players.values()].map(p=>p.n+' ('+p.av+')').join(', ')"));
   check(G("p1","Object.keys(QBY).some(k=>k.startsWith('qz'))")===false,"les élèves n'ont pas le quiz dans QBY");
+  if(mode===1)check(G("h","document.querySelectorAll('#pls .royalPlate .verified').length")===1,"plaque du fondateur dans la salle");
   G("h",`document.getElementById("start").click()`);
   const N=G("h","H.engine.sel.length");let got=0;
   for(let i=0;i<N;i++){
@@ -60,16 +62,21 @@ const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+ms
     check(ok,`Q${i+1} [${info.type}] ${M102?"lue dans le cours intégré (pas de cq)":"reçue via cq par les 2 élèves"} : « ${info.q.slice(0,60)} »`);
     // l'élève 1 répond juste, l'élève 2 au hasard
     // (pour slider, randomAnswer "juste" peut viser à +10 comme les robots : on prend la valeur exacte)
-    G("p1",`(()=>{const q=qOf(P.st);sendAnswer(q.type==="slider"?q.a:randomAnswer(q,true),1500,false);renderSent(q)})()`);
-    G("p2",`(()=>{const q=qOf(P.st);sendAnswer(randomAnswer(q,Math.random()<.5),2500,false);renderSent(q)})()`);
+    const spectator=mode===2&&G("p1","!!myRow(P.st).p[21].place");
+    if(!spectator)G("p1",`(()=>{const q=qOf(P.st);sendAnswer(q.type==="slider"?q.a:randomAnswer(q,true),1500,false);renderSent(q)})()`);
+    if(mode===2){
+      if(!spectator)await until(()=>G("h","H.engine.answeredCount()")===1,"réception");
+      else check(G("p1","document.querySelectorAll('.chamber').length")===2,"deux salles visibles après la sortie");
+      G("h","H.engine.reveal()");
+    }else G("p2",`(()=>{const q=qOf(P.st);sendAnswer(randomAnswer(q,Math.random()<.5),2500,false);renderSent(q)})()`);
     await until(()=>G("h","VIEW")==="hrev","révélation Q"+(i+1));
     for(const id of ["p1","p2"])await until(()=>G(id,"VIEW")==="prev","correction chez "+id);
-    const p1ok=G("p1","myRow(P.st).p[5]");check(p1ok===2,`Q${i+1} : réponse juste de Salma notée juste (correction affichée : ${G("p1","!!document.querySelector('details.corr')")})`);
+    const p1ok=G("p1","myRow(P.st).p[5]");check(spectator||p1ok===2,`Q${i+1} : réponse juste de Salma notée juste (correction affichée : ${G("p1","!!document.querySelector('details.corr')")})`);
+    if(i===0&&mode)check(["h","p1","p2"].every(id=>G(id,"!!document.querySelector('.cinema .mode"+mode+"')")),"scène de correction sur les 3 écrans");
     // coffres
     for(const id of ["p1","p2"])G(id,`(()=>{const c=document.querySelector(".chest[data-i]");if(c)c.click()})()`);
     await sleep(1300);
     G("h",`document.getElementById("nx").click()`);
-    if(mode===2)G("h",`(()=>{const d=document.querySelector("dialog");if(d){const s=String(H.engine.quest.code);d.querySelector("input").value=s.slice(1)+s[0];d.querySelector("form").requestSubmit()}})()`)
   }
   await until(()=>G("h","VIEW")==="hend","podium");
   for(const id of ["p1","p2"])await until(()=>G(id,"VIEW")==="pend","fin chez "+id);
@@ -77,6 +84,7 @@ const checks=[];const check=(ok,msg)=>{checks.push(ok);log((ok?"✔ ":"✘ ")+ms
   check(got===N,`${got}/${N} questions ${M102?"du cours intégré sans cq":"reçues par les élèves via cq"}`);
   check(G("h","document.querySelectorAll('.pod').length")===2,"podium affiché chez l'hôte");
   check(G("h","document.querySelectorAll('.review .rv').length")>0,"« Points à revoir ensemble » affiché");
+  if(mode===1)check(G("h","document.querySelectorAll('.pod .royalPlate .verified').length")===1,"plaque sur le podium");
   log("Classement : "+G("h","H.engine.ranking().map(p=>p.n+' '+p.score+' pts (série max '+p.best+')').join(' · ')"));
   const errs=["h","p1","p2"].flatMap(id=>W(id).__errs||[]);
   check(errs.length===0,"aucune erreur JavaScript dans les 3 pages"+(errs.length?" : "+errs.join(" | "):""));

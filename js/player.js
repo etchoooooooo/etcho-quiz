@@ -17,7 +17,7 @@ async function startPlayer(prof){
   let conn,why="";try{conn=await openGameRoom(prof.code)}catch(e){conn=null;why=e&&e.type}
   if(!conn||!conn.r){const fe=$("#f-err");if(fe){fe.textContent=joinError(why);go.disabled=false;go.textContent="C'est parti !"}else{clearPlayer();toast(joinError(why),5000);renderHome()}return}
   try{sessionStorage.setItem(PL_KEY,JSON.stringify({code:prof.code,n:prof.n,av:prof.av,at:Date.now()}))}catch(e){}
-  P={mode:"net",prof,code:prof.code,r:conn.r,filter:conn.filter,me:null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
+  P={mode:"net",prof,code:prof.code,r:conn.r,filter:conn.filter,me:conn.r.peers().find(x=>x.isMe)?.peer||null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
   P.r.on("st",msg=>{const d=msg.data;if(!d||d.v!==3||d.c!==P.code)return;onPlayerState(d)});
   P.r.onPeers(ch=>{const m=ch.peers.find(p=>p.isMe&&p.sameTab);if(m)P.me=m.peer});
   pushPresence();
@@ -25,7 +25,7 @@ async function startPlayer(prof){
   setTimeout(()=>{if(P&&!P.heard&&VIEW==="pwait")$("#pw-note").innerHTML="Aucune partie trouvée pour l'instant avec le code <b>"+esc(P.code)+"</b>. Vérifie le code ou attends que le formateur lance la partie."},7000);
 }
 function pushPresence(){if(!P||P.mode!=="net")return;
-  P.r.presence({r:"p",c:P.code,n:P.prof.n,av:P.prof.av,g:P.g||"",ans:P.ans}).catch(()=>{})}
+  P.r.presence({royal:royalSettings(),r:"p",c:P.code,n:P.prof.n,av:P.prof.av,g:P.g||"",ans:P.ans}).catch(()=>{})}
 function sendAnswer(v,t,j){
   if(P.mode==="solo"){P.engine.submit("me",P.st.seq,v,t,j);return}
   P.ans[String(P.st.seq)]=[v,Math.round(t),j?1:0];(P.mine=P.mine||{})[P.st.qi]=v;
@@ -75,6 +75,18 @@ function onPlayerState(st){
   pauseOverlay(st.ph==="q"&&st.pz);
   if(st.g!==P.g){P.g=st.g;P.ans={};P.mine={};P.qs=[];P.chestPick=null;P.evSeen=undefined;pushPresence()}
   P.st=st;handleEvents(st);
+  if([4,5,6,7].includes(st.quest?.m)&&P.me&&!myRow(st)&&st.ph!=="lobby"){
+    if(VIEW!=="blocked"){
+      VIEW="blocked";clearPlayer();app.innerHTML=playerHeader()+`<main class="wrap"><h2>${dual("Partie complète ou déjà commencée","اكتمل العدد أو بدأت المباراة")}</h2><button class="btn" id="quitGame">${dual("Accueil","الرئيسية")}</button></main>`;
+      bindBar();$("#quitGame").onclick=()=>{leaveGame();renderHome()}
+    }
+    return
+  }
+  if(st.quest?.m===2&&myRow(st)?.p[21]?.place&&st.ph==="q"){
+      const key="watch"+st.g+st.seq+st.pl.map(p=>p[6]+":"+actor(p).online).join(",");
+      if(P.lastKey!==key){P.lastKey=key;watchRooms(st)}
+      return
+    }
   const key=st.g+"|"+st.ph+"|"+st.seq;
   if(key!==P.lastKey){P.lastKey=key;
     if(st.ph==="lobby"){applyHeat(0);renderPlayerWait()}
@@ -98,7 +110,7 @@ function renderPlayerWait(){VIEW="pwait";
    ${buddy("happy",pick(LINES.hello(P.prof.n)),"l")}
    <h2 style="font-size:30px">Tu es dans la partie !</h2>
    <p class="muted" style="font-weight:800" id="pw-note"><span class="waitdots">Le formateur va lancer la course</span></p>
-   <p class="muted" id="pw-count"></p>
+   <p class="muted" id="pw-count"></p><div id="roster" class="dmgList"></div>
    <div class="tips card" style="text-align:left;font-weight:700;font-size:15px;line-height:1.55">
      🔥 Enchaîne les bonnes réponses : ton écran chauffe du blanc au <b style="color:#E3262B">rouge</b>, et toute la classe le voit sur le grand écran !<br>
      🎁 Plus ta série est chaude, plus tes <b>coffres</b> sont puissants : bois → argent → or → légendaire<br>
@@ -106,12 +118,17 @@ function renderPlayerWait(){VIEW="pwait";
      🌨️ Avalanches, ⛈️ tempêtes, 🪝 grappins, 🛡️ boucliers… attention !</div>
    ${reactBar()}
   </div></div>`;bindBar();bindReacts();if(P.st)updWaitCount(P.st)}
-function updWaitCount(st){const e=$("#pw-count");if(st.lk&&!myRow(st)){const n=$("#pw-note");if(n)n.innerHTML="🔒 La partie est verrouillée par le formateur : impossible d'entrer.";return}if(e)e.textContent=st.pl.length+" grimpeur"+(st.pl.length>1?"s":"")+" au camp de base";
+function updWaitCount(st){const e=$("#pw-count"),roster=$("#roster");
+  if(roster){
+    const names=st.pl.map(p=>`<span>${actorName(p)}</span>`).join("");
+    if(roster.dataset.names!==names){roster.dataset.names=names;roster.innerHTML=names}
+  }
+  if((st.lk||([4,5].includes(st.quest?.m)&&st.pl.length>=2))&&!myRow(st)){const n=$("#pw-note");if(n)n.innerHTML="🔒 La partie est verrouillée par le formateur : impossible d'entrer.";return}if(e)e.textContent=st.pl.length+" grimpeur"+(st.pl.length>1?"s":"")+" au camp de base";
   const n=$("#pw-note");if(n&&P.heard)n.innerHTML='<span class="waitdots">Le formateur va lancer la course</span>'}
 
 function timerLoop(sel,onEnd){const T=P.st.T*1000;let warned=-1,said=false;
   (function f(){const bar=$(sel);if(!bar||VIEW!=="pq")return;const left=Math.max(0,Math.min(T,P.deadline-now()));bar.style.width=(left/T*100)+"%";
-    const s=Math.ceil(left/1000);const tl=$("#p-left");if(tl)tl.textContent=s+" s";
+    const s=Math.ceil(left/1000);updateFuse(s);const tl=$("#p-left");if(tl)tl.textContent=s+" s";
     if(s<=5&&s>0&&s!==warned){warned=s;Snd.tick();if(!said){said=true;buddySay(pick(LINES.fast),"think")}}
     if(P.deadline-now()<=0){onEnd();return}requestAnimationFrame(f)})()}
 
@@ -122,7 +139,7 @@ function renderPlayerQuestion(st){VIEW="pq";const q=qOf(st);(P.qs=P.qs||[])[st.q
   const submit=v=>{if(answered)return;answered=true;Snd.tap();vib(30);const t=Math.max(0,now()-shown);sendAnswer(v,t,usedJoker);renderSent(q)};
   const line=h>=5?pick(LINES.qmax):h>=3?pick(LINES.qhot):pick(LINES.q);
   app.innerHTML=playerHeader()+`<div class="pwrap">
-   ${landscape(st.quest,false,true)}<div class="pmeta"><span>Question ${st.qi+1}/${st.n} · ${TYPELABEL[q.type]}${q.dbl?' <b class="x2">×2</b>':""}</span>${canSpeak()?'<button class="say" id="say" aria-label="Lire la question à voix haute" title="Lire à voix haute">🔈</button>':""}<span id="p-left"></span></div>
+   ${landscape(st.quest,false,true)}${st.quest&&[2,3,4,5,8].includes(st.quest.m)?arenaHTML(st,P.me,true):""}<div class="pmeta"><span>Question ${st.qi+1}/${st.n} · ${TYPELABEL[q.type]}${q.dbl?' <b class="x2">×2</b>':""}</span>${canSpeak()?'<button class="say" id="say" aria-label="Lire la question à voix haute" title="Lire à voix haute">🔈</button>':""}<span id="p-left"></span></div>
    <div class="ptimer"><i id="p-bar"></i></div>
    <div class="qtop">${buddy(h>=3?"fire":"idle",line,"s",h)}<div class="qside">${heatMeter(h)}${f&2?`<span class="pw">🚀 ×${jet||2} si tu réponds juste</span>`:""}${f&1?'<span class="pw">🛡️ Protégé</span>':""}<button class="joker hide" id="jk">💡 Joker <small>×${jokers}</small></button></div></div>
    <div class="pq">${esc(q.q)}</div>${q.hint?`<div class="hintline">${esc(q.hint)}</div>`:""}
@@ -141,7 +158,7 @@ function renderSent(q){VIEW="psent";stopSpeak();
    <h2 style="font-size:28px">Réponse envoyée ✔</h2>
    <p class="muted" style="font-weight:800" id="ps-n"><span class="waitdots">On attend les autres grimpeurs</span></p>
   </div></div>`;bindBar();if(P.mode==="net"&&P.st)updSent(P.st)}
-function updSent(st){const e=$("#ps-n");if(!e)return;const a=st.pl.filter(p=>p[6]).length;e.innerHTML=`<span class="waitdots">${a}/${st.pl.length} ont répondu</span>`}
+function updSent(st){const e=$("#ps-n");if(!e)return;const a=st.pl.filter(p=>p[6]).length;e.innerHTML=`<span class="waitdots">${a}/${st.pl.filter(p=>!actor(p).place).length} ont répondu</span>`}
 
 function chestZone(st){const r=myRow(st);if(!r)return "";const p=r.p;const f=p[9],code=p[10],tier=p[17]||0,T=TIERS[tier];
   if(code){const info=CHEST_INFO[code];return `<div class="chest-res ${code}"><div class="ce">${info[0]}</div><div><small>${T.n}</small><b>${info[1]}</b><div>${esc(chestText(code,p[11],p[12],p[14],"tu"))}</div></div></div>`}
@@ -160,6 +177,7 @@ function updPlayerReveal(st,force){if(VIEW!=="prev")return;
   const rl=$("#rkline");if(rl)rl.textContent=rankLine(st);
   if(P.mtn)P.mtn.update(climbList(st.pl,st.n),P.mode==="solo"?"me":P.me)}
 function renderPlayerReveal(st){VIEW="prev";stopSpeak();const q=qOf(st);const r=myRow(st);
+  if(st.quest?.m===2&&r?.p[21]?.place&&!r.p[21].loot){watchRooms(st);return}
   if(q.type==="poll")return renderPollReveal(st,q);
   const mineRaw=P.mode==="solo"?P.engine.players.get("me").ans[st.qi]?.v:(P.ans[String(st.seq)]||[])[0];
   const answered=mineRaw!==undefined;
@@ -206,7 +224,7 @@ function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r
   $("#home").onclick=()=>{if(P.mode==="solo")clearInterval(P.iv);else leaveGame();applyHeat(0);renderHome()}}
 // récap des questions (solo, devoir et partie en classe) : ✔ ½ ✗ et l'explication des erreurs
 function recapHTML(st){let rows=[];
-  if(P.mode==="solo"){const me=P.engine.players.get("me");rows=st.sel.map((id,i)=>({q:QBY[id],a:me.ans[i]?me.ans[i].v:undefined}))}
+  if(P.mode==="solo"){const me=P.engine.players.get("me");rows=st.sel.slice(0,me.escapeAt==null?st.sel.length:me.escapeAt+1).map((id,i)=>({q:QBY[id],a:me.ans[i]?me.ans[i].v:undefined}))}
   else rows=(P.qs||[]).map((q,i)=>({q,a:(P.mine||{})[i]})).filter(x=>x.q);
   return rows.map(({q,a})=>{if(q.type==="poll")return `<div class="rv"><span class="pc">🗳️</span><b>${esc(q.q)}</b><span class="muted">${a!==undefined&&q.opts[a]!==undefined?"Ton vote : "+esc(q.opts[a]):"Pas de vote"}</span></div>`;
     const ql=a!==undefined?grade(q,a):0;return `<div class="rv"><span class="pc" style="color:${ql>=.999?"var(--good)":ql>0?"var(--gold)":"var(--bad)"}">${ql>=.999?"✔":ql>0?"½":"✗"}</span><b>${esc(q.q)}</b>${ql<.999?`<span class="muted">${esc(q.ex)}</span>`:""}</div>`}).join("")}
@@ -227,17 +245,17 @@ function startSolo(prof,sel,opt={}){
   sel=sel.slice();
   const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;e.quest=mission(e,opt.world);
   P={mode:"solo",prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1,hw:opt.hw||null};
-  e.addPlayer("me",prof.n,prof.av);
+  e.addPlayer("me",prof.n,prof.av,false,royalSettings());
   if(opt.world===8)sel=shuffle(sel),e.sel=sel;
   const bots=opt.hw?[]:[["Robot Pixel","pixel",.75],["Robot Trame","tampon",.6],["Robot CMJN","goutte",.5]];
-  if(opt.world===4)bots.splice(1);
+  if([4,5].includes(opt.world))bots.splice(1);if([1,3].includes(opt.world))bots.length=0;
   bots.forEach((b,i)=>e.addPlayer("bot"+i,b[0],b[1],true));
   const push=()=>onPlayerState(e.state());
   e.onChange=k=>{if(k==="phase"||k==="chest")push();
     if(k==="phase"&&e.ph==="q"){const seq=e.seq,q=e.q(),T=e.T();
-        bots.forEach((b,i)=>{const delay=PRE_MS+2500+Math.random()*T*600;setTimeout(()=>{if(e.seq===seq)e.submit("bot"+i,seq,randomAnswer(q,Math.random()<b[2]),delay-PRE_MS)},delay)})}
+        bots.forEach((b,i)=>{const delay=e.players.get("me").place?500+Math.random()*1100:PRE_MS+2500+Math.random()*T*600;setTimeout(()=>{if(e.seq===seq)e.submit("bot"+i,seq,randomAnswer(q,Math.random()<b[2]),delay-PRE_MS)},delay)})}
     if(k==="phase"&&e.ph==="rev"){const seq=e.seq;bots.forEach((b,i)=>setTimeout(()=>e.chestPick("bot"+i,seq),1500+Math.random()*3000))}
-    if(k==="answer"&&e.ph==="q"){const me=e.players.get("me");if(me.ans[e.qi]){
+    if(k==="answer"&&e.ph==="q"){const me=e.players.get("me");if(me.place)push();if(me.ans[e.qi]){
         const q=e.q();bots.forEach((b,i)=>{const p=e.players.get("bot"+i);if(!p.ans[e.qi])e.submit("bot"+i,e.seq,randomAnswer(q,Math.random()<b[2]),2000+Math.random()*e.T()*700)})}}};
   P.iv=setInterval(()=>e.tick(),250);
   e.start();FB.count(opt.hw?"hw_play":"solo");

@@ -11,14 +11,15 @@ const Results={
   get(id){return this.list().find(x=>x.id===id)||null}};
 
 // résumé d'une partie terminée (moteur côté formateur)
-function buildResult(e,title){const all=e.sel.map(id=>QBY[id]);const ks=all.map((q,k)=>q&&q.type!=="poll"?k:-1).filter(k=>k>=0);const qs=ks.map(k=>all[k]);
-  const players=e.ranking().filter(p=>!p.bot).map((p,i)=>({rank:i+1,n:p.n,score:p.score,best:p.best||0,team:p.team!=null?p.team:-1,
+function buildResult(e,title){const all=e.sel.slice(0,e.qstats.length).map(id=>QBY[id]);const ks=all.map((q,k)=>q&&q.type!=="poll"?k:-1).filter(k=>k>=0);const qs=ks.map(k=>all[k]);
+  const players=e.ranking().filter(p=>!p.bot).map((p,i)=>({rank:i+1,n:p.n,royal:p.royal||null,score:p.score,best:p.best||0,team:p.team!=null?p.team:-1,
+    eligible:p.escapeAt==null?ks.length:ks.filter(k=>k<=p.escapeAt).length,
     r:ks.map(k=>{const q=all[k],a=p.ans[k];return a?Math.round(grade(q,a.v)*100)/100:null})}));
   return {id:"r"+Date.now().toString(36),quiz:title||"Quiz",date:Date.now(),teams:e.teams||0,
     review:JSON.stringify(qs),questions:qs.map(q=>({q:q.q,type:q.type})),players}}
 const pct=x=>x==null?"–":Math.round(x*100)+" %";
-function qRates(r){return r.questions.map((_,k)=>{const v=r.players.map(p=>p.r[k]).filter(x=>x!=null);return r.players.length?v.reduce((a,b)=>a+b,0)/r.players.length:0})}
-function playerRate(p){return p.r.length?p.r.reduce((a,b)=>a+(b||0),0)/p.r.length:0}
+function qRates(r){return r.questions.map((_,k)=>{const v=r.players.filter(p=>p.eligible==null||k<p.eligible);return v.length?v.reduce((a,p)=>a+(p.r[k]||0),0)/v.length:0})}
+function playerRate(p){const n=p.eligible??p.r.length;return n?p.r.reduce((a,b)=>a+(b||0),0)/n:0}
 
 // export Excel : CSV séparé par « ; » avec BOM UTF-8 (s'ouvre directement dans Excel en français)
 function resultCSV(r){const c=v=>{v=String(v==null?"":v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -47,7 +48,7 @@ function renderResults(openId){VIEW="results";const list=Results.list();const r=
    <div class="as-actions"><button class="btn" id="csv">⬇ Télécharger pour Excel</button></div>
    ${insights(r,rates)}<section class="card as-sec"><h3>Points à revoir</h3><div class="review">${r.questions.map((q,i)=>({q,i,x:rates[i]})).sort((a,b)=>a.x-b.x).slice(0,3).map(o=>`<div class="rv"><span class="pc">${pct(o.x)}</span><b>Q${o.i+1} · ${esc(o.q.q)}</b></div>`).join("")}</div></section>
    <section class="card as-sec"><h3>Stagiaires × questions</h3><div class="rtab-wrap"><table class="rtab"><thead><tr><th>#</th><th>Prénom</th>${r.teams?"<th>Équipe</th>":""}<th>Score</th>${r.questions.map((q,i)=>`<th title="${esc(q.q)}">Q${i+1}</th>`).join("")}<th>Réussite</th></tr></thead>
-     <tbody>${r.players.map(p=>`<tr><td>${p.rank}</td><td class="nm">${esc(p.n)} ${playerRate(p)>=.5?`<button data-proof="${r.players.indexOf(p)}" aria-label="Attestation">🎓</button>`:""}</td>${r.teams?`<td>${p.team>=0?`<span class="tdot" style="background:${TEAMS[p.team].c}"></span>${esc(TEAMS[p.team].n)}`:""}</td>`:""}<td><b>${p.score}</b></td>${p.r.map(cell).join("")}<td><b>${pct(playerRate(p))}</b></td></tr>`).join("")}</tbody>
+     <tbody>${r.players.map(p=>`<tr><td>${p.rank}</td><td class="nm">${displayNamePlate(p.n,p.royal)} ${playerRate(p)>=.5?`<button data-proof="${r.players.indexOf(p)}" aria-label="Attestation">🎓</button>`:""}</td>${r.teams?`<td>${p.team>=0?`<span class="tdot" style="background:${TEAMS[p.team].c}"></span>${esc(TEAMS[p.team].n)}`:""}</td>`:""}<td><b>${p.score}</b></td>${p.r.map(cell).join("")}<td><b>${pct(playerRate(p))}</b></td></tr>`).join("")}</tbody>
      <tfoot><tr><td></td><td>Réussite</td>${r.teams?"<td></td>":""}<td></td>${rates.map(x=>`<td>${pct(x)}</td>`).join("")}<td></td></tr></tfoot></table></div></section>
    <section class="card as-sec"><h3>Questions</h3><ol class="rq">${r.questions.map(q=>`<li>${esc(q.q)} <span class="as-meta">· ${esc(TYPELABEL[q.type]||q.type)}</span></li>`).join("")}</ol></section></div>`;
   bindBar();$("#bk").onclick=()=>renderResults();$("#csv").onclick=()=>resDownload(r);

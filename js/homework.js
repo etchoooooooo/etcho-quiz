@@ -42,7 +42,7 @@ function renderHwCreate(z,shuf){VIEW="hwnew";
     catch(e){go.disabled=false;go.textContent="Créer le lien du devoir 🔗";$("#f-err").textContent="Création impossible : "+(e.message||e)}}}
 function hwBindShare(box,url,title){const c=box.querySelector("[data-copy]");if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(url)}catch(e){const i=box.querySelector(".share-box input");i.select();document.execCommand("copy")}toast("Lien copié ✔")};
   const n=box.querySelector("[data-native]");if(n)n.onclick=()=>navigator.share({title:"Etcho Quiz",text:`Devoir « ${title} »`,url}).catch(()=>{})}
-async function hwQR(url){const box=$("#qr");if(!box)return;try{if(!window.qrcode)await loadScriptOnce(["https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
+async function hwQR(url){const box=$("#qr");if(!box)return;try{if(!window.qrcode)await loadScriptOnce(["./assets/ar/vendor/qrcode.js","https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
   const q=qrcode(0,"M");q.addData(url);q.make();box.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){box.remove()}}
 
 /* ---------- élève : ouvrir le lien ?hw=… ---------- */
