@@ -273,7 +273,8 @@
  function changePlan(json){
   reset();$('json').value=json;dirtyVersion++;if($('modelEditor').open)fillModels()
  }
- if(typeof EtchoFinder!=='undefined')finder=EtchoFinder.mount({$,t,data,lib,update:changePlan});
+ if(params.get('public')==='1'){ $('autoModels').checked=false; }
+ if(typeof EtchoFinder!=='undefined'&&params.get('public')!=='1')finder=EtchoFinder.mount({$,t,data,lib,update:changePlan});
  $('jsonFile').onchange=run(async()=>{const f=$('jsonFile').files[0];if(f){if(f.size>1500000)throw Error(t('JSON trop long','الملف كبير جداً'));changePlan(await f.text());finder?.reset(true)}});
  const cueSelect=$('modelCue'),modelSelect=$('modelChoice');
  function fillModels(index=Number(cueSelect.value)||0){

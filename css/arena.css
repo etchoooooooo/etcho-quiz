@@ -153,3 +153,60 @@
 #liveArena:not(.wide) .chamber{width:100%}
 #roster span{background:var(--line)}
 body:has(.cinema,#liveArena.wide){overflow:hidden}
+
+/* Classroom status stays readable even when full effects are disabled. */
+.arenaStatus{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 9px;flex-wrap:wrap}
+.arenaStatus>span{display:flex;align-items:baseline;gap:7px;padding:5px 9px;border:1px solid #ffffff25;border-radius:9px;background:#080e254f;color:#f1f6ff;min-width:0;line-height:1.2}
+.arenaStatus small{color:#d9e3ff;font-size:.72em;font-weight:600}
+.arenaStatus b{color:#ffe5a0;font-size:.83em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.arenaCompact{min-height:0;width:100%;padding:5px}
+.arenaCompact .arenaStatus{margin:0}
+.arenaAvatar{display:grid;place-items:center;border-radius:35%;aspect-ratio:1;background:var(--av-color);border:2px solid var(--av-edge);font:900 clamp(10px,2vw,18px)/1 sans-serif;color:#091e2e;width:100%;max-width:72px}
+.prisoner .arenaAvatar{max-width:none}
+.faceoff .arenaAvatar{width:45%;max-width:100px;margin:auto}
+.invasion .arenaAvatar{width:clamp(36px,5vw,68px)}
+.arenaLite .ray{filter:none}
+.arenaLite .coreGem,.arenaLite .prisoner,.arenaLite .faceoff>.out,.arenaLite .invasion>.out{filter:none}
+.arenaLite .blink,.arenaLite .cb,.arenaLite .flame,.arenaLite .wave{animation:none!important}
+.arenaCrowded .invasion{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px}
+.arenaCrowded .invasion>div{max-width:none;min-width:0;padding-top:16px;font-size:12px}
+.arenaCrowded .invasion .saucer{top:4px;height:9px}
+.arenaCrowded .invasion .saucer:after{height:60px}
+.arenaCrowded .chamber{min-height:74px}
+.arenaCrowded .chambers{gap:4px}
+.arenaCrowded .dmgList{gap:3px;font-size:12px;max-height:130px;overflow:auto}
+.arena .chamber,.arena .invasion>div{contain:layout paint}
+.arena[data-phase="q"] .breath,.arena[data-phase="q"] .gFist,.arena[data-phase="q"] .gHead,.arena[data-phase="q"] .faceoff .char,.arena[data-phase="lobby"] .faceoff .char{animation:none}
+.arenaQuiet *,.arenaQuiet *::before,.arenaQuiet *::after,.cinemaQuiet{animation:none!important;transition:none!important;filter:none!important}
+.arenaQuiet .slain .monster{opacity:.2}
+.arenaQuiet .ray{opacity:.75}
+.arenaQuiet .freed .portal i{transform:rotateY(-100deg)}
+.arenaQuiet .freed .prisoner,.arenaQuiet .treasure{opacity:0}
+.arenaQuiet .abduct .char{opacity:.4}
+.cinemaQuiet{backdrop-filter:none}
+.miniArena .arenaStatus>span{padding:3px 5px;gap:5px}
+.miniArena .arenaStatus small{font-size:.7em}
+@media(max-width:600px){
+ .arenaStatus{font-size:12px;margin-bottom:6px;gap:4px}
+ .arena{border-radius:14px}
+ .arenaCrowded .chambers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .arenaCrowded .invasion{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .arenaCrowded .invasion>div .royalPlate{font-size:.72em}
+ #liveArena:not(.wide) .arenaCrowded .chambers{max-height:260px}
+ .cinema{backdrop-filter:none}
+ .cinema .arena:not(.mode1,.mode2){min-height:40vh;gap:8px}
+ .cinema .device b{font-size:clamp(32px,12vw,56px)}
+ .cinema .reactor{padding-top:3%}
+ .cinema .dmgList{max-height:24vh}
+ .miniArena .chambers{grid-template-columns:1fr}
+ .miniArena.arenaCompact{max-width:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .arena *, .arena *::before,.arena *::after,.cinema{animation:none!important;transition:none!important}
+ .arena .freed .portal i{transform:rotateY(-100deg)}
+ .arena .freed .prisoner{opacity:0}
+ .arena .slain .monster{opacity:.2}
+}
+/* A short reveal highlight instead of perpetual additional effects. */
+.arena[data-phase="rev"] .arenaStatus b{animation:arenaReveal .36s ease-out}
+@keyframes arenaReveal{from{transform:translateY(3px);opacity:.55}to{transform:translateY(0);opacity:1}}

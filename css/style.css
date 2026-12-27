@@ -695,3 +695,100 @@ b.x2{background:linear-gradient(90deg,#F59E0B,#EF4444);color:#fff;border-radius:
 .library-actions{display:flex;gap:9px;flex-wrap:wrap}
 .library-actions .btn{padding:10px 12px;font-size:15px;flex:1 0 auto}
 .ar-entry [data-act=delete]{color:var(--bad)}
+
+/* Compact, task-first homepage. Keep isolated from question/game and teacher layouts. */
+.landing.compact-home{
+  --home-accent:var(--accentPlus,var(--orange));
+  max-width:1100px;
+  padding:clamp(16px,3vw,36px) clamp(14px,3vw,30px);
+  justify-content:flex-start;
+  gap:14px;
+  background:radial-gradient(ellipse at var(--lightX,18%) 18%,color-mix(in srgb,var(--home-accent) 7%,transparent),transparent 62%);
+}
+.landing.compact-home .home{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:clamp(22px,5vw,64px);align-items:start;align-content:start;flex:0}
+.landing.compact-home .hero.home-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,auto);gap:clamp(12px,2vw,20px);align-items:center;text-align:start;padding:clamp(18px,3vw,34px) 0}
+.compact-home .home-intro-copy{min-width:0}
+.landing.compact-home .home-eyebrow{font-family:inherit;font-weight:900;line-height:1.35;color:var(--home-accent);font-size:10px;letter-spacing:.13em;margin:0 0 6px}
+.landing.compact-home h1{font-size:clamp(29px,4vw,54px);line-height:1.04;letter-spacing:-.045em;margin:0 0 8px}
+html[dir=rtl] .landing.compact-home h1,html[dir=rtl] .landing.compact-home .home-eyebrow{letter-spacing:0}
+.landing.compact-home h1 span{color:var(--home-accent)}
+.landing.compact-home .home-tagline{color:var(--muted);font-size:clamp(12px,1.55vw,17px);line-height:1.45;margin:0;max-width:34ch}
+.landing.compact-home .hero-char{width:clamp(80px,11vw,128px);height:clamp(84px,12vw,136px);margin:0;animation:none;filter:drop-shadow(0 7px 12px rgba(46,16,101,.15));flex:none}
+.landing.compact-home .hero-char.swap{animation:pop .4s ease-out}
+[data-founder] .landing.compact-home .hero-char{margin:0;border-radius:50%}
+.landing.compact-home #profilePlus{
+  font-size:12px;line-height:1.25;display:inline-flex;align-items:center;justify-content:flex-start;gap:6px 9px;
+  flex-wrap:wrap;min-height:38px;max-width:100%;margin:12px 0 0;padding:7px 11px;border:1px solid color-mix(in srgb,var(--home-accent) 22%,var(--line));border-radius:12px;
+}
+.compact-home #profilePlus .home-progress{font-weight:900;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px}
+.compact-home #profilePlus .home-progress bdi{white-space:nowrap}
+.landing.compact-home .roles.home-actions{display:flex;flex-direction:column;gap:9px;min-width:0}
+.compact-home .home-section-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding-inline:3px}
+.compact-home .home-section-title h2{font-size:21px;line-height:1.15}
+.compact-home .home-section-title>span{font-size:11px;color:var(--muted);font-weight:800}
+.landing.compact-home #quick.home-join{padding:13px;border:1px solid color-mix(in srgb,var(--home-accent) 28%,var(--line));border-radius:17px;min-width:0;background:var(--paper);box-shadow:0 4px 18px #11284a09}
+.landing.compact-home #quick .home-join-title{display:flex;gap:9px;flex-wrap:nowrap;align-items:center;margin:0 0 10px}
+.landing.compact-home #quick .home-join-title>div{min-width:0}
+.landing.compact-home #quick label{display:block;font-size:16px;line-height:1.25;font-weight:900;margin-bottom:2px}
+.compact-home .home-join-title p{margin:0;font-size:11px;line-height:1.3;color:var(--muted);font-weight:700}
+.landing.compact-home #quick .home-join-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;margin:0}
+.landing.compact-home #quick input{width:100%;min-width:0;height:44px;padding:8px;border:1px solid var(--line);border-radius:11px;font-size:19px;letter-spacing:.28em}
+.landing.compact-home #quick .btn{height:44px;min-width:87px;gap:7px;border-radius:11px;font-size:14px;padding:8px 13px;box-shadow:none}
+.landing.compact-home #quick .btn:active{transform:scale(.98)}
+.compact-home .home-network{display:block;font-size:11px;line-height:1.35;font-weight:700;margin-top:7px}
+.compact-home .home-role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
+.landing.compact-home .home-role,.landing.compact-home .home-library{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;text-align:start;padding:11px;border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 16px #11284a08;min-height:68px}
+.landing.compact-home .home-role:hover,.landing.compact-home .home-library:hover{transform:translateY(-1px);outline:1px solid var(--home-accent);outline-offset:0;border-color:var(--home-accent)}
+.landing.compact-home .home-role .ic,.landing.compact-home .home-library .ic,.compact-home .home-tool-icon{height:34px;width:34px;display:grid;place-items:center;background:color-mix(in srgb,var(--home-accent) 12%,var(--paper));color:var(--home-accent);border-radius:10px;flex-shrink:0}
+.landing.compact-home .home-role .ic svg,.landing.compact-home .home-library .ic svg,.compact-home .home-tool-icon svg{width:21px;height:21px}
+.landing.compact-home .role .home-role-copy{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;color:var(--ink);line-height:1.15;overflow-wrap:anywhere}
+.landing.compact-home .role .home-role-copy b{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-size:15px;line-height:1.12;color:var(--ink);font-weight:900}
+.landing.compact-home .role .home-role-copy span{font-size:11px;color:var(--muted);font-weight:700;line-height:1.25}
+.landing.compact-home .home-library{background:linear-gradient(120deg,color-mix(in srgb,var(--home-accent) 5%,var(--paper)),var(--paper));min-height:62px}
+.landing.compact-home .role .home-arrow,.compact-home .home-arrow{display:grid;place-items:center;color:var(--muted);width:15px;height:16px}
+.compact-home .home-arrow svg{width:15px;height:15px}
+.landing.compact-home #quick .btn .home-arrow{color:currentColor}
+html[dir=rtl] .compact-home .home-arrow svg{transform:scaleX(-1)}
+.landing.compact-home .home-study{border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--paper) 60%,transparent);padding:0 10px;min-width:0}
+.landing.compact-home .home-study summary{padding:10px 0;text-align:start;font-size:12px;line-height:1.3;color:var(--muted);min-height:39px;font-weight:800}
+.landing.compact-home .home-study .tools{margin:0 0 9px;gap:6px}
+.landing.compact-home .home-study .tools button{min-width:0;flex:1 1 25%;font-size:12px;padding:8px;min-height:40px}
+.landing.compact-home .resume-card{padding:11px;gap:6px 8px}
+.landing.compact-home .resume-card>div{min-width:120px;flex:1 1 145px}
+.landing.compact-home .resume-card b{font-size:16px}
+.landing.compact-home .resume-card span{font-size:12px}
+.landing.compact-home .resume-card .btn{font-size:12px;padding:9px 12px;box-shadow:none;border-radius:11px;min-height:36px}
+#app:has(.compact-home)>.foot{padding:11px 12px;gap:5px 12px;font-size:11px}
+.bar:has(#accountTop) .ttl{font-family:"Baloo 2",Nunito,system-ui,sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar:has(#accountTop) .sp{min-width:0}
+.bar:has(#accountTop) .ibtn{flex-shrink:0}
+.bar:has(#accountTop) img{flex-shrink:0}
+.bar:has(#accountTop) #accountTop{max-width:45%;overflow:hidden;text-overflow:ellipsis;min-width:0;min-height:36px}
+.bar:has(#accountTop) #accountTop .accountLabel{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:850px){
+  .landing.compact-home{max-width:600px;padding-top:12px;padding-bottom:12px}
+  .landing.compact-home .home{grid-template-columns:minmax(0,1fr);gap:14px}
+  .landing.compact-home .hero.home-intro{padding:7px 5px 2px;gap:9px}
+  .landing.compact-home h1{font-size:clamp(28px,8vw,38px)}
+  .landing.compact-home .hero-char{width:76px;height:81px}
+  .landing.compact-home .home-tagline{font-size:12px}
+  .landing.compact-home #profilePlus{margin-top:8px;min-height:36px}
+  .landing.compact-home .home-role .home-arrow{display:none}
+  .landing.compact-home .home-role{grid-template-columns:auto minmax(0,1fr);min-height:66px;padding:10px 8px;gap:6px}
+  .landing.compact-home .home-role .ic{width:31px;height:31px}
+  .landing.compact-home .home-role .ic svg{width:19px;height:19px}
+}
+@media(max-width:380px){
+  .landing.compact-home{padding-inline:11px}
+  .landing.compact-home .hero.home-intro{grid-template-columns:minmax(0,1fr) 65px;gap:5px;padding-inline:3px}
+  .landing.compact-home .hero-char{width:65px;height:70px}
+  .landing.compact-home .role .home-role-copy b{font-size:14px}
+  .landing.compact-home .home-role .ic{width:29px;height:29px}
+  .landing.compact-home #profilePlus{padding:6px 8px;gap:4px 7px}
+}
+@media(prefers-reduced-motion:reduce){
+  .landing.compact-home .home,.landing.compact-home .hero-char,.landing.compact-home .hero-char.swap{animation:none!important}
+  .landing.compact-home .home-role:hover,.landing.compact-home .home-library:hover{transform:none}
+}
+
+html[lang=ar] .landing.compact-home .role .home-role-copy b,html[lang=ar] .bar:has(#accountTop) .ttl{font-family:"Baloo Bhaijaan 2",Cairo,system-ui,sans-serif}

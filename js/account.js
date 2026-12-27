@@ -24,11 +24,13 @@ const Account={
     const rev=++this.revision;
     this.founder=false;this.ready=true;
     if(previous?.uid!==u?.uid){
+      if(typeof ProfileSync!=="undefined")ProfileSync.detach();
       clearTimeout(AS._t);resetStudioAccount();applySkin();
     }
     const founder=await this.matches(u).catch(()=>false);
     if(rev!==this.revision||this.user!==u)return;
     this.founder=founder;
+    if(typeof ProfileSync!=="undefined")try{ProfileSync.attach(u)}catch(e){console.warn("Profile sync:",e)}
     if(founder&&u.displayName!=="etcho")u.updateProfile({displayName:"etcho"}).catch(()=>{});
     this.paint();
     if(VIEW==="home")renderHome();
@@ -146,6 +148,9 @@ function founderCollection(av){
  <div class="orbit"><div>${charSVG(av,"happy")}</div></div>
  <h2>${Account.label()}</h2><div class="founderTitle">${Account.title()}</div>
  <p>👑 ${dual("Bonus +0,25 (25 %)","Bonus +0.25 (25%)")} · ${dual("Entraînement","التدريب")}${FOUNDER_UID_SHA256?dual(" et parties vérifiées"," والمباريات الموثّقة"):""}</p>
+ <div class="tools"><button class="btn" id="founderAdmin">${dual("Administration","لوحة الإدارة")}</button><button class="sbtn" id="founderAdminUid">${dual("Copier mon UID d’administration","نسخ UID الإدارة الخاص بي")}</button></div>
+ <p class="muted">${dual("UID de compte (pas un mot de passe). Les droits administrateur sont vérifiés par le serveur.","معرّف الحساب UID (ليس كلمة السر). صلاحيات الإدارة يتحقق منها الخادم.")}</p>
+ <input id="founderAdminUidValue" aria-label="UID" dir="ltr" readonly hidden>
  ${FOUNDER_UID_SHA256?"":`<button id="founderFingerprint" class="sbtn">${dual("Copier mon identifiant de vérification","نسخ معرّف التحقق الخاص بي")}</button><input id="founderFingerprintValue" aria-label="${dual("Identifiant de vérification","معرّف التحقق")}" dir="ltr" readonly hidden>`}
  <div class="medals">${titles.map((title,i)=>`<button data-regal="title" data-choice="${i}" aria-pressed="${Account.choice("title")===i}"><svg viewBox="0 0 72 84" aria-hidden="true"><path d="M19 43 14 79l22-10 22 10-5-36" fill="currentColor" opacity=".55"/><path d="M36 2 65 18v32L36 67 7 50V18Z" stroke="currentColor" stroke-width="2" fill="#14162a"/><path d="${symbols[i]}" transform="translate(14 12) scale(.78)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${title}</button>`).join("")}</div>
  <h3>${dual("Cadre et emblème","الإطار والرمز")}</h3>${regaliaPicker()}<h3>${dual("Aura","الهالة")}</h3><div class="auras">${auras.map((name,i)=>`<button data-regal="aura" data-choice="${i}" aria-pressed="${Account.choice("aura")===i}">${name}</button>`).join("")}</div>
@@ -153,6 +158,20 @@ function founderCollection(av){
 }
 function bindRegalia(){
  if(!Account.founder)return;
+ const verifiedFounder=async()=>{
+  const uid=Account.user?.uid;
+  return uid&&Account.user?.emailVerified&&await Account.matchesUid(uid).catch(()=>false)&&Account.founder&&Account.user?.uid===uid?uid:null
+ };
+ const admin=$("#founderAdmin");if(admin)admin.onclick=async()=>{
+  if(!await verifiedFounder())return toast(dual("Compte fondateur non vérifié.","حساب المؤسس غير موثّق."));
+  if(typeof openAdminDashboard!=="function")return toast(dual("Administration indisponible.","الإدارة غير متاحة."));
+  openAdminDashboard()
+ };
+ const uidButton=$("#founderAdminUid");if(uidButton)uidButton.onclick=async()=>{
+  const uid=await verifiedFounder();if(!uid||!uidButton.isConnected)return;
+  try{await navigator.clipboard.writeText(uid);toast(dual("UID copié","تم نسخ UID"))}
+  catch{const field=$("#founderAdminUidValue");if(field){field.value=uid;field.hidden=false;field.select()}}
+ };
  const copy=$("#founderFingerprint");if(copy)copy.onclick=async()=>{
   const uid=Account.user?.uid,value=await Account.uidFingerprint(uid);
   if(!value||!Account.founder||Account.user?.uid!==uid)return;
@@ -161,7 +180,7 @@ function bindRegalia(){
  };
  app.querySelectorAll("[data-regal]").forEach(b=>b.onclick=()=>{
   if(!Account.founder)return;
-  storePlus("regalia_"+b.dataset.regal,+b.dataset.choice);Account.paint();
+  if(!storePlus("regalia_"+b.dataset.regal,+b.dataset.choice))return;Account.paint();
   const top=scrollY;showProfilePlus();scrollTo(0,top)
  })
 }

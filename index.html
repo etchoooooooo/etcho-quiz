@@ -5,7 +5,7 @@
 <script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(localStorage.getItem("etcho_big"))document.documentElement.setAttribute("data-big","")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Etcho Quiz · quiz multijoueur en classe</title>
-<meta name="description" content="Etcho Quiz : jeu de quiz multijoueur pour la classe. Le formateur projette, les stagiaires jouent sur leur téléphone. Crée un quiz à partir de n'importe quel cours avec l'IA (ChatGPT, Gemini, Claude).">
+<meta name="description" content="Etcho Quiz : quiz en classe, neuf modes de jeu, atelier IA, révisions et leçons en réalité augmentée. Crée, apprends et joue sur téléphone ou ordinateur.">
 <link rel="canonical" href="https://etchoooooooo.github.io/etcho-quiz/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Etcho Quiz">
@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="./css/plus.css?v=__V__">
 <link rel="stylesheet" href="./css/account.css?v=__V__">
 <link rel="stylesheet" href="./css/arena.css?v=__V__">
+<link rel="stylesheet" href="./css/public-library.css?v=__V__">
 </head>
 <body>
 <noscript><p style="padding:20px;font-family:sans-serif">Etcho Quiz a besoin de JavaScript. Active-le dans ton navigateur pour jouer.</p></noscript>
@@ -58,7 +59,9 @@
 <script src="./js/adventures.js?v=__V__"></script>
 <script src="./js/arena.js?v=__V__"></script>
 <script src="./js/royalty.js?v=__V__"></script>
+<script src="./js/profile-sync.js?v=__V__"></script>
 <script src="./js/learn.js?v=__V__"></script>
+<script src="./js/public-library.js?v=__V__"></script>
 <script src="./js/app.js?v=__V__"></script>
 <script>
   // application installable + mode solo hors connexion (pas en local file://)

@@ -5,13 +5,13 @@ let H=null;
 addEventListener("pagehide",()=>{try{if(H&&H.r&&H.r.close)H.r.close()}catch(e){}});
 function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
   const quizzes=Quizzes.list();const src0=pre&&quizzes.some(z=>z.id===pre)?pre:(quizzes[0]&&quizzes[0].id);
-  if(!quizzes.length){app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Créer une partie</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="to-ai">✨ Créer un quiz avec l'IA</button></div></div></div>`;
-    bindBar();bindHostTabs(initialAR);$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();return}
+  if(!quizzes.length){app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Créer une partie</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="to-ai">✨ Créer un quiz avec l'IA</button><button class="sbtn" id="to-public-library">${dual("Ouvrir la bibliothèque","افتح المكتبة")}</button></div></div></div>`;
+    bindBar();bindHostTabs(initialAR);$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();$("#to-public-library").onclick=()=>homeLibrary();return}
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
    <button class="back" id="bk">← Retour</button>
    <h2 style="font-size:34px">Créer une partie</h2>
    <label class="field">Quiz<select id="s-src">${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===src0?"selected":""}>✨ ${esc(z.title)} (${z.questions.length} q.)</option>`).join("")}</select></label>
-   <button id="shareDirect" class="sbtn">${dual("Partager par lien","مشاركة برابط")}</button><input id="directUrl" readonly hidden aria-label="Lien">
+   <div class="tools"><button id="to-public-library" class="sbtn">${dual("Bibliothèque","المكتبة")}</button><button id="publishQuiz" class="sbtn">${dual("Proposer à la bibliothèque","اقترح النشر في المكتبة")}</button><button id="shareDirect" class="sbtn">${dual("Partager par lien","مشاركة برابط")}</button></div><input id="directUrl" readonly hidden aria-label="Lien">
    <div class="muted" id="s-count" style="font-weight:800"></div>
    ${modePicker()}<div class="field">Mode de jeu<div class="seg" id="s-teams"><button data-v="0" class="on">👤 Chacun pour soi</button><button data-v="2">2 équipes</button><button data-v="3">3 équipes</button><button data-v="4">4 équipes</button></div></div>
    <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="0" class="on">⏱ 1 min par question</button><button data-v="1">Selon la question</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
@@ -27,6 +27,8 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
   const count=()=>{const qs=pickQs();const pv=+$("#s-pace .on").dataset.v,mult=pv||1;
     const min=Math.round(qs.reduce((a,q,i)=>a+(selectedWorld()===3?[30,22,15][Math.floor(i*3/qs.length)]:pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:"Ce quiz est vide";$("#go").disabled=!qs.length};
   $("#s-src").onchange=()=>{$("#directUrl").hidden=true;count()};
+  $("#to-public-library").onclick=()=>homeLibrary();
+  $("#publishQuiz").onclick=()=>{const q=Quizzes.get(src());if(q){if(typeof publicLibraryPublish==="function")publicLibraryPublish(q);else homeLibrary()}};
   $("#shareDirect").onclick=async()=>{
    const z=Quizzes.get(src()),out=$("#directUrl");
    if(!confirm(dual("Toute personne ayant le lien pourra lire le quiz et ses réponses. Continuer ?","يمكن لكل من لديه الرابط قراءة الأسئلة والأجوبة. متابعة؟")))return;

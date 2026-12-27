@@ -17,7 +17,7 @@
 <main class="doc">
   <h1>Confidentialité</h1>
   <p class="lead">Etcho Quiz est fait pour la classe. Il utilise le moins de données possible, sans publicité et sans traceur publicitaire. Voici tout ce qui est utilisé, et pourquoi.</p>
-  <p class="muted">Dernière mise à jour : 26 décembre 2026 · Éditeur : Etcho</p>
+  <p class="muted">Dernière mise à jour : 27 décembre 2026 · Éditeur : Etcho</p>
 
   <h2>1. Stagiaires (élèves)</h2>
   <div class="box"><ul>
@@ -29,17 +29,17 @@
 
   <h2>2. Formateurs</h2>
   <div class="box"><ul>
-    <li>La progression, les favoris, les textes de révision et de préparation et les 20 derniers quiz supprimés restent dans ce navigateur. La corbeille peut être vidée. Les enregistrements vidéo et podcast restent sur votre appareil. Les résultats enregistrés incluent les questions pour les révisions. Le QR d'attestation renvoie à une référence de résultat sur l'appareil du formateur.</li>
+    <li>Sans compte, la progression et les préférences restent dans ce navigateur. Les textes de révision et de préparation et les 20 derniers quiz supprimés restent dans ce navigateur. La corbeille peut être vidée. Les enregistrements vidéo et podcast restent sur votre appareil. Les résultats enregistrés incluent les questions pour les révisions. Le QR d'attestation renvoie à une référence de résultat sur l'appareil du formateur.</li>
     <li>Sans connexion : les quiz créés restent <b>dans votre navigateur</b> (stockage local). Ces quiz ne sont pas envoyés à Etcho.</li>
-    <li>Le compte est facultatif. Firebase Authentication traite les identifiants de connexion. Le profil utilise votre pseudo et, pour la collection du fondateur, votre adresse vérifiée. Les quiz et résultats du compte sont synchronisés. La progression, les brouillons et les favoris sont séparés par compte dans le navigateur. Les cours AR restent communs à cet appareil.</li>
+    <li>Le compte est facultatif. Firebase Authentication traite les identifiants de connexion. Le profil utilise votre pseudo et, pour la collection du fondateur, votre adresse vérifiée. Les quiz et résultats du compte sont synchronisés. Avec un compte connecté, la progression (XP, série, récompenses) et les préférences du profil peuvent être synchronisées dans votre espace privé Firebase. Les brouillons restent séparés par compte dans le navigateur. Les cours AR privés restent sur cet appareil.</li>
     <li>Avec « Se connecter avec Google » : Google nous transmet votre <b>nom</b>, votre <b>e-mail</b> et votre <b>photo de profil</b>, utilisés uniquement pour vous identifier. Vos quiz sont alors enregistrés en ligne pour les retrouver sur vos autres appareils. Personne d'autre ne peut les lire.</li>
-    <li>Le <b>texte des cours</b> que vous déposez dans l'Atelier IA est lu <b>dans votre navigateur</b> et n'est jamais envoyé à Etcho. C'est vous qui copiez la consigne dans ChatGPT, Gemini ou Claude : ces services appliquent leurs propres règles de confidentialité.</li>
+    <li>Le <b>texte des cours</b> que vous déposez dans l'Atelier IA est lu <b>dans votre navigateur</b> et n'est pas envoyé automatiquement à Etcho. C'est vous qui copiez la consigne dans ChatGPT, Gemini ou Claude : ces services appliquent leurs propres règles de confidentialité.</li>
   </ul></div>
 
   <h2>3. Où sont les données, et combien de temps</h2>
   <div class="box"><ul>
     <li><b>Parties en direct</b> : Google Firebase Realtime Database, serveurs en <b>Belgique (Union européenne)</b>. Les données d'une partie sont effacées quand le formateur quitte la partie (menu ☰ → Accueil) ; sinon elles sont remplacées lorsque le code de salle est réutilisé, au plus tard après 12 heures d'inactivité.</li>
-    <li><b>Quiz des formateurs connectés</b> : même base, jusqu'à ce que vous les supprimiez dans « Mes quiz » ou que vous demandiez la suppression de votre compte.</li>
+    <li><b>Quiz des formateurs connectés</b> : même base, jusqu’à suppression des quiz ou demande de suppression du compte.</li>
     <li><b>Statistiques internes</b> : des <b>compteurs anonymes</b> par jour (nombre de parties, de joueurs, d'entraînements, de quiz créés). Aucune donnée personnelle.</li>
     <li><b>Hébergement du site</b> : GitHub Pages. Comme tout hébergeur, GitHub peut conserver des journaux techniques (adresse IP) pour la sécurité.</li>
   </ul></div>
@@ -56,17 +56,21 @@
   <h2>5. Cours en réalité augmentée</h2>
   <div class="box"><p>Le navigateur extrait le cours localement. Tu choisis le texte et le son que tu transmets à un service d’IA. Le partage par QR envoie le titre, les repères, les sous-titres et le fichier audio aux détenteurs du lien par WebRTC. PeerJS et les services STUN aident à mettre les appareils en relation et peuvent traiter des informations réseau comme les adresses IP. L’enregistrement des cours AR conserve le texte, les réglages, la voix et les gestes dans ce navigateur, sans synchronisation Firebase. Toute personne utilisant le même profil du navigateur peut les ouvrir. Supprime-les dans « Je suis formateur » puis « Cours AR ». Une copie .etcho contient aussi le document sous forme de texte. Fermer le partage empêche de nouveaux transferts sans effacer les copies déjà reçues. La caméra sert au placement local du robot.</p></div>
 
-  <h2>6. Vos droits</h2>
+  <h2>6. Bibliothèque publique et modération</h2>
+  <div class="box"><p>Proposer une ressource à la bibliothèque est facultatif et nécessite un compte à l'adresse vérifiée. Le titre, la catégorie, le contenu pédagogique sélectionné et le pseudonyme d'auteur sont transmis pour examen. Les modérateurs autorisés peuvent examiner les propositions, refuser ou retirer un contenu et traiter les signalements. Les visiteurs ne peuvent consulter que les contenus approuvés. Les ressources publiées peuvent être téléchargées ou copiées par les visiteurs.</p>
+  <p>Pour un cours AR, seules les données destinées à la présentation (narration, repères et sous-titres) sélectionnées pour la publication sont transmises, pas le document source privé ni les données de la caméra. Ne publiez aucun nom d'élève, donnée personnelle ou contenu dont vous ne détenez pas les droits.</p></div>
+  <h2>7. Vos droits</h2>
   <div class="box"><p>Vous pouvez demander à consulter, corriger ou supprimer vos données (par exemple la suppression de votre compte formateur et de vos quiz en ligne). Contact : Instagram <a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener"><bdi dir="ltr">@etchomind</bdi></a> · <a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener"><bdi dir="ltr">@yassir_youssfi</bdi></a>.</p>
   <p>Pour les stagiaires mineurs, il revient au formateur ou à l'établissement d'informer les élèves et, si nécessaire, leurs parents.</p></div>
 
   <h2 class="ar">ملخص بالعربية</h2>
   <div class="box ar">
     <p>لا يطلب Etcho Quiz من التلاميذ إلا اسمًا أو لقبًا وشخصية للعب، ويحفظ إجاباتهم أثناء اللعبة فقط. لا بريد ولا رقم هاتف ولا حساب. المعرّف التقني للتلميذ مجهول ويُحذف تلقائيًا بعد 30 يومًا.</p>
-    <p>الحساب اختياري. تعالج Firebase بيانات الدخول، ويُستعمل البريد المؤكد لتحديد حساب المؤسس. تتم مزامنة الاختبارات والنتائج. يبقى التقدم محلياً لكل حساب، وتبقى دروس الواقع المعزز مشتركة على الجهاز.</p>
-    <p>الأستاذ الذي يسجّل الدخول بـ Google تُحفظ اختباراته في Firebase (خوادم في بلجيكا) ولا يراها أحد غيره. نص الدرس يُقرأ داخل المتصفح ولا يُرسل إلينا.</p>
+    <p>الحساب اختياري. تعالج Firebase بيانات الدخول، ويُستعمل البريد المؤكد لتحديد حساب المؤسس. تتم مزامنة الاختبارات والنتائج. يمكن مزامنة XP والسلسلة والمكافآت وتفضيلات الملف الشخصي في مساحة الحساب الخاصة، وتبقى دروس الواقع المعزز الخاصة على الجهاز.</p>
+    <p>الأستاذ الذي يسجّل الدخول بـ Google تُحفظ اختباراته في Firebase (خوادم في بلجيكا) ولا يراها أحد غيره. نص الدرس يُقرأ داخل المتصفح ولا يُرسل إلينا تلقائياً.</p>
     <p lang="ar" dir="rtl">يقرأ المتصفح الدرس محلياً. تختار بنفسك ما ترسله لخدمة الذكاء الاصطناعي. المشاركة عبر الرمز ترسل العنوان وتوقيت الحركات والترجمة والتسجيل لحاملي الرابط عبر WebRTC. تساعد خدمات PeerJS وSTUN على الاتصال وقد تعالج عناوين الشبكة. يُحفظ النص والإعدادات والتسجيل والحركات في هذا المتصفح دون مزامنة Firebase. يمكن لمن يستعمل نفس ملف المتصفح فتحها. احذفها من فضاء الأستاذ ضمن دروس AR. يحتوي ملف التصدير أيضاً على نص الدرس. إغلاق المشاركة يوقف النقل الجديد ولا يحذف النسخ التي وصلت. تُستخدم الكاميرا محلياً لتثبيت الروبوت.</p>
     <p>نستعمل تلقائياً Google Analytics لقياس الزيارات والصفحات المشاهدة. قد تستخدم Google ملفات تعريف الارتباط وتتلقى معلومات عن جهازك ومتصفحك. نحفظ اختيارك في هذا المتصفح. <button type="button" lang="ar" data-ga-reset>تغيير اختياري</button></p>
+    <p>نشر درس في المكتبة العامة اختياري ويتطلب حساباً ببريد مؤكد. يستلم المشرفون الفئة والمحتوى المختار واسم المؤلف المستعار لمراجعته؛ لا يظهر للزوار قبل الموافقة. يمكن الإبلاغ عن المحتوى وإزالته. في درس الواقع المعزز لا يُنشر الملف الأصلي الخاص ولا بيانات الكاميرا، بل التسجيل المختار والتوقيت والترجمة الخاصة بالعرض. لا تنشر معلومات شخصية أو محتوى لا تملك حق نشره.</p>
     <p>لا إشهار ولا بيع للبيانات. للتواصل أو طلب حذف بياناتك: إنستغرام <a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener"><bdi dir="ltr">@etchomind</bdi></a> · <a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener"><bdi dir="ltr">@yassir_youssfi</bdi></a>.</p>
   </div>
 </main>

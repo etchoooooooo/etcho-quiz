@@ -506,7 +506,7 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
      ${AS.editing===i?editHTML(q):`<div class="qc-q">${esc(q.q)}</div><div class="qc-a">${qSummary(q)}</div>${q.ex?`<div class="qc-a">💡 ${esc(q.ex)}</div>`:""}`}
    </div>`).join("")}</div>
    <div class="as-add"><span>➕ Ajouter une question</span>${Object.keys(Q_TPL).map(t=>`<button class="sbtn" data-add="${t}">${esc(TYPELABEL[t])}</button>`).join("")}</div>
-   <div class="as-actions as-bottom"><button class="btn ghost" id="as-solo" ${z.questions.length?"":"disabled"}>▶ Tester en solo</button><button class="btn teal" id="as-save">💾 Enregistrer</button><button class="btn" id="as-host" ${multi&&z.questions.length?"":"disabled"}>🏔️ Lancer une partie</button></div>
+   <div class="as-actions as-bottom"><button class="btn ghost" id="as-solo" ${z.questions.length?"":"disabled"}>▶ Tester en solo</button><button class="btn teal" id="as-save">💾 Enregistrer</button><button class="sbtn" id="as-pub" ${z.questions.length?"":"disabled"}>${dual("Proposer à la bibliothèque","اقترح النشر في المكتبة")}</button><button class="btn" id="as-host" ${multi&&z.questions.length?"":"disabled"}>🏔️ Lancer une partie</button></div>
    ${multi?"":`<div class="as-meta">Le mode multijoueur n'est pas disponible ici (pas de connexion) : le test en solo marche partout.</div>`}`;
   $("#as-dtitle").oninput=e=>{z.title=e.target.value.slice(0,80)||"Quiz IA";AS.saved=false};
   // glisser-déposer pour réordonner (ordinateur) ; les flèches ⬆ ⬇ restent pour le téléphone
@@ -530,6 +530,7 @@ function asDrawPreview(){const box=$("#as-prev");if(!box)return;const z=AS.draft
     const c=box.querySelector(`.qcard[data-i="${AS.editing}"]`);if(c){c.scrollIntoView({behavior:"smooth",block:"center"});const t=c.querySelector('[data-f="q"]');if(t){t.focus();t.select()}}});
   $("#as-save").onclick=()=>{asSaveDraft();Snd.good();toast("Quiz enregistré ✔");asSay("C'est enregistré ! Tu le retrouves dans « Mes quiz ».","happy")};
   $("#as-solo").onclick=()=>{Snd.start();renderProfile("solo",cloneQuiz(z))};
+  $("#as-pub").onclick=()=>{if(typeof publicLibraryPublish==="function")publicLibraryPublish(cloneQuiz(z));else homeLibrary()};
   $("#as-host").onclick=()=>{asSaveDraft();Snd.start();renderHostSetup(z.id)};
 }
 function asSaveDraft(){const z=AS.draft;if(!z)return;reId(z);

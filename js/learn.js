@@ -1,26 +1,60 @@
-const readPlus=(key,initial)=>{try{return JSON.parse(ls.get(Account.key("plus_"+key)))??initial}catch{return initial}};
+const signedProfile=()=>typeof ProfileSync!=="undefined"&&ProfileSync.use();
+const readPlus=(key,initial)=>{
+ if(signedProfile()){
+  if(key==="favorites")return ProfileSync.favorites();
+  if(key.startsWith("regalia_"))return ProfileSync.pref(key,initial)
+ }
+ try{return JSON.parse(ls.get(Account.key("plus_"+key)))??initial}catch{return initial}
+};
+function setProfileAvatar(value){
+ if(signedProfile()){if(!ProfileSync.setAvatar(value)){toast(dual("Impossible de sauvegarder ce choix.","تعذّر حفظ اختيارك."));return false}return true}
+ ls.set(Account.key("m102av"),value);return true
+}
 function storePlus(key,data){
+ if(signedProfile()&&key.startsWith("regalia_")){
+  if(ProfileSync.setPref(key,data))return true;
+  toast(dual("Impossible de sauvegarder ce choix.","تعذّر حفظ اختيارك."));return false
+ }
  try{localStorage.setItem(Account.key("plus_"+key),JSON.stringify(data));return true}
  catch{toast(dual("Stockage plein. Sauvegarde impossible.","مساحة التخزين ممتلئة."));return false}
 }
 const FOUNDER_PROGRESS=999999;
 const profilePlus=()=>{
+ if(signedProfile())return ProfileSync.view();
  const p=readPlus("progress",{xp:0,coins:0,days:0,seen:[],skins:[0],skin:0,wins:[]});
  if(Account.founder&&Account.user){p.xp=Math.max(FOUNDER_PROGRESS,Number(p.xp)||0);p.days=Math.max(FOUNDER_PROGRESS,Number(p.days)||0)}
  return p
 };
 const skins=["#189aa7","#955ae9","#db3977","#dd8722","#2574ea"];
-function earn(st,r){
- if(!r)return "";
+function earn(st,r,profileUid=Account.user?.uid||null){
+ if(!r||profileUid!==(Account.user?.uid||null))return "";
  const p=profilePlus();if(p.seen.includes(st.g))return "";
- const day=new Date(),today=Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000;
- if(today!==p.last){p.days=today===p.last+1?p.days+1:1;if(Account.founder&&Account.user)p.days=Math.max(FOUNDER_PROGRESS,p.days);p.last=today}
  const a=st.quest;
  const win=a&&(a.m===2?!!actor(r.p).place:a.m===5?a.value===2:a.m===7?r.p[20]===a.cup?.champion:a.m>=4?r.i===0&&!actor(r.p).out:won(a));
- if(win&&!p.wins.includes(st.quest.m))p.wins.push(st.quest.m);
  const amount=10+Math.floor(r.p[3]/100)+(win?25:0);
+ if(signedProfile()){
+  // Consistent UTC day for the same account on different devices.
+  if(!ProfileSync.award(st.g,amount,Math.floor(Date.now()/86400000),win?st.quest.m:null))return "";
+  const next=profilePlus();
+  return `<b class="plusReward">+${amount} XP　🔥 ${next.days}　◆ ${next.coins}</b>`
+ }
+ const day=new Date(),today=Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000;
+ if(today!==p.last){p.days=today===p.last+1?p.days+1:1;if(Account.founder&&Account.user)p.days=Math.max(FOUNDER_PROGRESS,p.days);p.last=today}
+ if(win&&!p.wins.includes(st.quest.m))p.wins.push(st.quest.m);
  p.xp+=amount;p.coins+=Math.ceil(amount/5);p.seen=[st.g,...p.seen].slice(0,100);
  return storePlus("progress",p)?`<b class="plusReward">+${amount} XP　🔥 ${p.days}　◆ ${p.coins}</b>`:""
+}
+function profileSyncNote(){
+ if(!signedProfile())return dual("Connecte-toi pour retrouver ta progression sur tes autres appareils.","سجّل الدخول لمزامنة تقدمك بين أجهزتك.");
+ const state=ProfileSync.status(),labels={
+  ready:dual("☁ Synchronisé avec ton compte.","☁ تمّت المزامنة مع حسابك."),
+  offline:dual("Hors ligne : les changements seront envoyés à la reconnexion.","غير متصل: ستُرسل التغييرات عند عودة الإنترنت."),
+  pending:dual("☁ Changements locaux en attente de synchronisation.","☁ تغييرات محلية في انتظار المزامنة."),
+  error:dual("Synchronisation indisponible. Les changements restent sur cet appareil.","المزامنة غير متاحة. التغييرات محفوظة على هذا الجهاز."),
+  storage:dual("Stockage plein : libère de l’espace pour synchroniser.","التخزين ممتلئ: حرّر مساحة للمزامنة."),
+  loading:dual("☁ Chargement de ton compte…","☁ جارٍ تحميل حسابك…")
+ };
+ return labels[state]||labels.loading
 }
 let installEvent;
 addEventListener("beforeinstallprompt",event=>{event.preventDefault();installEvent=event});
@@ -29,7 +63,7 @@ function pagePlus(title,content,back=renderHome){
  bindBar();$("#returnPlus").onclick=back;scrollTo(0,0)
 }
 function showProfilePlus(){
- const p=profilePlus(),av=ls.get(Account.key("m102av"))||"pixel";
+ const p=profilePlus(),av=(signedProfile()?ProfileSync.pref("avatar",ls.get(Account.key("m102av"))):ls.get(Account.key("m102av")))||"pixel";
  const badges=[p.xp&&"🏅 "+dual("Premier quiz","أول اختبار"),p.days>=3&&"🔥 3 "+dual("jours","أيام"),...p.wins.map(m=>"★ "+worlds()[m][0])].filter(Boolean);
  pagePlus(dual("Mon profil","ملفي"),`${Account.founder?founderCollection(AV.includes(av)?av:"pixel"):""}
  <section class="card center">
@@ -42,14 +76,20 @@ function showProfilePlus(){
  <div class="tools">${AV.map(a=>`<button data-avplus="${a}" aria-label="${CHARS[a].n}">${charSVG(a,"idle")}</button>`).join("")}</div>
  <h3>${dual("Couleur du profil et de l’interface","لون الملف والواجهة")}</h3>
  <div class="tools">${skins.map((s,i)=>`<button data-skin="${i}" style="background:${s};color:white">${p.skin===i?"✓":p.skins.includes(i)||Account.founder?"●":"20 ◆"}</button>`).join("")}</div>
- <p class="muted">${dual("Progression et accessoires enregistrés sur cet appareil.","يُحفظ التقدم على هذا الجهاز.")}</p>
+ <p class="muted" role="status">${profileSyncNote()}</p><p class="muted">${dual("Avec un compte : XP, série, accessoires et favoris privés synchronisés. Notes et médias restent sur cet appareil.","عند تسجيل الدخول تتزامن نقاط الخبرة والأيام المتتالية والإضافات والمفضلة الخاصة. الملاحظات والوسائط تبقى على هذا الجهاز.")}</p>
  <button class="btn" id="installer">${dual("Installer Etcho Quiz","ثبّت التطبيق")}</button><p id="installTip"></p></section>`);
  VIEW="collection";bindRegalia();
  $("#accountOpen").onclick=()=>accountScreen();
  if($("#accountJoin"))$("#accountJoin").onclick=()=>accountScreen("join");
- app.querySelectorAll("[data-avplus]").forEach(b=>b.onclick=()=>{ls.set(Account.key("m102av"),b.dataset.avplus);showProfilePlus()});
+ app.querySelectorAll("[data-avplus]").forEach(b=>b.onclick=()=>{if(setProfileAvatar(b.dataset.avplus))showProfilePlus()});
  app.querySelectorAll("[data-skin]").forEach(b=>b.onclick=()=>{
   const i=+b.dataset.skin;
+  if(signedProfile()){
+   const result=ProfileSync.chooseSkin(i);
+   if(result==="poor")return toast(dual("Il faut 20 ◆","تحتاج إلى 20 ◆"));
+   if(result!=="ok")return toast(dual("Impossible de sauvegarder ce choix.","تعذّر حفظ اختيارك."));
+   applySkin();showProfilePlus();return
+  }
   if(!Account.founder&&!p.skins.includes(i)){if(p.coins<20)return toast(dual("Il faut 20 ◆","تحتاج إلى 20 ◆"));p.coins-=20;p.skins.push(i)}
   p.skin=i;storePlus("progress",p);applySkin();showProfilePlus()
  });
@@ -96,7 +136,7 @@ function studyText(text,map){
  }).join("")}</div>`
 }
 function lessonPlus(k,host){
- const list=Quizzes.list(),fav=readPlus("favorites",[]),back=host?()=>renderHostSetup():renderHome;
+ const list=Quizzes.list(),back=host?()=>renderHostSetup():renderHome;
  const study=["map","summary"].includes(k);
  pagePlus(({map:dual("Carte mentale","خريطة ذهنية"),summary:dual("Résumé","ملخص"),exam:dual("Examen","امتحان"),cards:"Flashcards",fav:dual("Mes favoris","المفضلة")})[k],
  `<section class="card inputs">${list.length?`<select id="lessonChoice" aria-label="Quiz">${list.map((z,i)=>`<option value="${i}">${esc(z.title)}</option>`).join("")}</select><button class="sbtn" id="favorite"></button>`:""}
@@ -107,8 +147,12 @@ function lessonPlus(k,host){
  function draw(){
  const z=list[+select?.value];
  if(!z)return;
+ const fav=readPlus("favorites",[]);
  const star=$("#favorite");star.textContent=fav.includes(z.id)?"★ "+dual("Retirer","إزالة"):"☆ "+dual("Ajouter aux favoris","أضف للمفضلة");
- star.onclick=()=>{const i=fav.indexOf(z.id);if(i<0)fav.push(z.id);else fav.splice(i,1);storePlus("favorites",fav);draw()};
+ star.onclick=()=>{const current=readPlus("favorites",[]),i=current.indexOf(z.id);
+ if(signedProfile()){if(!ProfileSync.favorite(z.id,i<0))return toast(dual("Impossible de sauvegarder ce favori.","تعذّر حفظ المفضلة."))}
+ else{if(i<0)current.push(z.id);else current.splice(i,1);if(!storePlus("favorites",current))return}
+ draw()};
  if(k==="fav"){
  out.innerHTML=list.map((l,i)=>fav.includes(l.id)?`<button class="role" data-play="${i}">▶ ${esc(l.title)}</button>`:"").join("")||dual("Sélectionne un quiz et ajoute-le aux favoris.","اختر اختباراً وأضفه للمفضلة.");
  out.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>renderProfile("solo",list[b.dataset.play].id));return}

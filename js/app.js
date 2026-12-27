@@ -13,7 +13,7 @@ function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#men
 /* ================= MENU LATÉRAL ================= */
 // écrans où l'on est en pleine partie : on demande confirmation avant de partir
 const IN_GAME=["pwait","pq","psent","prev","pend","hlobby","hq","hrev","hend"];
-const MENU_ITEMS=[["account","◎","Mon compte"],["home","🏠","Accueil"],["ai","✨","Créer un quiz avec l'IA"],["ar","🤖","Explication en AR"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
+const MENU_ITEMS=[["account","◎","Mon compte"],["home","🏠","Accueil"],["library","📚","Bibliothèque","المكتبة"],["ai","✨","Créer un quiz avec l'IA"],["ar","🤖","Explication en AR"],["solo","🎯","Entraînement solo"],["join","🎒","Rejoindre une partie"],["host","🧑‍🏫","Créer une partie"],["results","📊","Résultats"]];
 function menuEl(){let d=document.getElementById("drawer");if(d)return d;
   d=document.createElement("div");d.id="drawer";d.className="drawer";d.setAttribute("aria-hidden","true");
   d.innerHTML=`<div class="dr-back" data-close></div><nav class="dr-panel" role="dialog" aria-label="Menu">
@@ -30,13 +30,13 @@ function menuEl(){let d=document.getElementById("drawer");if(d)return d;
     if(e.target.closest("[data-fx]")){Snd.fx=!Snd.fx;Snd.save();Snd.tap();drawMenu()}
     if(e.target.closest("[data-music]")){Snd.music=!Snd.music;Snd.save();musicLevel();drawMenu()}
     if(e.target.closest("[data-big]")){setBig(!document.documentElement.hasAttribute("data-big"));drawMenu()}
-    if(e.target.closest("[data-lang]")){setLang(LANG==="ar"?"fr":"ar");drawMenu()}
+    if(e.target.closest("[data-lang]")){setLang(LANG==="ar"?"fr":"ar");if(VIEW==="home"){renderHome();openMenu()}else drawMenu()}
     if(e.target.closest("[data-theme-btn]")){setTheme(THEME==="dark"?"light":"dark");drawMenu()}});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
   return d}
 function drawMenu(){const d=menuEl();
   const multi=["ok","peer","fb"].includes(NET.status);
-  d.querySelector(".dr-list").innerHTML=MENU_ITEMS.map(([k,ic,l])=>`<button class="dr-it ${k==="home"?"main":""}" data-go="${k}" ${k==="join"&&!multi?"disabled":""}><span>${ic}</span>${l}</button>`).join("")+
+  d.querySelector(".dr-list").innerHTML=MENU_ITEMS.map(([k,ic,l,ar])=>`<button class="dr-it ${k==="home"?"main":""}" data-go="${k}" ${k==="join"&&!multi?"disabled":""}><span>${ic}</span>${ar?dual(l,ar):l}</button>`).join("")+
     `<div class="dr-sep"></div><button class="dr-it" data-sound><span>${Snd.on?"🔊":"🔇"}</span>Son : ${Snd.on?"activé":"coupé"}</button>`+
     `<button class="dr-it sub" data-fx><span>🔔</span>Effets sonores : ${Snd.fx?"oui":"non"}</button><button class="dr-it sub" data-music><span>🎵</span>Musique : ${Snd.music?"oui":"non"}</button>`+
     `<label class="dr-vol"><span>🔉 Volume</span><input type="range" min="0" max="100" step="5" value="${Math.round(Snd.vol*100)}" data-vol aria-label="Volume"></label>`+
@@ -57,7 +57,7 @@ function menuGo(k,confirmed){const d=menuEl();
     c.classList.remove("hide");return}
   if(IN_GAME.includes(VIEW))leaveGame();
   closeMenu();
-  ({account:()=>accountScreen(),home:renderHome,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
+  ({account:()=>accountScreen(),home:renderHome,library:homeLibrary,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:renderHostSetup,results:()=>renderResults()})[k]()}
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@etchomind</bdi></a><a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a></footer>`}
 
@@ -93,35 +93,58 @@ const randChar=()=>CHAR_IDS[Math.random()*CHAR_IDS.length|0];
 
 /* ================= HOME ================= */
 function openARStudio(){location.assign("./assets/ar/index.html")}
+function homeLibrary(id){if(typeof openPublicLibrary==="function")return openPublicLibrary(id);toast(dual("La bibliothèque est momentanément indisponible.","المكتبة غير متاحة مؤقتاً."))}
+const HOME_ICONS={
+ teacher:'<path d="M4 6h16v11H4zM8 21h8m-4-4v4M8 10h8m-8 3h5"/>',
+ play:'<path d="M8 5l11 7-11 7z"/>',
+ library:'<path d="M4 5h4v14H4zM10 5h4v14h-4zM17 6l3 1-2 12-3-1z"/>',
+ arrow:'<path d="M9 6l6 6-6 6"/>',
+ code:'<path d="M7 8H4v3m13-3h3v3M7 16H4v-3m13 3h3v-3M9 9h6v6H9z"/>'
+};
+const homeIcon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HOME_ICONS[k]||""}</svg>`;
 function renderHome(){VIEW="home";
+  const oldPin=$("#pin")?.value||"",oldStudy=$(".home-study")?.open||false;
   const net=NET.status;const dis=!(net==="ok"||net==="peer"||net==="fb");
-  const note=net==="pending"?"Connexion au mode multijoueur…":net==="none"?"Le mode multijoueur n'est pas disponible ici (pas de connexion). Le mode entraînement fonctionne partout.":"";
+  const note=net==="pending"?dual("Connexion au mode multijoueur…","جارٍ الاتصال باللعب الجماعي…"):net==="none"?dual("Hors connexion. L'entraînement solo reste disponible.","لا يوجد اتصال. التدريب الفردي متاح."): "";
   const sh=typeof savedHost==="function"&&savedHost(),sp=typeof savedPlayer==="function"&&savedPlayer();
   const resume=(sh&&!sp)?`<div class="card resume-card"><div><b>⏯ Une partie est en cours</b><span>Code ${esc(sh.code)} · ${sh.e.ph==="lobby"?"salle d'attente":sh.e.ph==="end"?"podium":`question ${sh.e.qi+1}/${sh.e.sel.length}`}</span></div><button class="btn" id="rs-host">Reprendre</button><button class="btn ghost" id="rs-drop">Terminer</button></div>`
     :sp?`<div class="card resume-card"><div><b>🎒 Tu étais dans la partie ${esc(sp.code)}</b><span>${esc(sp.n)}</span></div><button class="btn" id="rs-pl">Rejoindre à nouveau</button><button class="btn ghost" id="rs-pdrop">Non merci</button></div>`:"";
   const progress=profilePlus();
-  app.innerHTML=topbar(`<button id="accountTop">${Account.user?Account.label():dual("Connexion","دخول")}</button>`)+`<div class="wrap landing">${resume}
+  app.innerHTML=topbar(`<button id="accountTop">${Account.user?Account.label():dual("Connexion","دخول")}</button>`)+`<main class="wrap landing compact-home">${resume}
    <div class="home">
-   <div class="hero">
-    <button class="hero-char" id="hero-char" aria-label="Changer de personnage"></button>
-    <h1>${dual("Apprendre en <span>jouant.</span>","تعلّم <span>باللعب.</span>")}</h1>
-    <button id="profilePlus">${Account.founder?Account.label():dual("Mon profil","ملفي")} · ${progress.xp} XP　🔥 ${progress.days}</button>
-   </div>
-   <div class="roles">
-    <form id="quick" class="card"><label for="pin">${dual("Rejoindre une partie","انضم للعبة")}</label><div><input id="pin" dir="ltr" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" value="${esc($("#pin")?.value||"")}"><button class="btn" id="r-join" ${dis?"disabled":""}>${dual("Entrer","دخول")}</button></div>${note?`<small class="muted">${esc(note)}</small>`:""}</form>
-    <button class="role" id="r-host"><div class="ic">✎</div><div><b>Je suis formateur</b><span>${dual("Quiz, cours AR, examens et médias","اختبارات ودروس AR وامتحانات ووسائط")}</span></div></button>
-    <button class="role" id="r-solo"><div class="ic">▶</div><div><b>Entraînement solo</b><span>Boss Battle · Escape Room · Bomb Mode</span></div></button>
-    <details class="student"><summary>${dual("Espace stagiaire · Réviser","فضاء المتدرب · المراجعة")}</summary>${toolsBar(false)}</details>
-   </div></div></div>${footerHTML()}`;
+    <section class="hero home-intro" aria-labelledby="home-title">
+      <div class="home-intro-copy">
+       <p class="home-eyebrow">${dual("APPRENDRE · CRÉER · JOUER","تعلّم · أنشئ · العب")}</p>
+       <h1 id="home-title">${dual("Apprendre en <span>jouant.</span>","تعلّم <span>باللعب.</span>")}</h1>
+       <p class="home-tagline">${dual("Quiz interactifs, leçons immersives et défis en classe.","اختبارات تفاعلية ودروس غامرة وتحديات في القسم.")}</p>
+       <button id="profilePlus" aria-label="${dual("Ouvrir mon profil","فتح ملفي")}"><span>${Account.founder?Account.label():dual("Mon profil","ملفي")}</span><span class="home-progress"><bdi>${progress.xp} XP</bdi> <bdi>🔥 ${progress.days}</bdi></span></button>
+      </div>
+      <button class="hero-char" id="hero-char" aria-label="${Account.founder?dual("Mon profil","ملفي"):dual("Changer de personnage","تغيير الشخصية")}"></button>
+    </section>
+    <section class="roles home-actions" aria-label="${dual("Choisir une activité","اختر نشاطاً")}">
+      <div class="home-section-title"><h2>${dual("À toi de jouer","حان دورك")}</h2><span>${dual("Choisis une activité","اختر نشاطاً")}</span></div>
+      <form id="quick" class="card home-join">
+        <div class="home-join-title"><span class="home-tool-icon">${homeIcon("code")}</span><div><label for="pin">${dual("Rejoindre une partie","انضم للعبة")}</label><p>${dual("Entre le code à 4 chiffres du formateur.","أدخل رمز المكوّن المكوّن من 4 أرقام.")}</p></div></div>
+        <div class="home-join-row"><input id="pin" aria-label="${dual("Code à 4 chiffres","الرمز من 4 أرقام")}" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" placeholder="1234" value="${esc(oldPin)}"><button class="btn" id="r-join" ${dis?"disabled":""}>${dual("Entrer","دخول")} <span class="home-arrow">${homeIcon("arrow")}</span></button></div>
+        ${note?`<small class="muted home-network" role="status">${esc(note)}</small>`:""}
+      </form>
+      <div class="home-role-grid">
+       <button class="role home-role" id="r-host"><span class="ic">${homeIcon("teacher")}</span><span class="home-role-copy"><b>${dual("Formateur","المكوّن")}</b><span>${dual("Quiz, AR, examens","اختبارات ودروس AR")}</span></span><span class="home-arrow">${homeIcon("arrow")}</span></button>
+       <button class="role home-role" id="r-solo"><span class="ic">${homeIcon("play")}</span><span class="home-role-copy"><b>${dual("En solo","فردي")}</b><span>${dual("S'entraîner et jouer","تدرّب والعب")}</span></span><span class="home-arrow">${homeIcon("arrow")}</span></button>
+      </div>
+      <button class="role home-library" id="r-library"><span class="ic">${homeIcon("library")}</span><span class="home-role-copy"><b>${dual("Bibliothèque","المكتبة")}</b><span>${dual("Découvre et partage des leçons par catégorie.","اكتشف الدروس وشاركها حسب الفئة.")}</span></span><span class="home-arrow">${homeIcon("arrow")}</span></button>
+      <details class="student home-study" ${oldStudy?"open":""}><summary>${dual("Espace stagiaire · Réviser","فضاء المتدرب · المراجعة")}</summary>${toolsBar(false)}</details>
+    </section>
+   </div></main>${footerHTML()}`;
   bindBar();heroStart();bindTools(false);
-  $(".landing").onpointermove=e=>e.currentTarget.style.setProperty("--lightX",Math.round(e.clientX/innerWidth*100)+"%");
+  if(matchMedia("(pointer:fine) and (prefers-reduced-motion:no-preference)").matches)$(".landing").onpointermove=e=>e.currentTarget.style.setProperty("--lightX",Math.round(e.clientX/innerWidth*100)+"%");
   $("#profilePlus").onclick=showProfilePlus;
   $("#accountTop").onclick=()=>Account.user?showProfilePlus():accountScreen();
-  $("#quick").onsubmit=e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;renderJoin();$("#f-code").value=pin;if(pin)$("#f-name").focus()};
+  $("#quick").onsubmit=e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;if(!/^\d{4}$/.test(pin)){toast(dual("Le code contient 4 chiffres.","الرمز يتكون من 4 أرقام."));$("#pin").focus();return}renderJoin();$("#f-code").value=pin;$("#f-name").focus()};
   $("#pin").oninput=e=>e.target.value=e.target.value.replace(/[^0-9]/g,"");
   const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}
   const rp=$("#rs-pl");if(rp){rp.onclick=()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}const s=savedPlayer();rp.disabled=true;rp.textContent="Connexion…";startPlayer({n:s.n,av:s.av,code:s.code})};$("#rs-pdrop").onclick=()=>{clearPlayer();renderHome()}}
-  $("#r-host").onclick=renderHostSetup;$("#r-solo").onclick=()=>renderProfile("solo");
+  $("#r-host").onclick=()=>renderHostSetup();$("#r-solo").onclick=()=>renderProfile("solo");$("#r-library").onclick=()=>homeLibrary();
 }
 
 /* ================= PROFILE / JOIN ================= */
@@ -145,7 +168,7 @@ function readProfile(needCode){const n=Account.founder?"etcho":clean($("#f-name"
   if(needCode&&!/^\d{4}$/.test(code)){$("#f-err").textContent="Le code contient 4 chiffres.";return null}
   if(!n){$("#f-err").textContent="Écris ton prénom.";return null}
   if(isBadName(n)){$("#f-err").textContent="Ce prénom n'est pas accepté. Choisis-en un autre.";return null}
-  ls.set(Account.key("m102name"),n);ls.set(Account.key("m102av"),av);return {n,av,code}}
+  ls.set(Account.key("m102name"),n);if(typeof setProfileAvatar==="function")setProfileAvatar(av);else ls.set(Account.key("m102av"),av);return {n,av,code}}
 function renderJoin(){renderProfile("join")}
 // pre (solo) : id d'un quiz enregistré, ou brouillon {id,title,questions} venant de l'Atelier IA
 function renderProfile(mode,pre){VIEW="profile";const needCode=mode==="join";
@@ -171,14 +194,14 @@ function renderProfile(mode,pre){VIEW="profile";const needCode=mode==="join";
 new MutationObserver(()=>{document.querySelectorAll(".zbmp:empty").forEach(zoomBmp)}).observe(document.getElementById("app"),{childList:true,subtree:true});
 renderHome();checkProof();
 // liens directs : ?code=1234 (QR code du formateur) et ?quiz=… (quiz partagé)
-(function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz"),hw=q.get("hw");
+(function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz"),hw=q.get("hw"),library=q.get("library"),hostAR=q.get("host")==="ar";
   if(hw)openHw(hw);
   if(code&&/^\d{4}$/.test(code)){renderProfile("join");const c=$("#f-code");if(c)c.value=code;const n=$("#f-name");if(n)n.focus()}
   if(share)importShared(share);
-  if(q.get("host")==="ar"&&!code&&!share&&!hw){renderHostSetup(null,true);history.replaceState(null,"",location.pathname)}
-  if(code||share||hw)history.replaceState(null,"",location.pathname)})();
-
-if(location.hash==="#account"&&!location.search){
-  accountScreen();
-  history.replaceState(null,"",location.pathname)
-}
+  if(hostAR&&!code&&!share&&!hw){renderHostSetup(null,true);history.replaceState(null,"",location.pathname)}
+  if(code||share||hw){history.replaceState(null,"",location.pathname);return}
+  if(hostAR)return;
+  if(library&&/^[-_a-zA-Z0-9]{20}$/.test(library)){homeLibrary(library);return}
+  if(location.hash==="#library"){homeLibrary();return}
+  if(location.hash==="#account"){accountScreen();history.replaceState(null,"",location.pathname+location.search)}
+})();

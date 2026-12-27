@@ -1,7 +1,36 @@
 // Scenes consume only the engine snapshot. Replaying a scene never changes a score.
 const actor=p=>p[21]||{};
 const actorName=p=>displayNamePlate(p[1],actor(p).royal);
-const avatarInScene=(p,mood="idle")=>charSVG(AV.includes(p[2])?p[2]:"pixel",mood);
+const arenaAv=p=>CHARS[AV.includes(p[2])?p[2]:"pixel"];
+// Render fewer SVG nodes for large classrooms and lightweight/mobile clients.
+const avatarInScene=(p,mood="idle",lite=false)=>lite
+ ? `<span class="arenaAvatar" aria-hidden="true" style="--av-color:${arenaAv(p).c};--av-edge:${arenaAv(p).d}">${mood==="sad"?"−":mood==="fire"?"✦":"• •"}</span>`
+ : charSVG(AV.includes(p[2])?p[2]:"pixel",mood);
+function arenaPreferences(){
+ const matches=s=>typeof matchMedia==="function"&&matchMedia(s).matches;
+ const nav=typeof navigator==="undefined"?{}:navigator;
+ return {reduced:matches("(prefers-reduced-motion: reduce)"),narrow:matches("(max-width: 600px)"),weak:!!(nav.connection?.saveData||(nav.deviceMemory&&nav.deviceMemory<=2)||(nav.hardwareConcurrency&&nav.hardwareConcurrency<=2))};
+}
+function arenaPresentation(st,me,small,prefs=arenaPreferences()){
+ const compact=!!(small&&me!=null),crowded=st.pl.length>=16;
+ return {compact,crowded,lite:small||crowded||prefs.reduced||prefs.weak,reduced:prefs.reduced||prefs.weak,narrow:prefs.narrow};
+}
+function arenaStatus(st){
+ const a=st.quest,rows=st.pl,alive=rows.filter(p=>!actor(p).out).length,done=Number(a.done||0);
+ const status=(label,value)=>`<span><small>${label}</small><b>${value}</b></span>`;
+ const stage=status(dual("Manches","الجولات"),done+" / "+Number(a.n||0));
+ const info={
+  1:()=>status(dual("Dégâts cumulés","الضرر المتراكم"),Number(a.value||0)+" / "+Number(a.target||0)),
+  2:()=>status(dual("Joueurs sortis","خرجوا"),rows.filter(p=>actor(p).place).length+" / "+rows.length),
+  3:()=>status(dual("Fusibles restants","الفرص المتبقية"),Number(a.value||0)+" / 3"),
+  4:()=>status(dual("Duel","المواجهة"),rows.length+" / 2"),
+  5:()=>status(dual("Survivants","الناجون"),alive+" / "+rows.length),
+  6:()=>status(dual("En jeu","في الساحة"),alive+" / "+rows.length),
+  7:()=>status(dual("Tour","المرحلة"),a.cup?.champion!=null?"🏆":a.cup?.round===1?dual("Finale","النهائي"):dual("Qualification","التأهل")),
+  8:()=>status(dual("Multiplicateur","مضاعف النقاط"),"×"+Number(a.factor||1))
+ };
+ return `<div class="arenaStatus">${stage}${info[a.m]?.()||""}</div>`;
+}
 const pctArena=n=>Math.min(100,Math.max(0,n));
 const lineup=st=>st.pl.slice().sort((p,q)=>actor(p).join-actor(q).join);
 function volcanicGuardian(){
@@ -27,7 +56,7 @@ function volcanicGuardian(){
  <path class="coreGem" fill="#ff4c15" stroke="#ffbc40" stroke-width="5" d="M0 111 34 128 0 166-34 128Z"/><path fill="white" d="M0 121 16 131 0 151-16 131Z"/>
  </g></g></g>`
 }
-function bossScene(st,me){
+function bossScene(st,me,opts){
  const a=st.quest,team=lineup(st).filter(p=>!p[7]),dead=won(a);
  const columns=Math.max(1,Math.min(team.length,Math.max(8,Math.ceil(Math.sqrt(team.length*5)))));
  const rows=Math.ceil(team.length/columns),size=Math.min(92,705/columns,175/rows);
@@ -43,7 +72,7 @@ function bossScene(st,me){
   const royal=safeRoyal(actor(p).royal);
   const halo=royal?["#ffdd76","#74ffe0","#efafff"][royal[0]]:color;
   squad+=`<g transform="translate(${x} ${y})">${royal?`<circle fill="#170e3670" stroke="${halo}" stroke-dasharray="12 4" stroke-width="4" r="${size*.53}"/><path transform="translate(0 ${-size*.51}) scale(${size/130})" fill="${halo}" stroke="#3b1532" stroke-width="2" d="M-20 2-25-20-10-12 0-28 10-12 25-20 20 2Z"/>`:""}<ellipse cy="${size*.43}" rx="${size*.43}" ry="${size*.1}" fill="#100d24bb" stroke="${halo}" stroke-width="2"/>
-   <g transform="translate(${-size/2} ${-size/2}) scale(${size/130})">${charInner(AV.includes(p[2])?p[2]:"pixel",hit?"fire":"idle")}</g></g>`
+   <g transform="translate(${-size/2} ${-size/2}) scale(${size/130})">${opts.lite&&!royal?`<rect x="21" y="26" width="78" height="84" rx="25" fill="${arenaAv(p).c}" stroke="${arenaAv(p).d}" stroke-width="6"/><path d="M42 57v12m36-12v12 M43 87q17 12 34 0" fill="none" stroke="#111a32" stroke-linecap="round" stroke-width="7"/>`:charInner(AV.includes(p[2])?p[2]:"pixel",hit?"fire":"idle")}</g></g>`
  });
  const life=bossLife(a),prior=Math.max(1,a.target-a.value+(a.strike||0));
  return `<div class="volcano ${shooting&&a.strike?"impacted":""} ${dead?"slain":""}">
@@ -55,7 +84,7 @@ function bossScene(st,me){
  <div class="bossDamage">${a.final?(dead?dual("Gardien vaincu !","هُزم الحارس!"):dual("Le gardien résiste","صمد الحارس")):a.value>=a.target?dual("Bouclier actif jusqu’à la fin","الدرع صامد حتى النهاية"):"−"+Number(a.strike||0)}　·　${dual("Dégâts","الضرر")} ${Number(a.value)}</div>
  </div><div class="dmgList">${team.map(p=>`<span class="${p[0]===me?"mine":""}">${actorName(p)} <b>+${Number(actor(p).hit||0)}</b>　∑ ${Number(actor(p).damage||0)}</span>`).join("")}</div>`
 }
-function escapeScene(st,me){
+function escapeScene(st,me,opts){
  const team=lineup(st),mine=team.find(p=>p[0]===me);
  const watch=mine&&actor(mine).place,view=mine&&!watch?[mine]:team;
  const cols=Math.max(1,Math.ceil(Math.sqrt(view.length)));
@@ -67,7 +96,7 @@ function escapeScene(st,me){
  ${view.map(p=>{
   const r=actor(p),status=r.place?"#"+Number(r.place)+" ✓":!r.online?"○":st.ph==="q"?(p[6]?"✓":"…"):r.loot?"＋":"—";
   return `<article class="chamber ${r.place?"freed":""} ${r.place&&(!r.loot||st.ph!=="rev")?"alreadyOut":""} ${p[0]===me?"mine":""}"><header>${actorName(p)}<b>${status}</b></header>
-  <div class="portal"><i></i></div><div class="prisoner" style="--walk:${(r.keys||0)/st.quest.target*27}%">${avatarInScene(p,r.loot?"happy":"think")}</div>
+  <div class="portal"><i></i></div><div class="prisoner" style="--walk:${(r.keys||0)/st.quest.target*27}%">${avatarInScene(p,r.loot?"happy":"think",opts.lite&&p[0]!==me)}</div>
   ${st.ph==="rev"&&r.loot?`<span class="treasure">${tools[(r.keys-1)%tools.length]}</span>`:""}
   <footer>${Array.from({length:Math.min(5,r.keys||0)},(_,j)=>tools[(r.keys-Math.min(5,r.keys)+j)%tools.length]).join("")} <b>${Number(r.keys||0)}/${Number(st.quest.target)}</b></footer></article>`
  }).join("")}</div>`
@@ -90,21 +119,21 @@ function bombScene(st){
  <div>${[0,1,2].map(i=>`<span class="${i<a.value?"charged":""}"></span>`).join("")}</div></div>
  <strong>${a.value===0?dual("Explosion","انفجار"):a.final?dual("Désamorcée","تم التفكيك"):dual("Fusibles","المصاهر")+" "+a.value+"/3"}</strong></div>`
 }
-function faceoff(st){
+function faceoff(st,me,opts){
  const duel=st.quest.m===4;
  const people=lineup(st).slice(0,2);
  return `<div class="faceoff">${[0,1].map(i=>{
   const p=people[i];if(!p)return '<div>…</div>';
   const r=actor(p);
-  return `<div class="${r.out?"out":""}">${actorName(p)}${avatarInScene(p,p[5]===2?"happy":st.ph==="rev"?"sad":"idle")}<strong>${duel?(r.rounds||0)+"　·　"+p[3]+" pts":"♥".repeat(r.lives)+"♡".repeat(3-r.lives)}</strong></div>`
+  return `<div class="${r.out?"out":""}">${actorName(p)}${avatarInScene(p,p[5]===2?"happy":st.ph==="rev"?"sad":"idle",opts.lite)}<strong>${duel?(r.rounds||0)+"　·　"+p[3]+" pts":"♥".repeat(r.lives)+"♡".repeat(3-r.lives)}</strong></div>`
  }).join(`<b>${duel?"VS":"+"}</b>`)}</div>${duel&&st.quest.final&&st.pl.length?"🏆 "+actorName(st.pl[0]):""}${st.quest.final&&!duel?`<b>${st.quest.value===2?dual("Duo sauvé !","نجوتما معاً!"):dual("Le duo est tombé","لم ينجُ الثنائي")}</b>`:""}`
 }
-function royaleScene(st){
+function royaleScene(st,me,opts){
  const remaining=st.pl.filter(p=>!actor(p).out);
  const result=st.ph==="lobby"?"":remaining.length===1?"🏆 "+actorName(remaining[0]):remaining.length?dual("En jeu","في الساحة")+" · "+remaining.length:dual("Aucun survivant","لم ينجُ أحد");
  return `<strong>${result}</strong><div class="invasion">${lineup(st).map(p=>{
   const out=actor(p).out,beam=out===st.quest.done&&out&&!st.quest.poll&&st.ph==="rev";
-  return `<div class="${beam?"abduct":out?"out":""}">${beam?'<i class="saucer"></i>':""}${avatarInScene(p,out?"sad":"happy")}${actorName(p)}</div>`
+  return `<div class="${beam?"abduct":out?"out":""}">${beam?'<i class="saucer"></i>':""}${avatarInScene(p,out?"sad":"happy",opts.lite&&p[0]!==me)}${actorName(p)}</div>`
  }).join("")}</div>`
 }
 function cupScene(st){
@@ -125,20 +154,34 @@ function wheelScene(st){
  return `<div class="spinner"><div class="dialSpin" style="--turn:${1440-(factor-1)*120}deg"><b>×1</b><b>×2</b><b>×3</b></div></div><b>×${factor} pts</b>`
 }
 function arenaHTML(st,me,small=false){
- const a=st.quest,scene=[null,bossScene,escapeScene,bombScene,faceoff,faceoff,royaleScene,cupScene,wheelScene][a?.m];
- if(!scene||!st.pl)return "";
- return `<section class="arena mode${a.m} ${small?"miniArena":""}">${scene(st,me)}</section>`
+ const a=st.quest;if(!Number.isInteger(a?.m)||!Array.isArray(st.pl))return "";
+ const scene=[null,bossScene,escapeScene,bombScene,faceoff,faceoff,royaleScene,cupScene,wheelScene][a.m];
+ if(!scene)return "";
+ const phase=["lobby","q","rev","end"].includes(st.ph)?st.ph:"lobby";
+ const opts=arenaPresentation(st,me,small);
+ // During questions keep the answer UI primary on the phone.
+ if(opts.compact&&st.ph==="q"&&a.m!==2&&a.m!==3)return `<section class="arena mode${a.m} miniArena arenaCompact" data-phase="q">${arenaStatus(st)}</section>`;
+ return `<section class="arena mode${a.m} ${small?"miniArena":""} ${opts.lite?"arenaLite":""} ${opts.crowded?"arenaCrowded":""} ${opts.reduced?"arenaQuiet":""}" data-phase="${phase}">${arenaStatus(st)}${scene(st,me,opts)}</section>`
 }
+let activeCinemaClose=null;
 function showCinema(el,st,me){
- const box=document.createElement("div");box.className="cinema";box.setAttribute("role","dialog");
- box.innerHTML=`<div><header><b>${worlds()[st.quest.m][0]} · ${st.qi+1}/${st.n}</b><button>${dual("Correction","التصحيح")}　✕</button></header>${arenaHTML(st,me)}</div>`;
- const close=()=>box.remove();
+ const prefs=arenaPreferences();
+ // Keep the correction immediately available when motion is reduced or hardware/network are weak.
+ // Every user may still replay the full scene explicitly.
  const show=()=>{
   if(!el.isConnected)return;
-  $(".cd")?.remove();app.append(box);box.querySelector("button").onclick=close;
-  clearTimeout(box.dismiss);box.dismiss=setTimeout(close,st.quest.final?6000:4400);
-  if(st.quest.m===1&&st.quest.strike)setTimeout(()=>{if(box.isConnected)Snd.good()},1050)
+  activeCinemaClose?.();
+  const previous=document.activeElement;
+  const box=document.createElement("div");box.className=`cinema${prefs.reduced||prefs.weak?" cinemaQuiet":""}`;box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label",dual("Scène de correction","مشهد التصحيح"));
+  box.innerHTML=`<div><header><b>${worlds()[st.quest.m][0]} · ${st.qi+1}/${st.n}</b><button>${dual("Correction","التصحيح")}　✕</button></header>${arenaHTML(st,me)}</div>`;
+  let dismiss,sound;
+  const close=()=>{clearTimeout(dismiss);clearTimeout(sound);box.remove();if(activeCinemaClose===close)activeCinemaClose=null;if(previous?.isConnected)previous.focus?.()};
+  activeCinemaClose=close;
+  box.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();close()}else if(e.key==="Tab"){e.preventDefault();box.querySelector("button")?.focus()}});
+  $(".cd")?.remove();app.append(box);box.querySelector("button").onclick=close;box.querySelector("button").focus();
+  dismiss=setTimeout(close,st.quest.final?6000:4400);
+  if(!prefs.reduced&&!prefs.weak&&st.quest.m===1&&st.quest.strike)sound=setTimeout(()=>{if(box.isConnected)Snd.good()},1050)
  };
  const replay=document.createElement("button");replay.className="sbtn replay";replay.textContent=dual("↻ Revoir la scène","↻ إعادة المشهد");replay.onclick=show;el.append(replay);
- show()
+ if(!prefs.reduced&&!prefs.weak&&!(prefs.narrow&&me!=null))show()
 }

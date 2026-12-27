@@ -13,11 +13,12 @@ const PL_KEY="etcho_player";
 function savedPlayer(){try{const o=JSON.parse(sessionStorage.getItem(PL_KEY)||"null");return o&&Date.now()-o.at<3*3600e3?o:null}catch(e){return null}}
 function clearPlayer(){try{sessionStorage.removeItem(PL_KEY)}catch(e){}}
 async function startPlayer(prof){
+  const profileUid=Account.user?.uid||null;
   const go=$("#go");if(go){go.disabled=true;go.textContent="Connexion…"}
   let conn,why="";try{conn=await openGameRoom(prof.code)}catch(e){conn=null;why=e&&e.type}
   if(!conn||!conn.r){const fe=$("#f-err");if(fe){fe.textContent=joinError(why);go.disabled=false;go.textContent="C'est parti !"}else{clearPlayer();toast(joinError(why),5000);renderHome()}return}
   try{sessionStorage.setItem(PL_KEY,JSON.stringify({code:prof.code,n:prof.n,av:prof.av,at:Date.now()}))}catch(e){}
-  P={mode:"net",prof,code:prof.code,r:conn.r,filter:conn.filter,me:conn.r.peers().find(x=>x.isMe)?.peer||null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
+  P={mode:"net",profileUid,prof,code:prof.code,r:conn.r,filter:conn.filter,me:conn.r.peers().find(x=>x.isMe)?.peer||null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
   P.r.on("st",msg=>{const d=msg.data;if(!d||d.v!==3||d.c!==P.code)return;onPlayerState(d)});
   P.r.onPeers(ch=>{const m=ch.peers.find(p=>p.isMe&&p.sameTab);if(m)P.me=m.peer});
   pushPresence();
@@ -204,7 +205,7 @@ function renderPlayerReveal(st){VIEW="prev";stopSpeak();const q=qOf(st);const r=
 
 function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r=myRow(st);const rank=r?r.i+1:"–";applyHeat(0);
   Snd.win();if(r&&r.i<3)confetti(3500);
-  const reward=earn(st,r);const recap=recapHTML(st);if(P.hw)hwSubmit(st);
+  const reward=earn(st,r,P.profileUid);const recap=recapHTML(st);if(P.hw)hwSubmit(st);
   const best=r?r.p[19]:0;
   app.innerHTML=playerHeader()+`<div class="pwrap">${reward}
    <div class="center" style="flex:0">
@@ -244,7 +245,7 @@ function startSolo(prof,sel,opt={}){
   if(!Array.isArray(sel)||!sel.length){renderProfile("solo");return}
   sel=sel.slice();
   const e=new Engine(sel,1,"solo");e.fixT=QUESTION_TIME;e.quest=mission(e,opt.world);
-  P={mode:"solo",prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1,hw:opt.hw||null};
+  P={mode:"solo",profileUid:Account.user?.uid||null,prof,engine:e,lastKey:"",st:null,me:"me",g:null,ans:{},heard:1,hw:opt.hw||null};
   e.addPlayer("me",prof.n,prof.av,false,royalSettings(),!!Account.founder&&!opt.hw);
   if(opt.world===8)sel=shuffle(sel),e.sel=sel;
   const bots=opt.hw?[]:[["Robot Pixel","pixel",.75],["Robot Trame","tampon",.6],["Robot CMJN","goutte",.5]];

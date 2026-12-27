@@ -106,7 +106,8 @@ function landscape(a,end=false){
 function terrain(el,st,big=false){
  if(!st.quest)return Mountain(el,{big});
  const snapshot=()=>big?st.state(st.players.size):st;
- const paint=()=>{el.innerHTML=arenaHTML(snapshot(),big?null:P.me);};
+ let rendered="";
+ const paint=()=>{const html=arenaHTML(snapshot(),big?null:P.me);if(html!==rendered){el.innerHTML=html;rendered=html}};
  paint();
  if(st.ph==="rev")showCinema(el,snapshot(),big?null:P.me);
  return {update(){if(st.ph==="lobby")paint()},effect(){}}

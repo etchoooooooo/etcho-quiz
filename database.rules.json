@@ -53,7 +53,8 @@
           ".write": "auth != null && $day.matches(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/) && $key.matches(/^[a-z_]{1,20}$/)",
           ".validate": "newData.isNumber() && newData.val() > (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + 500"
         }
-      }
+      },
+      ".read": "(auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) && query.limitToLast !== null && query.limitToLast <= 14"
     },
     "shared": {
       "$sid": {
@@ -107,6 +108,151 @@
           ".write": "auth != null && auth.uid === $uid && root.child(\"hw/\" + $hid).exists() && root.child(\"hw/\" + $hid + \"/end\").val() > now",
           ".validate": "newData.isString() && newData.val().length < 20000"
         }
+      }
+    },
+    "libraryAdmins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false,
+        ".validate": "newData.val() === true"
+      }
+    },
+    "libraryInbox": {
+      ".read": "auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "newData.exists() && ((auth != null && auth.uid === $uid && auth.token.email_verified === true) && ((!data.exists() || (data.child('status').val() !== 'pending' && data.child('submittedAt').val() < now - 15000)) && root.child('librarySettings/submissionsOpen').val() !== false && newData.child('status').val() === 'pending' && newData.child('reason').val() === '' && newData.child('submittedAt').val() <= now + 60000 && newData.child('submittedAt').val() >= now - 60000 || (data.child('status').val() === 'pending' && newData.child('status').val() === 'withdrawn' && newData.child('reason').val() === '' && newData.child('submittedAt').val() === data.child('submittedAt').val() && newData.child('meta/id').val() === data.child('meta/id').val() && newData.child('meta/kind').val() === data.child('meta/kind').val() && newData.child('meta/category').val() === data.child('meta/category').val() && newData.child('meta/title').val() === data.child('meta/title').val() && newData.child('meta/description').val() === data.child('meta/description').val() && newData.child('meta/author').val() === data.child('meta/author').val() && newData.child('meta/count').val() === data.child('meta/count').val() && newData.child('meta/duration').val() === data.child('meta/duration').val())) || ((auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) && data.exists() && newData.child('submittedAt').val() === data.child('submittedAt').val() && newData.child('meta/id').val() === data.child('meta/id').val() && newData.child('meta/kind').val() === data.child('meta/kind').val() && newData.child('meta/category').val() === data.child('meta/category').val() && newData.child('meta/title').val() === data.child('meta/title').val() && newData.child('meta/description').val() === data.child('meta/description').val() && newData.child('meta/author').val() === data.child('meta/author').val() && newData.child('meta/count').val() === data.child('meta/count').val() && newData.child('meta/duration').val() === data.child('meta/duration').val() && ((data.child('status').val() === 'pending' && (newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected')) || (data.child('status').val() === 'approved' && newData.child('status').val() === 'unpublished'))))",
+        ".validate": "newData.hasChildren(['meta','submittedAt','status','reason'])",
+        "meta": {
+          ".validate": "newData.hasChildren(['id','kind','category','title','description','author','count','duration']) && ((newData.child('kind').val() === 'quiz' && newData.child('count').val() <= 100 && newData.child('duration').val() === 0) || (newData.child('kind').val() === 'ar' && newData.child('count').val() <= 600 && newData.child('duration').val() > 0))",
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[-_0-9A-Za-z]{20}$/)"
+          },
+          "kind": {
+            ".validate": "newData.isString() && (newData.val() === 'quiz' || newData.val() === 'ar')"
+          },
+          "category": {
+            ".validate": "newData.isString() && (newData.val() === 'science' || newData.val() === 'math' || newData.val() === 'languages' || newData.val() === 'technology' || newData.val() === 'design' || newData.val() === 'humanities' || newData.val() === 'culture' || newData.val() === 'professional' || newData.val() === 'other')"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 90"
+          },
+          "description": {
+            ".validate": "newData.isString() && newData.val().length <= 400"
+          },
+          "author": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "count": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 600 && newData.val() % 1 === 0"
+          },
+          "duration": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 600"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "submittedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'withdrawn' || newData.val() === 'unpublished')"
+        },
+        "reason": {
+          ".validate": "newData.isString() && newData.val().length <= 400"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "libraryCatalog": {
+      ".read": "auth != null && ((auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) || (query.orderByChild === 'publishedAt' && query.limitToLast !== null && query.limitToLast <= 100))",
+      ".indexOn": [
+        "publishedAt",
+        "category"
+      ],
+      "$id": {
+        ".read": "auth != null",
+        ".write": "(auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) && $id.matches(/^[-_0-9A-Za-z]{20}$/)",
+        ".validate": "newData.hasChildren(['id','kind','category','title','description','author','count','duration','publishedAt']) && ((newData.child('kind').val() === 'quiz' && newData.child('count').val() <= 100 && newData.child('duration').val() === 0) || (newData.child('kind').val() === 'ar' && newData.child('count').val() <= 600 && newData.child('duration').val() > 0))",
+        "id": {
+          ".validate": "newData.isString() && newData.val() === $id"
+        },
+        "kind": {
+          ".validate": "newData.isString() && (newData.val() === 'quiz' || newData.val() === 'ar')"
+        },
+        "category": {
+          ".validate": "newData.isString() && (newData.val() === 'science' || newData.val() === 'math' || newData.val() === 'languages' || newData.val() === 'technology' || newData.val() === 'design' || newData.val() === 'humanities' || newData.val() === 'culture' || newData.val() === 'professional' || newData.val() === 'other')"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 90"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 400"
+        },
+        "author": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "count": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 600 && newData.val() % 1 === 0"
+        },
+        "duration": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 600"
+        },
+        "$other": {
+          ".validate": false
+        },
+        "publishedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        }
+      }
+    },
+    "libraryContent": {
+      "$id": {
+        ".read": "auth != null && ((auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) || root.child('libraryCatalog').child($id).exists())",
+        ".write": "(auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) && $id.matches(/^[-_0-9A-Za-z]{20}$/)",
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 5800000"
+      }
+    },
+    "libraryReports": {
+      ".read": "auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true",
+      "$id": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "$id.matches(/^[-_0-9A-Za-z]{20}$/) && (((auth != null && auth.uid === $uid && auth.token.email_verified === true) && !data.exists() && newData.exists() && root.child('libraryCatalog').child($id).exists()) || ((auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) && !newData.exists()))",
+          ".validate": "newData.hasChildren(['reason','at'])",
+          "reason": {
+            ".validate": "newData.isString() && (newData.val() === 'unsafe' || newData.val() === 'privacy' || newData.val() === 'rights' || newData.val() === 'spam' || newData.val() === 'error' || newData.val() === 'other')"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "libraryPendingContent": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true))",
+        ".write": "((auth != null && auth.uid === $uid && auth.token.email_verified === true) && ((newData.exists() && root.child('librarySettings/submissionsOpen').val() !== false && root.child('libraryInbox').child($uid).child('status').val() !== 'pending') || !newData.exists())) || ((auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true) && !newData.exists())",
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 5800000"
+      }
+    },
+    "librarySettings": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email_verified === true && root.child('libraryAdmins').child(auth.uid).val() === true",
+      "submissionsOpen": {
+        ".validate": "newData.isBoolean()"
+      },
+      "announcement": {
+        ".validate": "newData.isString() && newData.val().length <= 240"
+      },
+      "$other": {
+        ".validate": false
       }
     }
   }
