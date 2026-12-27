@@ -189,7 +189,7 @@ function renderPlayerReveal(st){VIEW="prev";stopSpeak();const q=qOf(st);const r=
   const line=!answered?pick(LINES.none):ok===2?(h>=5?"On est EN FEU !! Le coffre légendaire t'attend 👑":h>prevHeat&&h>=2?`Niveau ${HEAT_NAME[h]} débloqué ! 🔥`:pick(LINES.good)):lost?pick(LINES.lost(lost)):ok===1?pick(LINES.part):pick(LINES.bad);
   const mood=!answered||ok===0?"sad":h>=3?"fire":"happy";
   app.innerHTML=playerHeader()+`<div class="pwrap">
-    <div class="fb ${cls}"><h2>${title}</h2><div class="pts">+${pts} pts${pts>0&&r?.p[21]?.founderBonus?` 👑 ×1.25`:""}${jet?` 🚀×${jet}`:""}</div>${bonus?`<div class="streak">🔥 Série de ${stk} : +${bonus} bonus</div>`:""}<div style="font-weight:800;margin-top:4px" id="rkline">${rankLine(st)}</div></div>
+    <div class="fb ${cls}"><h2>${title}</h2><div class="pts">+${pts} pts${pts>0&&r?.p[21]?.founderBonus?` 👑 Bonus +0.25`:""}${jet?` 🚀×${jet}`:""}</div>${bonus?`<div class="streak">🔥 Série de ${stk} : +${bonus} bonus</div>`:""}<div style="font-weight:800;margin-top:4px" id="rkline">${rankLine(st)}</div></div>
     ${buddy(mood,line,"m",h)}
     ${heatMeter(h)}
     <div id="chest"></div>

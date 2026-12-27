@@ -145,7 +145,7 @@ function founderCollection(av){
  <div class="edition"><span>ETCHO　 /　 001</span><span>✦　${dual("ÉDITION FONDATEUR","نسخة المؤسس")}</span></div>
  <div class="orbit"><div>${charSVG(av,"happy")}</div></div>
  <h2>${Account.label()}</h2><div class="founderTitle">${Account.title()}</div>
- <p>👑 ${dual("Bonus de jeu : ×1,25","مكافأة اللعب: ×1.25")} · ${dual("Entraînement","التدريب")}${FOUNDER_UID_SHA256?dual(" et parties vérifiées"," والمباريات الموثّقة"):""}</p>
+ <p>👑 ${dual("Bonus +0,25 (25 %)","Bonus +0.25 (25%)")} · ${dual("Entraînement","التدريب")}${FOUNDER_UID_SHA256?dual(" et parties vérifiées"," والمباريات الموثّقة"):""}</p>
  ${FOUNDER_UID_SHA256?"":`<button id="founderFingerprint" class="sbtn">${dual("Copier mon identifiant de vérification","نسخ معرّف التحقق الخاص بي")}</button><input id="founderFingerprintValue" aria-label="${dual("Identifiant de vérification","معرّف التحقق")}" dir="ltr" readonly hidden>`}
  <div class="medals">${titles.map((title,i)=>`<button data-regal="title" data-choice="${i}" aria-pressed="${Account.choice("title")===i}"><svg viewBox="0 0 72 84" aria-hidden="true"><path d="M19 43 14 79l22-10 22 10-5-36" fill="currentColor" opacity=".55"/><path d="M36 2 65 18v32L36 67 7 50V18Z" stroke="currentColor" stroke-width="2" fill="#14162a"/><path d="${symbols[i]}" transform="translate(14 12) scale(.78)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${title}</button>`).join("")}</div>
  <h3>${dual("Cadre et emblème","الإطار والرمز")}</h3>${regaliaPicker()}<h3>${dual("Aura","الهالة")}</h3><div class="auras">${auras.map((name,i)=>`<button data-regal="aura" data-choice="${i}" aria-pressed="${Account.choice("aura")===i}">${name}</button>`).join("")}</div>

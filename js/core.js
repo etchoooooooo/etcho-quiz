@@ -202,7 +202,8 @@ class Engine{
         if(p.jet&&pts>0){p.jetUsed=p.jet;pts*=p.jet}p.jet=0}
       const ok=okLevel(qual);const before=p.streak;p.streak=ok===2?p.streak+1:0;p.best=Math.max(p.best,p.streak);
       const h=heatLvl(p.streak);const bonus=ok===2?[0,0,100,150,200,300][h]:0;
-      p.bonus=bonus;p.last=p.out?0:Math.round((pts+bonus)*(this.quest?.factor||1)*(p.founderBonus?1.25:1));p.ok=ok;p.score+=p.last;p.lastQual=qual;p.lostStreak=before>=2&&ok!==2?before:0;
+      const earned=(pts+bonus)*(this.quest?.factor||1),founderExtra=p.founderBonus?earned*.25:0;
+      p.bonus=bonus;p.last=p.out?0:Math.round(earned+founderExtra);p.ok=ok;p.score+=p.last;p.lastQual=qual;p.lostStreak=before>=2&&ok!==2?before:0;
       p.canChest=ok>=1&&!(this.quest?.m>=4&&this.quest.m<=7)?this.seq:0;p.chestTier=ok>=1?tierOf(p.streak):0;p.chestRes=null;
       if(ok===2&&(p.streak===3||p.streak===5||p.streak===8))this.hot.push([p.id,p.streak])}
     if(this.quest)progressMission(this);st.total=eligible;if(q.type==="poll")st.sum=st.n;this.onChange("phase")}
