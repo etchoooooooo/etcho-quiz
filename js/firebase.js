@@ -46,7 +46,7 @@ async function fbHostRoom(code,opts){
   const uid=FB.playUid,base=FB.play.database().ref("rooms/"+code);
   const res=await base.child("host").transaction(cur=>{if(cur&&cur.uid!==uid&&cur.at>Date.now()-ROOM_TTL)return;return {uid,at:Date.now()}});
   if(!res.committed)throw {type:"unavailable-id"};
-  if(!(opts&&opts.resume))await Promise.all([base.child("p").remove(),base.child("st").remove()]).catch(()=>{});
+  if(!(opts&&opts.resume))await Promise.all([base.child("p").remove(),base.child("st").remove(),base.child("img").remove()]).catch(()=>{});
   const pres=new Map(),ph=[],checked=new Set(),owners=new Set();
   const snap=()=>[...pres.entries()].map(([id,p])=>({peer:id,by:null,isMe:false,sameTab:false,kind:"viewer",guest:false,presence:p,founderVerified:owners.has(id),updatedAt:now()}));
   base.child("p").on("value",s=>{const v=s.val()||{};const next=new Map();

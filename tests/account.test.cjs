@@ -2,7 +2,9 @@ const test=require("node:test"),assert=require("node:assert/strict");
 const vm=require("node:vm"),fs=require("node:fs"),{webcrypto,createHash}=require("node:crypto");
 const email="owner@example.test";
 const digest=createHash("sha256").update("etcho-quiz/owner/v1:"+email).digest("hex");
-const source=fs.readFileSync(__dirname+"/../js/account.js","utf8").replace(/const FOUNDER_UID_SHA256="[a-f0-9]*";/,'const FOUNDER_UID_SHA256="";').replace(/[a-f0-9]{64}/,digest);
+const secondEmail="second@example.test";
+const secondDigest=createHash("sha256").update("etcho-quiz/owner/v1:"+secondEmail).digest("hex");
+const source=fs.readFileSync(__dirname+"/../js/account.js","utf8").replace(/const FOUNDER_UID_SHA256="[a-f0-9]*";/,'const FOUNDER_UID_SHA256="";').replace(/const YASSIR_EMAIL_SHA256="[a-f0-9]{64}";/,'const YASSIR_EMAIL_SHA256="'+secondDigest+'";').replace(/key=== "[a-f0-9]{64}"/,'key=== "'+digest+'"');
 function setup(){
  const Cloud={user:null};
  const account=vm.runInNewContext(source+"\nAccount",{crypto:webcrypto,Cloud,TextEncoder,dual:s=>s,clean:s=>s,esc:s=>s});
@@ -13,6 +15,9 @@ test("only the verified owner qualifies, independent of display name",async()=>{
  assert.equal(await account.matches({email,emailVerified:false,displayName:"etcho"}),false);
  assert.equal(await account.matches({email:"other@example.test",emailVerified:true,displayName:"etcho"}),false);
  assert.equal(await account.matches({email:email.toUpperCase(),emailVerified:true}),true);
+ assert.equal(await account.verifiedName({email,emailVerified:true}),"etcho");
+ assert.equal(await account.verifiedName({email:secondEmail,emailVerified:true}),"yassir youssfi");
+ assert.equal(await account.matches({email:secondEmail,emailVerified:false}),false);
  assert.equal(await account.matches(null),false)
 });
 test("profile data stays separated from guests and other accounts",()=>{
@@ -24,7 +29,7 @@ test("profile data stays separated from guests and other accounts",()=>{
  assert.doesNotMatch(account.label(),/verified/);
  Cloud.user={uid:"B"};
  assert.notEqual(account.key("plus_progress"),first);
- account.founder=true;
+ account.founder=true;account.founderName="etcho";
  assert.match(account.label(),/etcho<svg class="verified"/)
 });
 

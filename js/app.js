@@ -64,7 +64,7 @@ function menuToggle(key,ic,label,state,caption=""){return `<button type="button"
 function menuCurrent(){
  if(VIEW==="home")return "home";
  if(VIEW==="studio")return "ai";
- if(VIEW==="course")return "course";
+ if(["course","ci-live","ci-join"].includes(VIEW))return "course";
  if(VIEW==="hsetup"||["hlobby","hq","hrev","hend"].includes(VIEW))return "host";
  if(VIEW==="collection")return "profile";
  if(VIEW==="account")return "account";
@@ -171,6 +171,7 @@ function leaveGame(){try{clearHost();clearPlayer();pauseOverlay(0)}catch(e){}try
 async function menuGo(k,confirmed){const d=menuEl();
  const routes={account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,course:()=>openInteractiveCourse(false),ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
  if(!Object.hasOwn(routes,k))return;
+ if(VIEW==="ci-live"&&CourseClassroom.active){if(CourseClassroom.host&&!confirm(dual("Fermer la classe et quitter ?","إنهاء القسم والخروج؟")))return;CourseClassroom.end(false)}
  if(k==="admin"){const generation=menuDraw;if(!await menuAdminAllowed()||generation!==menuDraw||!d.classList.contains("open")){toast(dual("Administration non autorisée.","صلاحية الإدارة غير متاحة."));return}}
  if(IN_GAME.includes(VIEW)&&!confirmed){const c=d.querySelector(".dr-confirm"),host=VIEW.startsWith("h");menuConfirmFocus=document.activeElement;
   c.innerHTML=`<p><b id="dr-confirm-title">${dual("Quitter la partie ?","مغادرة اللعبة؟")}</b><br><span id="dr-confirm-note">${host?dual("La partie s’arrêtera pour les stagiaires.","ستتوقّف اللعبة بالنسبة للمتدربين."):dual("Tu ne pourras plus répondre aux questions.","لن تتمكّن من متابعة الإجابة.")}</span></p>
@@ -262,7 +263,7 @@ function renderHome(){VIEW="home";
   if(matchMedia("(pointer:fine) and (prefers-reduced-motion:no-preference)").matches)$(".landing").onpointermove=e=>e.currentTarget.style.setProperty("--lightX",Math.round(e.clientX/innerWidth*100)+"%");
   $("#profilePlus").onclick=showProfilePlus;
   $("#accountTop").onclick=()=>Account.user?showProfilePlus():accountScreen();
-  $("#quick").onsubmit=e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;if(!/^\d{4}$/.test(pin)){toast(dual("Le code contient 4 chiffres.","الرمز يتكون من 4 أرقام."));$("#pin").focus();return}renderJoin();$("#f-code").value=pin;$("#f-name").focus()};
+  $("#quick").onsubmit=async e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;if(!/^\d{4}$/.test(pin)){toast(dual("Le code contient 4 chiffres.","الرمز يتكون من 4 أرقام."));$("#pin").focus();return}const form=e.currentTarget,button=$("#r-join");button.disabled=true;const course=await CourseClassroom.inspect(pin);if(!form.isConnected)return;button.disabled=false;if(course){CourseClassroom.joinDialog(pin);return}renderJoin();$("#f-code").value=pin;$("#f-name").focus()};
   $("#pin").oninput=e=>e.target.value=e.target.value.replace(/[^0-9]/g,"");
   const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}
   const rp=$("#rs-pl");if(rp){rp.onclick=()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}const s=savedPlayer();rp.disabled=true;rp.textContent="Connexion…";startPlayer({n:s.n,av:s.av,code:s.code})};$("#rs-pdrop").onclick=()=>{clearPlayer();renderHome()}}
@@ -325,6 +326,7 @@ new MutationObserver(()=>{document.querySelectorAll(".zbmp:empty").forEach(zoomB
 renderHome();checkProof();
 // liens directs : ?code=1234 (QR code du formateur) et ?quiz=… (quiz partagé)
 (function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz"),hw=q.get("hw"),library=q.get("library"),hostAR=q.get("host")==="ar";
+  const courseCode=q.get("course");if(courseCode&&/^\d{4}$/.test(courseCode)){CourseClassroom.joinDialog(courseCode);history.replaceState(null,"",location.pathname);return}
   if(hw)openHw(hw);
   if(code&&/^\d{4}$/.test(code)){renderProfile("join");const c=$("#f-code");if(c)c.value=code;const n=$("#f-name");if(n)n.focus()}
   if(share)importShared(share);

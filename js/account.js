@@ -29,7 +29,7 @@ const Account={
     this.founderName="";this.founder=false;this.avatarFounder=false;this.ready=true;
     if(previous?.uid!==u?.uid){
       if(typeof ProfileSync!=="undefined")ProfileSync.detach();
-      clearTimeout(AS._t);resetStudioAccount();if(typeof resetInteractiveCourse==="function")resetInteractiveCourse();applySkin();
+      clearTimeout(AS._t);resetStudioAccount();if(typeof resetInteractiveCourse==="function")resetInteractiveCourse();if(typeof CourseClassroom!=="undefined"&&CourseClassroom.active)CourseClassroom.end(false);applySkin();
     }
     const name=await this.verifiedName(u).catch(()=>"");
     const founder=!!name;
@@ -43,7 +43,7 @@ const Account={
     else if(VIEW==="studio"&&previous?.uid!==u?.uid)renderStudio();
     else if(VIEW==="account"&&!this.working&&u)showProfilePlus();
     else if(VIEW==="collection")showProfilePlus();
-    else if(VIEW==="course"&&previous?.uid!==u?.uid)renderHome();
+    else if(["course","ci-live"].includes(VIEW)&&previous?.uid!==u?.uid)renderHome();
     else if(previous&&u?.uid!==previous.uid&&!IN_GAME.includes(VIEW))renderHome();
     const nick=$("#f-name");
     if(nick&&this.founder){nick.value=name;nick.readOnly=true;if($("#f-dice"))$("#f-dice").hidden=true;if(typeof refreshAvatarPicker==="function")refreshAvatarPicker()}

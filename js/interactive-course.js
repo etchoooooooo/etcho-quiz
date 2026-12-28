@@ -138,7 +138,7 @@ const IC=(()=>{
   return rows.length?`<div class="ci-saved"><h3>${d("Mes cours sur cet appareil","دروسي على هذا الجهاز")}</h3>${rows.map((row,i)=>`<article><button type="button" class="ci-saved-open" data-ci-open="${i}"><b dir="auto">${s(row.lesson.title)}</b><small>${row.lesson.modules.length} ${d("notions","مفاهيم")} · ${Object.keys(row.answers||{}).length}/${row.lesson.modules.length}</small></button><button type="button" class="sbtn" data-ci-del="${i}" aria-label="${d("Supprimer","حذف")}">×</button></article>`).join("")}</div>`:""
  }
  function step1(){const st=state;
-  return `<section class="card ci-card"><span class="ci-kicker">${d("ÉTAPE 1 · TON DOCUMENT","المرحلة 1 · وثيقة الدرس")}</span><h2>${d("Transforme ton cours","حوّل درسك")}</h2><p class="muted">${d("Choisis le fichier et les pages que tu veux étudier. Aucun document n’est envoyé automatiquement à un service d’IA.","اختر الملف والصفحات التي تريد دراستها. لا تُرسل الوثيقة تلقائياً لأي خدمة ذكاء اصطناعي.")}</p>
+  return `<section class="card ci-card"><span class="ci-kicker">${d("ÉTAPE 1 · TON DOCUMENT","المرحلة 1 · وثيقة الدرس")}</span><h2>${d("Transforme ton cours","حوّل درسك")}</h2><div class="cl-entry-banner"><b>${d("Cours en direct avec ton formateur","درس مباشر مع المكوّن")}</b>${btn("ci-join-live",d("Rejoindre une classe par code","انضم لقسم بالرمز"),"sbtn")}</div><p class="muted">${d("Choisis le fichier et les pages que tu veux étudier. Aucun document n’est envoyé automatiquement à un service d’IA.","اختر الملف والصفحات التي تريد دراستها. لا تُرسل الوثيقة تلقائياً لأي خدمة ذكاء اصطناعي.")}</p>
    <label class="ci-drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h10l6 6v10H4zM14 4v6h6M8 14h8M8 17h8"/></svg><strong>${d("Importer un cours","تحميل درس")}</strong><small>PDF · PPTX · DOCX · TXT · MD</small><input type="file" id="ci-file" accept=".pdf,.pptx,.docx,.txt,.md" aria-label="${d("Importer un cours","تحميل درس")}"></label>
    <p id="ci-file-info" class="ci-meta" dir="auto">${s(st.filename)}</p><div id="ci-pages">${pageNav()}</div>
    <details class="ci-text-details" ${st.pages.length===0?"open":""}><summary>${d("Ou coller le texte du cours","أو ألصق نص الدرس")}</summary><textarea id="ci-text" dir="auto" rows="5" placeholder="${d("Colle le texte à étudier…","ألصق النص الذي تريد دراسته…")}"></textarea>${btn("ci-use-text",d("Utiliser ce texte","استعمل هذا النص"),"sbtn")}</details>
@@ -167,7 +167,7 @@ const IC=(()=>{
   <a class="ci-search" href="https://www.youtube.com/results?search_query=${encodeURIComponent(m.searchQuery+" short 60s")}" target="_blank" rel="noopener noreferrer">${d("Chercher une autre démonstration ↗","ابحث عن فيديو توضيحي آخر ↗")}</a></section>
   <section class="ci-question"><h3>${d("À toi de répondre","دورك للإجابة")}</h3><b dir="auto">${s(m.question.text)}</b>${m.question.choices.map((v,i)=>`<button type="button" data-ci-answer="${i}" class="ci-choice ${a!==undefined?(i===m.question.correct?"right":i===a?"wrong":""):""}" ${a!==undefined?"disabled":""} dir="auto"><span class="ci-letter">${String.fromCharCode(65+i)}</span>${s(v)}</button>`).join("")}${a!==undefined?`<p class="ci-feedback">${a===m.question.correct?d("✓ Bonne réponse !","✓ إجابة صحيحة!"):d("Réponse correcte :","الإجابة الصحيحة:")+" "+s(m.question.choices[m.question.correct])}</p>`:""}</section>
   <div class="ci-actions">${st.index>0?btn("ci-prev-module",d("← Précédent","السابق"),"sbtn"):""}${st.index<l.modules.length-1?btn("ci-next-module",d("Suivant →","التالي"),"btn"):btn("ci-finish",d("Voir le bilan","عرض النتيجة"))}</div>
-  <div class="ci-actions">${btn("ci-save",d("Enregistrer sur cet appareil","حفظ في هذا الجهاز"),"sbtn")}${btn("ci-new",d("Nouveau cours","درس جديد"),"sbtn")}</div></section>`
+  <div class="cl-entry-banner"><b>${d("Anime ce cours en classe","استضف هذا الدرس في القسم")}</b>${btn("ci-host-live",d("Héberger les stagiaires · LIVE","استضافة المتدربين · مباشر"),"btn")}</div><div class="ci-actions">${btn("ci-save",d("Enregistrer sur cet appareil","حفظ في هذا الجهاز"),"sbtn")}${btn("ci-new",d("Nouveau cours","درس جديد"),"sbtn")}</div></section>`
  }
  function result(){const st=state,l=st.lesson,correct=Object.entries(st.answers).filter(([i,v])=>l.modules[+i]?.question.correct===v).length;return `<section class="card ci-card ci-summary"><span class="ci-kicker">${d("BILAN","النتيجة")}</span><h2>${d("Bravo, continue !","أحسنت، واصل!")}</h2><strong>${correct}/${l.modules.length}</strong><p>${Object.keys(st.answers).length}/${l.modules.length} ${d("notions répondues","مفاهيم تمت الإجابة عنها")}</p>${btn("ci-review",d("Revoir le cours","مراجعة الدرس"))}${btn("ci-save",d("Enregistrer sur cet appareil","حفظ في هذا الجهاز"),"sbtn")}${btn("ci-new",d("Nouveau cours","درس جديد"),"sbtn")}</section>`};
  function render(backTo=host){
@@ -218,6 +218,7 @@ const IC=(()=>{
  function wire(){
   const st=state;
   if(st.step===1){
+   on("ci-join-live",()=>CourseClassroom.joinDialog());
    bindRange();
    q("ci-file").onchange=async e=>{const file=e.target.files?.[0];if(!file)return;const g=++loadingGeneration;clearError();q("ci-next").disabled=true;status(d("Lecture du fichier…","جاري قراءة الملف…"));
     try{const pages=await extractPages(file);if(g!==loadingGeneration||!q("ci-root")||state!==st||scope!==key())return;setPages(pages,file.name);status(d("Fichier lu. Choisis les pages.","تمت قراءة الملف. اختر الصفحات."))}
@@ -238,7 +239,7 @@ const IC=(()=>{
    on("ci-copy2",()=>copy("ci-prompt2"));on("ci-import-lesson",()=>{try{st.lesson=M.lesson(q("ci-lesson-json").value,st.keywords);st.index=0;st.answers={};st.savedId=null;advance(4)}catch(e){error(e)}});
    on("ci-previous",()=>advance(2));
   }else if(st.step===4){
-   const m=st.lesson.modules[st.index];on("ci-load-video",()=>loadVideo(m.video));
+   const m=st.lesson.modules[st.index];on("ci-load-video",()=>loadVideo(m.video));on("ci-host-live",()=>CourseClassroom.start(st.lesson,st.index,()=>render(host)));
    document.querySelectorAll("[data-ci-module]").forEach(b=>b.onclick=()=>{st.index=+b.dataset.ciModule;render(host);saveProgress()});
    document.querySelectorAll("[data-ci-answer]").forEach(b=>b.onclick=()=>{if(Object.hasOwn(st.answers,st.index))return;st.answers[st.index]=+b.dataset.ciAnswer;render(host);saveProgress()});
    on("ci-next-module",()=>{st.index++;render(host);saveProgress()});on("ci-prev-module",()=>{st.index--;render(host);saveProgress()});

@@ -15,6 +15,7 @@ function clearPlayer(){try{sessionStorage.removeItem(PL_KEY)}catch(e){}}
 async function startPlayer(prof){
   const profileUid=Account.user?.uid||null;
   const go=$("#go");if(go){go.disabled=true;go.textContent="Connexion…"}
+  if(typeof CourseClassroom!=="undefined"&&await CourseClassroom.inspect(prof.code)){if(!go||go.isConnected)CourseClassroom.joinDialog(prof.code);return}
   let conn,why="";try{conn=await openGameRoom(prof.code)}catch(e){conn=null;why=e&&e.type}
   if(!conn||!conn.r){const fe=$("#f-err");if(fe){fe.textContent=joinError(why);go.disabled=false;go.textContent="C'est parti !"}else{clearPlayer();toast(joinError(why),5000);renderHome()}return}
   // The account may have changed during the asynchronous connection.
