@@ -1,18 +1,22 @@
 // Founder profile and perks; database access remains scoped by Firebase UID.
 // Public fingerprint only: the verified founder can copy it from their profile.
 const FOUNDER_UID_SHA256="5ad4de038ffe919e982ac58656240cfc34f67248ee54ac3f2df7f85b8b161db7";
+const YASSIR_EMAIL_SHA256="25da794b7cd8b490bf32bcba6c75addb90e7d30988532a588555b96d77ab5acc";
 const Account={
+  founderName:"",
   founder:false,avatarFounder:false,ready:false,revision:0,working:false,
   get user(){return Cloud.user},
   key(k){return this.user?"account/"+this.user.uid+"/"+k:k},
-  name(){return this.founder?"etcho":clean(this.user?.displayName)||dual("Mon compte","حسابي")},
+  name(){return this.founder?this.founderName:clean(this.user?.displayName)||dual("Mon compte","حسابي")},
   badge(){return `<svg class="verified" role="img" aria-label="${dual("Compte vérifié","حساب موثّق")}" viewBox="0 0 24 24"><path fill="#198cff" stroke="white" stroke-width="1.2" d="M12 1 15 3 19 3.6 20.4 7 23 10 22 14 21 18 17 20 14 23 10 22 6 21 4 17 1 14 2 10 3 6 7 4Z"/><path d="m7 12 3.3 3.3L17 8.6" stroke="white" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`},
-  label(){if(this.founder&&typeof displayNamePlate==="function")return displayNamePlate("etcho",royalSettings());return `<bdi class="accountLabel">${esc(this.name())}${this.founder?this.badge():""}</bdi>`},
-  async matches(u){
+  label(){if(this.founder&&typeof displayNamePlate==="function")return displayNamePlate(this.name(),royalSettings());return `<bdi class="accountLabel">${esc(this.name())}${this.founder?this.badge():""}</bdi>`},
+  async matches(u){return !!await this.verifiedName(u)},
+  async verifiedName(u){
     if(!u?.emailVerified||!u.email||!crypto.subtle)return false;
     const bytes=new TextEncoder().encode("etcho-quiz/owner/v1:"+u.email.trim().toLowerCase());
     const hash=await crypto.subtle.digest("SHA-256",bytes);
-    return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")==="7aab922343f3140ae123fc2916a8f477c1d9b3b59a16c7f74736c052663ba626"
+    const key=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
+    return key=== "7aab922343f3140ae123fc2916a8f477c1d9b3b59a16c7f74736c052663ba626"?"etcho":key===YASSIR_EMAIL_SHA256?"yassir youssfi":""
   },
   async uidFingerprint(uid){
     if(typeof uid!=="string"||!uid||!crypto.subtle)return "";
@@ -22,17 +26,18 @@ const Account={
   async matchesUid(uid){return !!FOUNDER_UID_SHA256&&await this.uidFingerprint(uid)===FOUNDER_UID_SHA256},
   async changed(u,previous){
     const rev=++this.revision;
-    this.founder=false;this.avatarFounder=false;this.ready=true;
+    this.founderName="";this.founder=false;this.avatarFounder=false;this.ready=true;
     if(previous?.uid!==u?.uid){
       if(typeof ProfileSync!=="undefined")ProfileSync.detach();
       clearTimeout(AS._t);resetStudioAccount();if(typeof resetInteractiveCourse==="function")resetInteractiveCourse();applySkin();
     }
-    const founder=await this.matches(u).catch(()=>false);
-    const avatarFounder=founder&&await this.matchesUid(u.uid).catch(()=>false);
+    const name=await this.verifiedName(u).catch(()=>"");
+    const founder=!!name;
+    const avatarFounder=founder&&(name==="yassir youssfi"||await this.matchesUid(u.uid).catch(()=>false));
     if(rev!==this.revision||this.user!==u)return;
-    this.founder=founder;this.avatarFounder=avatarFounder;
+    this.founderName=name;this.founder=founder;this.avatarFounder=avatarFounder;
     if(typeof ProfileSync!=="undefined")try{ProfileSync.attach(u)}catch(e){console.warn("Profile sync:",e)}
-    if(founder&&u.displayName!=="etcho")u.updateProfile({displayName:"etcho"}).catch(()=>{});
+    if(founder&&u.displayName!==name)u.updateProfile({displayName:name}).catch(()=>{});
     this.paint();
     if(VIEW==="home")renderHome();
     else if(VIEW==="studio"&&previous?.uid!==u?.uid)renderStudio();
@@ -41,7 +46,7 @@ const Account={
     else if(VIEW==="course"&&previous?.uid!==u?.uid)renderHome();
     else if(previous&&u?.uid!==previous.uid&&!IN_GAME.includes(VIEW))renderHome();
     const nick=$("#f-name");
-    if(nick&&this.founder){nick.value="etcho";nick.readOnly=true;if($("#f-dice"))$("#f-dice").hidden=true;if(typeof refreshAvatarPicker==="function")refreshAvatarPicker()}
+    if(nick&&this.founder){nick.value=name;nick.readOnly=true;if($("#f-dice"))$("#f-dice").hidden=true;if(typeof refreshAvatarPicker==="function")refreshAvatarPicker()}
   },
   paint(){
     const root=document.documentElement;
@@ -145,16 +150,16 @@ function founderCollection(av){
  ];
  const titles=[dual("Fondateur","المؤسس"),dual("Architecte des mondes","مهندس العوالم"),dual("Maître du temps","سيّد الزمن")];
  const auras=[dual("Éclipse","الكسوف"),dual("Aurore","الشفق"),dual("Supernova","المستعر")];
- return `<section class="regalia" aria-label="Etcho • 001">
- <div class="edition"><span>ETCHO　 /　 001</span><span>✦　${dual("ÉDITION FONDATEUR","نسخة المؤسس")}</span></div>
+ return `<section class="regalia" aria-label="${esc(Account.name())}">
+ <div class="edition"><span>${Account.name()==="etcho"?"ETCHO　 /　 001":"YASSIR YOUSSFI　 /　 002"}</span><span>✦　${dual("ÉDITION FONDATEUR","نسخة المؤسس")}</span></div>
  <div class="orbit ${Account.avatarFounder&&isRoyalAvatar(av)?"royal-avatar-orbit":""}"><div>${charSVG(av,"happy")}</div></div>
  ${Account.avatarFounder&&isRoyalAvatar(av)?`<div class="royal-avatar-edition">♛ ${esc(avatarName(av))+" · "+dual("Exclusif","حصري")}</div>`:""}
  <h2>${Account.label()}</h2><div class="founderTitle">${Account.title()}</div>
- <p>👑 ${dual("Bonus +0,25 (25 %)","Bonus +0.25 (25%)")} · ${dual("Entraînement","التدريب")}${FOUNDER_UID_SHA256?dual(" et parties vérifiées"," والمباريات الموثّقة"):""}</p>
+ <p>👑 ${dual("Bonus +0,25 (25 %)","Bonus +0.25 (25%)")} · ${dual("Entraînement","التدريب")}${Account.name()==="etcho"&&FOUNDER_UID_SHA256?dual(" et parties vérifiées"," والمباريات الموثّقة"):""}</p>
  <div class="tools"><button class="btn" id="founderAdmin">${dual("Administration","لوحة الإدارة")}</button><button class="sbtn" id="founderAdminUid">${dual("Copier mon UID d’administration","نسخ UID الإدارة الخاص بي")}</button></div>
  <p class="muted">${dual("UID de compte (pas un mot de passe). Les droits administrateur sont vérifiés par le serveur.","معرّف الحساب UID (ليس كلمة السر). صلاحيات الإدارة يتحقق منها الخادم.")}</p>
  <input id="founderAdminUidValue" aria-label="UID" dir="ltr" readonly hidden>
- ${FOUNDER_UID_SHA256?"":`<button id="founderFingerprint" class="sbtn">${dual("Copier mon identifiant de vérification","نسخ معرّف التحقق الخاص بي")}</button><input id="founderFingerprintValue" aria-label="${dual("Identifiant de vérification","معرّف التحقق")}" dir="ltr" readonly hidden>`}
+ ${Account.name()==="etcho"&&FOUNDER_UID_SHA256?"":`<button id="founderFingerprint" class="sbtn">${dual("Copier mon identifiant de vérification","نسخ معرّف التحقق الخاص بي")}</button><input id="founderFingerprintValue" aria-label="${dual("Identifiant de vérification","معرّف التحقق")}" dir="ltr" readonly hidden>`}
  ${royalCollectionPicker(av)}
  <div class="medals">${titles.map((title,i)=>`<button data-regal="title" data-choice="${i}" aria-pressed="${Account.choice("title")===i}"><svg viewBox="0 0 72 84" aria-hidden="true"><path d="M19 43 14 79l22-10 22 10-5-36" fill="currentColor" opacity=".55"/><path d="M36 2 65 18v32L36 67 7 50V18Z" stroke="currentColor" stroke-width="2" fill="#14162a"/><path d="${symbols[i]}" transform="translate(14 12) scale(.78)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>${title}</button>`).join("")}</div>
  <h3>${dual("Cadre et emblème","الإطار والرمز")}</h3>${regaliaPicker()}<h3>${dual("Aura","الهالة")}</h3><div class="auras">${auras.map((name,i)=>`<button data-regal="aura" data-choice="${i}" aria-pressed="${Account.choice("aura")===i}">${name}</button>`).join("")}</div>
@@ -172,7 +177,9 @@ function bindRegalia(){
   openAdminDashboard()
  };
  const uidButton=$("#founderAdminUid");if(uidButton)uidButton.onclick=async()=>{
-  const uid=await verifiedFounder();if(!uid||!uidButton.isConnected)return;
+  const u=Account.user;
+  if(!u?.emailVerified||!Account.founder||!uidButton.isConnected)return;
+  const uid=u.uid;
   try{await navigator.clipboard.writeText(uid);toast(dual("UID copié","تم نسخ UID"))}
   catch{const field=$("#founderAdminUidValue");if(field){field.value=uid;field.hidden=false;field.select()}}
  };

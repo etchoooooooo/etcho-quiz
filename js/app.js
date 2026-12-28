@@ -283,7 +283,7 @@ function refreshAvatarPicker(){
   $("#f-prev").innerHTML=charSVG(av,"happy");$("#f-pn").textContent=avatarName(av);$("#f-pt").textContent=avatarTag(av)
 }
 function profileFields(needCode){
-  const name=Account.founder?"etcho":ls.get(Account.key("m102name"))||clean(Account.user?.displayName);const av=currentProfileAvatar(AV[Math.random()*AV.length|0]);
+  const name=Account.founder?Account.name():ls.get(Account.key("m102name"))||clean(Account.user?.displayName);const av=currentProfileAvatar(AV[Math.random()*AV.length|0]);
   return `${needCode?`<label class="field">Code de la partie<input id="f-code" class="code-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"></label>`:""}
   ${Account.founder?Account.label():""}<label class="field">Ton prénom<span class="namerow"><input id="f-name" ${Account.founder?"readonly":""} maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" ${Account.founder?"hidden":""} title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
   <div class="field">Choisis ton personnage : il grimpera et t'encouragera !
@@ -294,7 +294,7 @@ function bindProfile(){$("#f-av").onclick=e=>{const b=e.target.closest(".av");if
     $("#f-prev").innerHTML=charSVG(a,"happy");$("#f-pn").textContent=avatarName(a);$("#f-pt").textContent=avatarTag(a);$("#f-prev").classList.remove("jump");void $("#f-prev").offsetWidth;$("#f-prev").classList.add("jump")};
   const dz=$("#f-dice");if(dz)dz.onclick=e=>{e.preventDefault();Snd.tap();const n=$("#f-name");n.value=randNick();n.classList.remove("jump");void n.offsetWidth;n.classList.add("jump")};
   const c=$("#f-code");if(c)c.oninput=()=>{c.value=c.value.replace(/\D/g,"").slice(0,4)}}
-function readProfile(needCode){const n=Account.founder?"etcho":clean($("#f-name").value),av=allowedAvatar($("#f-av .on")?.dataset.a||currentProfileAvatar(),!!Account.avatarFounder);const code=needCode?$("#f-code").value:"";
+function readProfile(needCode){const n=Account.founder?Account.name():clean($("#f-name").value),av=allowedAvatar($("#f-av .on")?.dataset.a||currentProfileAvatar(),!!Account.avatarFounder);const code=needCode?$("#f-code").value:"";
   if(needCode&&!/^\d{4}$/.test(code)){$("#f-err").textContent="Le code contient 4 chiffres.";return null}
   if(!n){$("#f-err").textContent="Écris ton prénom.";return null}
   if(isBadName(n)){$("#f-err").textContent="Ce prénom n'est pas accepté. Choisis-en un autre.";return null}

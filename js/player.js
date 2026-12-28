@@ -105,7 +105,7 @@ function onPlayerState(st){
   }}
 // équipe du joueur (mode équipes)
 function myTeam(){const r=P&&P.st&&myRow(P.st);const t=r?r.p[20]:-1;return t>=0&&TEAMS[t]?t:-1}
-function playerHeader(){const t=myTeam();return topbar(`${t>=0?`<span class="chip" style="background:${TEAMS[t].c}">Équipe ${esc(TEAMS[t].n)}</span>`:""}<span class="chip ${Account.founder&&P.prof.n==="etcho"?"founderChip":""}">${avHTML(P.prof.av,24)} ${Account.founder&&P.prof.n==="etcho"?Account.label():esc(P.prof.n)}</span>${P.mode==="net"?`<span class="chip code">${esc(P.code)}</span>`:""}`)}
+function playerHeader(){const t=myTeam();return topbar(`${t>=0?`<span class="chip" style="background:${TEAMS[t].c}">Équipe ${esc(TEAMS[t].n)}</span>`:""}<span class="chip ${Account.founder&&P.prof.n===Account.name()?"founderChip":""}">${avHTML(P.prof.av,24)} ${Account.founder&&P.prof.n===Account.name()?Account.label():esc(P.prof.n)}</span>${P.mode==="net"?`<span class="chip code">${esc(P.code)}</span>`:""}`)}
 // pause demandée par le formateur : voile sur l'écran de l'élève
 function pauseOverlay(on){let o=document.getElementById("pz-ov");if(on&&!o){o=document.createElement("div");o.id="pz-ov";o.className="pause-ov";o.setAttribute("role","status");
     o.innerHTML="<div><b>⏸</b><span>Pause</span><small>Le formateur a mis la partie en pause</small></div>";document.body.appendChild(o)}else if(!on&&o)o.remove()}
@@ -214,7 +214,7 @@ function renderPlayerEnd(st){VIEW="pend";if(P.mode==="net")clearPlayer();const r
    <div class="center" style="flex:0">
      ${buddy(r&&r.i<3?"happy":"idle",st.quest?dual("Fin de la partie !","انتهت اللعبة!"):rank===1?"ON A ATTEINT LE SOMMET !! 🏔️":r&&r.i<3?"Sur le podium, bravo à nous !":"Belle course ! On fera encore mieux la prochaine fois 💪","l",r&&r.i===0?5:0)}
      <h2 style="font-size:36px">${st.quest?"Podium":rank===1?"Tu as atteint le sommet ! 🏔️":"Course terminée !"}</h2>
-     ${Account.founder&&P.prof.n==="etcho"?`<h3>${Account.label()} · ${Account.title()}</h3>`:""}
+     ${Account.founder&&P.prof.n===Account.name()?`<h3>${Account.label()} · ${Account.title()}</h3>`:""}
      <div class="fb ${r&&r.i<3?"good":"part"}" style="width:100%"><h2>${rank}${rank===1?"er":"e"} / ${st.pl.length}</h2><div class="pts">${r?r.p[3]:0} points</div><div class="streak">🔥 Meilleure série : ${best}</div></div>
    </div>
    <div id="pm"></div>${reactBar()}
