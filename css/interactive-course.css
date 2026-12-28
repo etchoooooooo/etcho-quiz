@@ -102,3 +102,20 @@
 .cl-root{width:100%;max-width:1080px}
 #cl-status:empty,#cl-feedback:empty,#cl-media-status:empty{display:none}
 @media(min-width:900px){.wrap:has(.cl-root){max-width:1180px}.cl-root{grid-template-columns:minmax(270px,330px) minmax(0,1fr);align-items:start}.cl-panel{position:sticky;top:72px}.cl-content{min-width:0}.cl-content .ci-player{min-height:260px}.cl-mode-grid{grid-template-columns:1fr}}
+/* Instructor projection: no course text, question list or app navigation. */
+.cl-qr-card{display:grid;gap:7px;justify-items:center;text-align:center;color:var(--muted);font-size:12px;font-weight:800}
+.cl-qr{width:min(100%,176px);aspect-ratio:1;background:#fff;border-radius:12px;display:grid;place-items:center;color:#34343f;overflow:hidden}
+.cl-qr svg{width:100%;height:100%;display:block}
+.cl-stage{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#000;color:#fff;overflow:hidden;width:100%;height:100%;height:100dvh}
+.cl-stage .cl-stage-player{position:absolute;inset:0;border-radius:0;background:#000;min-height:0;display:grid;place-items:center;width:100%;height:100%}
+.cl-stage .cl-stage-top{position:absolute;inset-block-start:max(8px,env(safe-area-inset-top));inset-inline-end:max(8px,env(safe-area-inset-right));display:flex;gap:8px;z-index:4}
+.cl-stage-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#181818a0;color:#fff;border:1px solid #ffffff35;font-size:24px;line-height:1;cursor:pointer}
+.cl-stage-icon[hidden]{display:none}
+.cl-stage .cl-media-video{width:100%;height:100%;max-height:none;object-fit:contain}
+.cl-stage .ci-yt-wrap{width:min(100vw,calc(100dvh * 16 / 9));height:auto;max-height:100%;min-height:0;aspect-ratio:16/9}
+.cl-stage .ci-yt-wrap iframe{width:100%;height:100%}
+.cl-stage .ci-video-cover{background:#000}
+.cl-stage .cl-unlock{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));z-index:3}
+.cl-stage .cl-stage-note{position:absolute;inset-inline:12px;bottom:max(66px,calc(env(safe-area-inset-bottom) + 54px));z-index:2;justify-self:center;width:fit-content;max-width:calc(100% - 24px);margin:0;padding:8px 12px;text-align:center;background:#111b;border-radius:10px;font-size:13px;color:#fff}
+.cl-stage .cl-stage-note:empty{display:none}
+.cl-stage .ci-player-placeholder{max-width:90vw}

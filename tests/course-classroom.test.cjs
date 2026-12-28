@@ -27,3 +27,31 @@ test("lesson envelope validates exact session and existing short-video constrain
  assert.throws(()=>M.envelope(JSON.stringify({kind:M.KIND,version:1,session:sid,lesson:{...lesson,modules:[{...lesson.modules[0],video:{url:"https://youtu.be/ABCDEFGHIJK",duration:61,title:"demo",source:"source"}}]}}),sid,LM),/video/);
  assert.throws(()=>M.envelope("x".repeat(M.MAX+1),sid,LM),/lesson/);
 });
+
+test("continuous playback does not keep seeking or restarting during buffering",()=>{
+ const control=M.transition(M.initial(code,sid,0,now),{type:"playback",playing:true,position:0},now,1);
+ let mem={};
+ const step=(elapsed,time,playing,buffering,ended=false)=>{
+   const out=M.playbackPlan(control,now+elapsed,{duration:30,time,playing,buffering,ended},mem);mem=out.next;return out
+ };
+ assert.equal(step(0,0,false,false).play,true);
+ // Former loop: every 0.5 seconds the player was told to seek again.
+ for(let t=500;t<=6000;t+=500){const out=step(t,0,false,true);assert.equal(out.seek,null);assert.equal(out.play,false)}
+ assert.equal(step(6500,5.9,true,false).seek,null);
+ for(let t=7000;t<25000;t+=500){const out=step(t,t/1000,true,false);assert.equal(out.seek,null);assert.equal(out.play,false);assert.equal(out.pause,false)}
+ assert.equal(step(30000,30,false,false,true).play,false);
+ assert.equal(step(30500,30,false,false,true).seek,null);
+});
+test("new commands apply once, explicit restart works, small drift never seeks",()=>{
+ let control=M.transition(M.initial(code,sid,0,now),{type:"playback",playing:true,position:0},now,1),mem={};
+ const step=(t,time,playing,buffering=false,ended=false)=>{const out=M.playbackPlan(control,t,{duration:20,time,playing,buffering,ended},mem);mem=out.next;return out};
+ assert.equal(step(now+1500,0,false).seek,1.5);
+ assert.equal(step(now+2000,0,false,true).seek,null);
+ assert.equal(step(now+2500,1.8,true).seek,null);
+ control=M.transition(control,{type:"playback",playing:false,position:5},now+5000,1);
+ let out=step(now+5000,4,true);assert.equal(out.pause,true);assert.equal(out.seek,5);
+ out=step(now+5500,4,false,true);assert.equal(out.pause,false);assert.equal(out.seek,null);
+ control=M.transition(control,{type:"playback",playing:true,position:0},now+6000,1);
+ out=step(now+6000,5,false);assert.equal(out.seek,0);assert.equal(out.play,true);
+ assert.equal(step(now+6500,0,false,true).seek,null)
+});

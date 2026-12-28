@@ -27,7 +27,35 @@ const CourseClassroomModel=(()=>{
   const approved=model.terms({version:1,keywords:x.lesson.modules.map(m=>m.keyword)});
   return model.lesson(x.lesson,approved)
  }
- return {KIND,VERSION,TTL,MAX,codeOk,state,initial,transition,position,envelope}
+ // A network snapshot is a command, not a frame-by-frame clock. Repeated
+ // seekTo()/playVideo() calls during buffering restart some embedded players.
+ function playbackPlan(control,now,video,mem={},force=false){
+  const target=position(control,now,video.duration),fresh=force||mem.rev!==control.rev;
+  const next={...mem,rev:control.rev},out={next,seek:null,play:false,pause:false};
+  if(!control.playing){
+   if(fresh||video.playing&&!video.buffering)out.pause=true;
+   if(fresh&&Math.abs(video.time-target)>.35){out.seek=target;next.lastSeek=now}
+   return out
+  }
+  if(target>=video.duration-.08){
+   if(fresh&&video.ended===false&&video.time<video.duration-.3){out.pause=true;out.seek=video.duration;next.lastSeek=now}
+   return out
+  }
+  if(fresh){
+   if(Math.abs(video.time-target)>.7||video.ended){out.seek=target;next.lastSeek=now}
+   if(!video.playing||video.ended){out.play=true;next.lastPlay=now}
+   return out
+  }
+  if(video.ended||video.buffering)return out;
+  if(video.playing){
+   // Only correct a substantial drift while stable, and never near the end.
+   if(Math.abs(video.time-target)>4&&target<video.duration-2&&now-(next.lastSeek??-Infinity)>10000&&now-(next.lastPlay??-Infinity)>6000){out.seek=target;next.lastSeek=now}
+  }else if(now-(next.lastPlay??-Infinity)>5000){
+   out.play=true;next.lastPlay=now
+  }
+  return out
+ }
+ return {KIND,VERSION,TTL,MAX,codeOk,state,initial,transition,position,envelope,playbackPlan}
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=CourseClassroomModel;
 
@@ -40,7 +68,7 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
  const button=(id,text,cls="sbtn")=>`<button type="button" id="${id}" class="${cls}">${text}</button>`;
  const timeout=(p,ms=12000)=>{let t;return Promise.race([p,new Promise((_,rej)=>t=setTimeout(()=>rej(Error("network")),ms))]).finally(()=>clearTimeout(t))};
  function dbReady(){return typeof FB!=="undefined"&&FB.ready&&FB.play&&FB.playUid}
- async function getDb(){for(let i=0;i<30&&!dbReady();i++){if(NET.status==="none"||NET.status==="peer"||NET.status==="ok")break;await new Promise(r=>setTimeout(r,400))}
+ async function getDb(){for(let i=0;i<113&&!dbReady();i++){if(NET.status==="none"||NET.status==="peer"||NET.status==="ok")break;await new Promise(r=>setTimeout(r,400))}
   if(!dbReady())throw Error("network");return FB.play.database()}
  async function clock(db){const n=(await timeout(db.ref(".info/serverTimeOffset").get(),5000).catch(()=>({val:()=>0}))).val();return ()=>Date.now()+(Number.isFinite(n)?n:0)}
  function failMessage(e){return e?.message==="nogame"?d("Aucun cours interactif ouvert avec ce code.","لا يوجد درس تفاعلي مفتوح بهذا الرمز."):e?.message==="lesson"?d("Ce cours est invalide ou trop volumineux.","هذا الدرس غير صالح أو كبير جداً."):d("Connexion à la classe impossible. Vérifie Internet et réessaie.","تعذر الاتصال بالقسم، تحقق من الإنترنت وحاول مجدداً.")}
@@ -106,7 +134,7 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
   let closed=false,everOnline=false,lastRev=-1,onlineRef=db.ref(".info/connected"),stateRef=base.child("st"),ownerRef=base.child("host"),me=base.child("p/"+uid),dc=me.onDisconnect();
   const close=async()=>{if(closed)return;closed=true;stateRef.off("value",change);ownerRef.off("value",ownerChange);onlineRef.off("value",connected);try{await timeout(me.remove(),3000);await dc.cancel()}catch{}};
   const lost=()=>{if(!closed){close().catch(()=>{});onLost()}};
-  const change=snap=>{if(closed)return;const raw=snap.val();if(raw===null){lost();return}const any=M.state(raw,code);if(any&&any.session!==session){lost();return}const v=M.state(raw,code,session,lesson.modules.length);if(!v)return;if(v.rev>=lastRev){lastRev=v.rev;onState(v)}};
+  const change=snap=>{if(closed)return;const raw=snap.val();if(raw===null){lost();return}const any=M.state(raw,code);if(any&&any.session!==session){lost();return}const v=M.state(raw,code,session,lesson.modules.length);if(!v)return;if(v.rev>lastRev){lastRev=v.rev;onState(v)}};
   const ownerChange=snap=>{if(!closed&&snap.val()?.uid!==owner)lost()};
   const connected=snap=>{
    if(closed)return;
@@ -118,12 +146,13 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
   // Listeners are installed after the caller has the lesson and current state.
   return {code,session,now,lesson,initial,close,listen(){stateRef.on("value",change);ownerRef.on("value",ownerChange);onlineRef.on("value",connected)}}
  }
- function joinDialog(code=""){
+ function joinDialog(code="",auto=false){
   end(false);
   pagePlus(d("Rejoindre un cours interactif","انضم لدرس تفاعلي"),`<section class="card ci-card cl-entry"><span class="ci-kicker">COURSE INTERACTIVE · LIVE</span><h2>${d("Code donné par le formateur","الكود الذي يعطيه المكوّن")}</h2><p>${d("Entre les 4 chiffres. Aucun compte n’est nécessaire.","أدخل الرمز من 4 أرقام. لا تحتاج إلى حساب.")}</p><form id="cl-join-form"><label>${d("Code de la classe","رمز القسم")}<input id="cl-code-in" class="code-in" dir="ltr" inputmode="numeric" maxlength="4" autocomplete="off" value="${s(M.codeOk(code)?code:"")}" placeholder="1234" required></label><button type="submit" id="cl-join" class="btn">${d("Rejoindre le cours","انضم للدرس")}</button></form><p id="cl-status" class="ci-meta" role="status"></p></section>`,renderHome);
   VIEW="ci-join";
   q("cl-code-in").oninput=e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,4);
-  q("cl-join-form").onsubmit=e=>{e.preventDefault();join(q("cl-code-in").value)}
+  q("cl-join-form").onsubmit=e=>{e.preventDefault();join(q("cl-code-in").value)};
+  if(auto&&M.codeOk(code))join(code)
  }
  async function join(code){
   if(!M.codeOk(code))return status(d("Le code contient 4 chiffres.","الرمز يتكون من 4 أرقام."));
@@ -148,7 +177,7 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
    Object.assign(session,{api,code:api.code,control:api.control});live=session;render();
   }catch(e){if(gen===joining){if(btn)btn.disabled=false;toast(failMessage(e),4500)}}
  }
- function network(session,ok){if(!active(session))return;session.network=ok;drawHeader();if(!ok)media?.pause();else applyPlayback()}
+ function network(session,ok){if(!active(session))return;const was=session.network;session.network=ok;drawHeader();if(!ok)media?.pause();else if(!was)applyPlayback(true)}
  function lost(session){
   session.closed=true;
   if(live!==session)return;
@@ -167,7 +196,12 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
   if(!old||old.mode!==v.mode||session.index!==session.renderedIndex){stopMedia();render();return}
   drawHeader();applyPlayback();
  }
- function headerHTML(){const x=live,c=x.control;return `<section class="card cl-panel"><div class="cl-top"><span class="cl-live-dot"></span><div><span class="ci-kicker">COURSE INTERACTIVE · LIVE</span><h2 dir="auto">${s(x.lesson.title)}</h2></div></div><div class="cl-room"><div><small>${d("CODE DE LA CLASSE","رمز القسم")}</small><strong dir="ltr">${s(x.code)}</strong></div><div id="cl-count" class="cl-count"></div></div>${x.host?`<div class="cl-permission"><b>${d("Qui contrôle les vidéos ?","من يتحكم في الفيديوهات؟")}</b><div class="cl-mode-grid">${button("cl-teacher",d("🎓 Formateur","🎓 المكوّن"))}${button("cl-free",d("👥 Stagiaires libres","👥 حرية المتدربين"))}</div></div><div class="ci-actions">${button("cl-copy",d("Copier le lien d'invitation","نسخ رابط الانضمام"))}${button("cl-end",d("Fermer la classe","إنهاء القسم"),"sbtn cl-danger")}</div>`:`<div class="ci-actions">${button("cl-end",d("Quitter la classe","غادر القسم"))}</div>`}<p id="cl-mode-note" role="status"></p><p id="cl-status" class="ci-meta" role="status"></p></section>` }
+ function inviteURL(x){const url=new URL(location.href);url.search="";url.hash="";url.searchParams.set("course",x.code);return url.href}
+ async function drawQR(x){const box=q("cl-qr");if(!box)return;try{if(!window.qrcode)await loadScriptOnce(["./assets/ar/vendor/qrcode.js"]);if(!box.isConnected||!active(x))return;const qr=qrcode(0,"M");qr.addData(inviteURL(x));qr.make();box.innerHTML=qr.createSvgTag({cellSize:5,margin:4,scalable:true})}catch{if(box.isConnected)box.textContent=d("QR indisponible. Utilise le code.","تعذر عرض QR، استعمل رمز القسم.")}}
+ function headerHTML(){const x=live,c=x.control;return `<section class="card cl-panel"><div class="cl-top"><span class="cl-live-dot"></span><div><span class="ci-kicker">COURSE INTERACTIVE · LIVE</span><h2 dir="auto">${s(x.lesson.title)}</h2></div></div><div class="cl-room"><div><small>${d("CODE DE LA CLASSE","رمز القسم")}</small><strong dir="ltr">${s(x.code)}</strong></div><div id="cl-count" class="cl-count"></div></div>${x.host?`<div class="cl-permission"><b>${d("Qui contrôle les vidéos ?","من يتحكم في الفيديوهات؟")}</b><div class="cl-mode-grid">${button("cl-teacher",d("🎓 Formateur","🎓 المكوّن"))}${button("cl-free",d("👥 Stagiaires libres","👥 حرية المتدربين"))}</div></div><div class="cl-qr-card"><div id="cl-qr" class="cl-qr" role="img" aria-label="QR Code"></div><small>${d("Scanne pour rejoindre","امسح الرمز للانضمام")}</small></div><div class="ci-actions">${button("cl-copy",d("Copier le lien d'invitation","نسخ رابط الانضمام"))}${button("cl-end",d("Fermer la classe","إنهاء القسم"),"sbtn cl-danger")}</div>`:`<div class="ci-actions">${button("cl-end",d("Quitter la classe","غادر القسم"))}</div>`}<p id="cl-mode-note" role="status"></p><p id="cl-status" class="ci-meta" role="status"></p></section>` }
+ function stageHTML(){const x=live,m=x.lesson.modules[x.index],v=m.video;
+  return `<div id="cl-root" class="cl-stage"><div class="cl-stage-top"><button id="cl-end" class="cl-stage-icon" title="${d("Quitter","خروج")}" aria-label="${d("Quitter la classe","غادر القسم")}">×</button><button id="cl-fullscreen" class="cl-stage-icon" title="${d("Plein écran","ملء الشاشة")}" aria-label="${d("Plein écran","ملء الشاشة")}">⛶</button></div><div id="cl-player" class="ci-player cl-stage-player"><div class="ci-player-placeholder"><span>▶</span>${v?button("cl-load",d("Activer la lecture synchronisée","تفعيل العرض المتزامن"),"btn"):`<p>${d("En attente d’une vidéo du formateur…","في انتظار فيديو المكوّن…")}</p>`}</div></div><bdi id="cl-duration" hidden></bdi><div id="cl-media-status" class="cl-stage-note" role="status"></div><p id="cl-status" class="cl-stage-note" role="status"></p></div>`
+ }
  function contentHTML(){const x=live,l=x.lesson,i=x.index,m=l.modules[i],locked=isLocked(),ans=x.answers[i];
   return `<section class="card ci-card cl-content"><div class="ci-view-top"><span class="ci-kicker">${d("NOTIONS DU COURS","مفاهيم الدرس")}</span><b>${i+1}/${l.modules.length}</b></div><div class="ci-modules">${l.modules.map((a,k)=>`<button type="button" data-cl-index="${k}" aria-pressed="${k===i}" ${locked?"disabled":""} dir="auto">${s(a.keyword)}</button>`).join("")}</div>
    <article class="ci-concept"><h2 dir="auto">${s(m.keyword)}</h2><p dir="auto">${s(m.explanation)}</p><h3>${d("Comment ça fonctionne ?","كيفاش كيخدم؟")}</h3><p dir="auto">${s(m.howItWorks)}</p></article>
@@ -177,13 +211,19 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
  }
  function render(){
   if(!live)return;stopMedia();const x=live;x.renderedIndex=x.index;const scroll=VIEW==="ci-live"?scrollY:0;
-  pagePlus("Course Interactive · Live",`<div id="cl-root" class="ci-root cl-root">${headerHTML()}${contentHTML()}</div>`,()=>{if(!x.host||confirm(d("Fermer la classe et revenir ?","إنهاء القسم والرجوع؟")))end(true)});VIEW="ci-live";scrollTo(0,scroll);
+  if(isLocked()){Music.stop();closeMenu();app.innerHTML=stageHTML()}
+  else pagePlus("Course Interactive · Live",`<div id="cl-root" class="ci-root cl-root">${headerHTML()}${contentHTML()}</div>`,()=>{if(!x.host||confirm(d("Fermer la classe et revenir ?","إنهاء القسم والرجوع؟")))end(true)});
+  VIEW="ci-live";scrollTo(0,isLocked()?0:scroll);
   const root=q("cl-root"),observer=new MutationObserver(()=>{if(!root.isConnected){observer.disconnect();if(!q("cl-root")&&live===x)end(false)}});
   observer.observe(app,{childList:true});drawHeader();
   q("cl-end").onclick=()=>{if(!x.host||confirm(d("Fermer la classe pour tous les stagiaires ?","إنهاء القسم لجميع المتدربين؟")))end(true)};
   if(x.host){
    q("cl-teacher").onclick=()=>changeMode("teacher");q("cl-free").onclick=()=>changeMode("free");
-   q("cl-copy").onclick=async()=>{const url=new URL(location.href);url.search="";url.hash="";url.searchParams.set("course",x.code);try{await navigator.clipboard.writeText(url.href);status(d("Lien copié !","تم نسخ الرابط!"))}catch{status(url.href)}};
+   q("cl-copy").onclick=async()=>{const url=inviteURL(x);try{await navigator.clipboard.writeText(url);status(d("Lien copié !","تم نسخ الرابط!"))}catch{status(url)}};
+   drawQR(x);
+  }else if(q("cl-fullscreen")){
+   const fs=q("cl-fullscreen"),stage=q("cl-root");if(!stage.requestFullscreen)fs.hidden=true;
+   else fs.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await stage.requestFullscreen()}catch{}};
   }
   const select=i=>{if(isLocked()||!Number.isInteger(i)||i<0||i>=x.lesson.modules.length)return;if(x.host){send({type:"index",index:i})}else{x.index=i;render()}};
   document.querySelectorAll("[data-cl-index]").forEach(b=>b.onclick=()=>select(+b.dataset.clIndex));
@@ -197,7 +237,7 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
   if(isLocked()&&x.consent&&x.lesson.modules[x.index].video)loadMedia()
  }
  function drawHeader(){
-  if(!live||!q("cl-mode-note"))return;const x=live,c=x.control;
+  if(!live)return;const x=live,c=x.control;if(isLocked()){status(x.network?"":d("Connexion interrompue. Lecture en pause.","انقطع الاتصال، الفيديو متوقف."));return}if(!q("cl-mode-note"))return;
   q("cl-count").textContent=x.host?x.count+" "+d("stagiaire(s) connecté(s)","متدرب متصل"):d("Classe en direct","قسم مباشر");
   if(x.host){q("cl-teacher")?.setAttribute("aria-pressed",String(c.mode==="teacher"));q("cl-free")?.setAttribute("aria-pressed",String(c.mode==="free"))}
   q("cl-mode-note").textContent=!x.network?d("Connexion interrompue. Lecture en pause.","انقطع الاتصال، الفيديو متوقف."):c.mode==="teacher"?(x.host?d("Tu contrôles la notion et la lecture sur tous les appareils.","أنت تتحكم في المفهوم والتشغيل لدى الجميع."):d("Le formateur contrôle les notions et la vidéo.","المكوّن يتحكم في المفاهيم والفيديو.")):d("Mode libre : chaque stagiaire choisit sa notion et sa vidéo.","الوضع الحر: كل متدرب يختار المفهوم والفيديو.");
@@ -222,18 +262,23 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
  }
  function applyPlayback(force=false){
   const x=live,a=media;if(!a?.verified||!x||!isLocked())return;
-  if(!x.network){a.pause();return}const target=M.position(x.control,x.api.now(),a.duration());
-  if(!x.control.playing||target>=a.duration()-.08){a.pause();if(Math.abs(a.time()-target)>.35)a.seek(target);return}
-  if(force||Math.abs(a.time()-target)>1.2)a.seek(target);
-  if(!a.playing())a.play()
+  if(!x.network){if(a.playing()||a.buffering())a.pause();return}
+  const duration=a.duration();if(!Number.isFinite(duration)||duration<=0||duration>60)return;
+  const plan=M.playbackPlan(x.control,x.api.now(),{duration,time:a.time(),playing:a.playing(),buffering:a.buffering(),ended:a.ended()},a.sync,force);
+  a.sync=plan.next;
+  if(plan.pause)a.pause();
+  if(plan.seek!==null)a.seek(plan.seek);
+  if(plan.play)a.play()
  }
  function loadMedia(){
   stopMedia();const x=live,m=x.lesson.modules[x.index],v=m.video,box=q("cl-player"),note=q("cl-media-status");if(!v||!box||!note)return;
-  let destroyed=false,verified=false,player=null,el=null,probe=false,timer,probeTimer,deadline,blocked=false,lastAttempt=0,hostWantsPlay=false,hostStartPosition=null;
+  let destroyed=false,verified=false,player=null,el=null,probe=false,timer,probeTimer,deadline,blocked=false,lastAttempt=0,hostWantsPlay=false,hostStartPosition=null,mediaWaiting=false,bufferStarted=0;
   const alive=()=>!destroyed&&active(x)&&box.isConnected;
   const duration=()=>el?el.duration:player?.getDuration?.()||0;
   const time=()=>el?el.currentTime:player?.getCurrentTime?.()||0;
   const playing=()=>el?!el.paused&&!el.ended:player?.getPlayerState?.()===1;
+  const buffering=()=>el?mediaWaiting||el.seeking:player?.getPlayerState?.()===3;
+  const atEnd=()=>el?el.ended:player?.getPlayerState?.()===0;
   const verify=n=>Number.isFinite(n)&&n>0&&n<=60;
   const pause=()=>{try{el?el.pause():player?.pauseVideo()}catch{}};
   const seek=n=>{try{if(verified){if(el)el.currentTime=Math.min(duration(),Math.max(0,n));else player?.seekTo(Math.min(duration(),Math.max(0,n)),true)}}catch{}};
@@ -246,17 +291,18 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
    if(isLocked()&&Date.now()-lastAttempt<800)return;lastAttempt=Date.now();
    try{
     if(el){el.play().then(()=>{blocked=false;q("cl-unlock")?.remove()}).catch(()=>{if(isTeacher()){hostWantsPlay=false;say(d("La lecture n’a pas démarré. Réessaie.","لم يبدأ الفيديو. حاول مرة أخرى."))}if(isLocked()){blocked=true;unlock();say(d("Ton navigateur demande un clic pour démarrer.","متصفحك يحتاج ضغطة لتشغيل الفيديو."))}})}
-    else{player?.playVideo();if(isLocked())setTimeout(()=>{if(alive()&&!playing()&&x.control.playing)unlock()},900)}
+    else{player?.playVideo();if(isLocked())setTimeout(()=>{if(alive()&&!playing()&&!buffering()&&x.control.playing){blocked=true;unlock()}},1800)}
    }catch{if(isLocked())unlock()}
   };
   const destroy=()=>{if(destroyed)return;destroyed=true;clearInterval(timer);clearTimeout(probeTimer);clearTimeout(deadline);pause();try{player?.destroy()}catch{}if(el){try{el.removeAttribute("src");el.load()}catch{}}};
-  media={destroy,pause,seek,time,playing,duration,play,get verified(){return verified}};
+  media={destroy,pause,seek,time,playing,buffering,ended:atEnd,duration,play,sync:{},get verified(){return verified}};
   function fail(){if(!alive())return;destroy();box.innerHTML=`<div class="ci-player-placeholder"><p>${d("Vidéo bloquée : indisponible, durée inconnue ou supérieure à 60 s.","تم منع الفيديو: غير متاح، أو مدته غير مؤكدة، أو أطول من دقيقة.")}</p></div>`;note.textContent=d("Lecture impossible.","التشغيل غير متاح.");if(isTeacher()&&x.control.playing)send({type:"playback",playing:false,position:0})}
   function command(action){
    if(!alive()||!verified||isLocked())return;
    if(isTeacher()){
-    const pos=action==="restart"?0:Math.min(60,time());
-    if(action==="restart")seek(0);
+    const restart=action==="restart"||action==="play"&&atEnd();
+    const pos=restart?0:Math.min(60,time());
+    if(restart)seek(0);
     if(action==="pause"){hostWantsPlay=false;hostStartPosition=null;pause();send({type:"playback",playing:false,position:pos});return}
     // Start local playback in the host gesture, broadcast only when actually playing.
     hostWantsPlay=true;hostStartPosition=pos;play();if(playing())hostPlaying();
@@ -264,7 +310,7 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
   }
   function accept(n){
    if(!alive()||verified)return;if(!verify(n))return fail();verified=true;clearTimeout(deadline);clearTimeout(probeTimer);
-   q("cl-duration").textContent=Number(n.toFixed(1))+" s ✓";say(d("Durée réelle vérifiée.","تم التحقق من المدة الحقيقية."));
+   q("cl-duration").textContent=Number(n.toFixed(1))+" s ✓";say(isLocked()?"":d("Durée réelle vérifiée.","تم التحقق من المدة الحقيقية."));
    if(el)el.style.visibility="visible";box.querySelector(".ci-video-cover")?.remove();
    if(!isLocked()){
     box.insertAdjacentHTML("beforeend",`<div class="ci-video-controls">${button("cl-play",d("▶ Lire","▶ تشغيل"))}${button("cl-pause",d("Ⅱ Pause","Ⅱ إيقاف"))}${button("cl-replay",d("↺ Recommencer","↺ إعادة"))}</div>`);
@@ -272,19 +318,27 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
    }else applyPlayback(true)
   }
   const hostPlaying=()=>{if(alive()&&verified&&isTeacher()&&hostWantsPlay&&hostStartPosition!==null){const p=hostStartPosition;hostStartPosition=null;send({type:"playback",playing:true,position:Math.min(60,p)})}};
-  const hostBuffer=()=>{if(alive()&&verified&&isTeacher()&&hostWantsPlay&&x.control.playing){hostStartPosition=Math.min(60,time());send({type:"playback",playing:false,position:hostStartPosition})}};
+  // Buffering is not an instructor pause. Broadcasting transient buffering
+  // made every trainee seek backwards/forwards and caused a reload loop.
+  const hostBuffer=()=>{mediaWaiting=true;if(!bufferStarted)bufferStarted=Date.now()};
+  const onPlaying=()=>{mediaWaiting=false;const delayed=bufferStarted&&Date.now()-bufferStarted>4000;bufferStarted=0;
+   if(isLocked()){blocked=false;q("cl-unlock")?.remove();say("");if(!x.control.playing)pause()}
+   else if(isTeacher()&&hostWantsPlay&&hostStartPosition===null&&delayed&&x.control.playing&&Math.abs(M.position(x.control,x.api.now(),duration())-time())>4){
+    send({type:"playback",playing:true,position:Math.min(60,time())})
+   }else hostPlaying()
+  };
   const ended=()=>{hostWantsPlay=false;hostStartPosition=null;if(alive()&&verified&&isTeacher()&&x.control.playing)send({type:"playback",playing:false,position:Math.min(60,duration())})};
   say(d("Vérification de la durée…","جاري التحقق من المدة…"));deadline=setTimeout(()=>{if(!verified)fail()},18000);
   if(v.kind==="file"){
    box.innerHTML='<video class="cl-media-video" playsinline preload="metadata" tabindex="-1" controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture></video><div class="ci-video-cover"><span class="ci-spinner"></span></div>';
    el=box.querySelector("video");el.style.visibility="hidden";el.src=v.url;el.addEventListener("loadedmetadata",()=>accept(el.duration));el.addEventListener("durationchange",()=>{if(verified&&!verify(el.duration))fail()});
-   el.addEventListener("error",fail);el.addEventListener("ended",ended);el.addEventListener("playing",hostPlaying);el.addEventListener("waiting",hostBuffer);el.addEventListener("play",()=>{if(!verified||!verify(el.duration)||isLocked()&&!x.control.playing){pause();if(!verified)fail()}});
+   el.addEventListener("error",fail);el.addEventListener("ended",ended);el.addEventListener("playing",onPlaying);el.addEventListener("waiting",hostBuffer);el.addEventListener("canplay",()=>{mediaWaiting=false});el.addEventListener("play",()=>{if(!verified||!verify(el.duration)||isLocked()&&!x.control.playing){pause();if(!verified)fail()}});
    timer=setInterval(()=>{if(!alive())return;if(verified&&(!verify(duration())||time()>60))return fail();if(isLocked())applyPlayback()},700);
   }else{
    box.innerHTML='<div class="ci-yt-wrap" aria-hidden="true" inert><div id="cl-yt"></div></div><div class="ci-video-cover"><span class="ci-spinner"></span></div>';
    ytApi().then(YT=>{if(!alive())return;player=new YT.Player("cl-yt",{videoId:v.id,host:"https://www.youtube-nocookie.com",playerVars:{autoplay:0,controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin},events:{
     onReady:e=>{if(!alive())return;try{e.target.cueVideoById(v.id);probeTimer=setTimeout(()=>{if(alive()&&!verified){probe=true;e.target.mute();e.target.playVideo()}},3000)}catch{fail()}},
-    onError:fail,onStateChange:e=>{if(!alive())return;if(e.data===1&&!verified&&!probe){pause();fail()}if(e.data===1&&verified)hostPlaying();if(e.data===3&&verified)hostBuffer();if(e.data===0&&verified){ended();pause()}}
+    onError:fail,onStateChange:e=>{if(!alive())return;if(e.data===1&&!verified&&!probe){pause();fail()}if(e.data===1&&verified)onPlaying();if(e.data===3&&verified)hostBuffer();if(e.data===0&&verified)ended()}
    }});
    timer=setInterval(()=>{if(!alive())return;try{const n=duration(),data=player.getVideoData?.();
     if(n>60||!Number.isFinite(n)||data?.isLive||data?.video_id&&data.video_id!==v.id)return fail();

@@ -326,7 +326,7 @@ new MutationObserver(()=>{document.querySelectorAll(".zbmp:empty").forEach(zoomB
 renderHome();checkProof();
 // liens directs : ?code=1234 (QR code du formateur) et ?quiz=… (quiz partagé)
 (function(){const q=new URLSearchParams(location.search),code=q.get("code"),share=q.get("quiz"),hw=q.get("hw"),library=q.get("library"),hostAR=q.get("host")==="ar";
-  const courseCode=q.get("course");if(courseCode&&/^\d{4}$/.test(courseCode)){CourseClassroom.joinDialog(courseCode);history.replaceState(null,"",location.pathname);return}
+  const courseCode=q.get("course");if(courseCode&&/^\d{4}$/.test(courseCode)){CourseClassroom.joinDialog(courseCode,true);history.replaceState(null,"",location.pathname);return}
   if(hw)openHw(hw);
   if(code&&/^\d{4}$/.test(code)){renderProfile("join");const c=$("#f-code");if(c)c.value=code;const n=$("#f-name");if(n)n.focus()}
   if(share)importShared(share);
