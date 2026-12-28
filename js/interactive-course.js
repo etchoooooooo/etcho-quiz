@@ -263,7 +263,7 @@ const IC=(()=>{
  function loadVideo(video){
   dispose();if(!video)return;
   const box=q("ci-player"),note=q("ci-video-status");if(!box||!note)return;
-  let stopped=false,player=null,timer=null,deadline=null,probeTimer=null,el=null,verified=false,probing=false;
+  let stopped=false,player=null,timer=null,deadline=null,probeTimer=null,el=null,verified=false,probing=false,wantsPlayback=false,finished=false,lastTime=null;
   const active=()=>!stopped&&box.isConnected&&scope===key();
   const stop=()=>{stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(probeTimer);try{player?.pauseVideo();player?.destroy()}catch{}if(el){try{el.pause();el.removeAttribute("src");el.load()}catch{}}};
   cleanup=stop;
@@ -285,10 +285,10 @@ const IC=(()=>{
   box.innerHTML='<div class="ci-yt-wrap" aria-hidden="true" inert><div id="ci-yt"></div></div><div class="ci-video-cover"><span class="ci-spinner"></span></div>';
   ytApi().then(YT=>{
    if(!active())return;
-   const params={autoplay:0,controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin};
+   const params={autoplay:0,loop:0,controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin};
    player=new YT.Player("ci-yt",{videoId:video.id,host:"https://www.youtube-nocookie.com",playerVars:params,events:{
     onReady:e=>{if(!active())return;try{e.target.cueVideoById(video.id);probeTimer=setTimeout(()=>{if(active()&&!verified){try{probing=true;e.target.mute();e.target.playVideo()}catch{reject()}}},3000)}catch{reject()}},
-    onError:reject,onStateChange:e=>{if(!active())return;if(e.data===1&&!verified&&!probing){try{e.target.pauseVideo()}catch{}reject()}if(e.data===0&&verified){try{e.target.stopVideo();e.target.cueVideoById(video.id)}catch{}}}
+    onError:reject,onStateChange:e=>{if(!active())return;if(e.data===1&&!verified&&!probing){try{e.target.pauseVideo()}catch{}reject()}if(e.data===0&&verified){finished=true;wantsPlayback=false}if(e.data===1&&verified&&(!wantsPlayback||finished)){try{e.target.pauseVideo()}catch{}}}
    }});
    timer=setInterval(()=>{
     if(!active())return;
@@ -297,13 +297,17 @@ const IC=(()=>{
      const data=player.getVideoData?.();if(data?.isLive||data?.video_id&&data.video_id!==video.id)return reject();
      if(n<=0)return;
      if(!verified){clearTimeout(probeTimer);if(probing){player.pauseVideo();player.seekTo(0,true);player.unMute();probing=false}accepted(n);box.querySelector(".ci-video-cover").remove();box.insertAdjacentHTML("beforeend",`<div class="ci-video-controls">${btn("ci-yt-play",d("▶ Lire / reprendre","▶ تشغيل / استئناف"),"sbtn")}${btn("ci-yt-pause",d("Ⅱ Pause","Ⅱ إيقاف مؤقت"),"sbtn")}${btn("ci-yt-restart",d("↺ Recommencer","↺ إعادة"),"sbtn")}</div>`);
-      q("ci-yt-play").onclick=()=>{try{if(verify(player.getDuration()))player.playVideo();else reject()}catch{reject()}};
-      q("ci-yt-pause").onclick=()=>{try{player.pauseVideo()}catch{}};
-      q("ci-yt-restart").onclick=()=>{try{if(verify(player.getDuration())){player.seekTo(0,true);player.playVideo()}else reject()}catch{reject()}};
+      const play=restart=>{try{if(!verify(player.getDuration()))return reject();wantsPlayback=true;const reset=restart||finished;finished=false;lastTime=null;if(reset)player.seekTo(0,true);player.playVideo()}catch{reject()}};
+      q("ci-yt-play").onclick=()=>play(false);
+      q("ci-yt-pause").onclick=()=>{wantsPlayback=false;try{player.pauseVideo()}catch{}};
+      q("ci-yt-restart").onclick=()=>play(true);
      }
-     if(player.getCurrentTime()>60)return reject()
+     const t=player.getCurrentTime();if(t>60)return reject();
+     if(verified&&wantsPlayback&&(t>=n-.10||Number.isFinite(lastTime)&&lastTime>=2&&lastTime-t>1.5)){finished=true;wantsPlayback=false;player.pauseVideo()}
+     if(wantsPlayback&&player.getPlayerState?.()===1)lastTime=t;
+     if(finished&&player.getPlayerState?.()===1)player.pauseVideo()
     }catch{}
-   },350)
+   },100)
   }).catch(reject)
  }
  return {open:render,reset,extractPages}

@@ -119,3 +119,28 @@
 .cl-stage .cl-stage-note{position:absolute;inset-inline:12px;bottom:max(66px,calc(env(safe-area-inset-bottom) + 54px));z-index:2;justify-self:center;width:fit-content;max-width:calc(100% - 24px);margin:0;padding:8px 12px;text-align:center;background:#111b;border-radius:10px;font-size:13px;color:#fff}
 .cl-stage .cl-stage-note:empty{display:none}
 .cl-stage .ci-player-placeholder{max-width:90vw}
+/* Formateur · presentation mode keeps the very same media element mounted. */
+.cl-view-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.cl-view-tools>b{font-variant-numeric:tabular-nums;color:var(--muted)}
+#cl-focus{min-height:38px;white-space:normal}
+#app:fullscreen{background:#101021;overflow:hidden}
+.cl-root.cl-presentation{position:fixed;inset:0;z-index:550;width:100%;height:100%;height:100dvh;max-width:none;display:block;padding:clamp(6px,1.4vw,18px);background:#101021;color:#fff;overflow:hidden}
+.cl-presentation .cl-panel,.cl-presentation .ci-concept,.cl-presentation .ci-question,.cl-presentation .cl-content>.ci-actions{display:none!important}
+.cl-presentation .cl-content{height:100%;width:100%;max-width:none;min-width:0;min-height:0;margin:0;padding:clamp(8px,1vw,14px);display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,23%);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head head" "video words";align-items:stretch;gap:clamp(6px,1vw,12px);background:#19182b;border:1px solid #ffffff20;border-radius:16px;box-shadow:none;color:#fff;overflow:hidden}
+.cl-presentation .ci-view-top{grid-area:head;color:#fff;min-width:0}
+.cl-presentation .ci-kicker,.cl-presentation .cl-view-tools>b{color:#c9bcff}
+.cl-presentation .cl-view-tools{min-width:0}
+.cl-presentation #cl-focus{color:white;background:#41305c;border-color:#7158a3;min-height:40px}
+.cl-presentation .ci-modules{grid-area:words;display:flex;flex-direction:column;flex-wrap:nowrap;max-height:none;min-height:0;overflow-y:auto;overflow-x:hidden;align-items:stretch;gap:8px;background:#111021;border-radius:12px;padding:8px}
+.cl-presentation .ci-modules button{flex:none;width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere;border-radius:10px;padding:12px 9px;background:#242239;color:white;border:1px solid #ffffff26}
+.cl-presentation .ci-modules button[aria-pressed=true]{background:#8256e9;border-color:#aa91ff}
+.cl-presentation .ci-video{grid-area:video;display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;padding:0;gap:5px;background:transparent;border:0;overflow:hidden;border-radius:12px}
+.cl-presentation .ci-video-title,.cl-presentation .ci-video>p:not(.ci-no-video){display:none}
+.cl-presentation .ci-player{min-height:0;height:100%;width:100%;grid-template-rows:minmax(0,1fr) auto;align-items:center;align-content:stretch;background:#000;border-radius:12px}
+.cl-presentation .ci-player>.ci-player-placeholder{grid-row:1}
+.cl-presentation .ci-player video{height:100%;max-height:none;width:100%;min-height:0;object-fit:contain}
+.cl-presentation .ci-yt-wrap{height:100%;min-height:0;max-height:100%;aspect-ratio:auto;width:100%}
+.cl-presentation .ci-yt-wrap iframe{height:100%;width:100%}
+.cl-presentation .ci-video-controls{grid-row:2;background:#141326}
+.cl-presentation .ci-meta{color:#c2c1cf}
+@media(max-width:600px){.cl-presentation .cl-content{grid-template-columns:minmax(0,1fr) minmax(98px,30%);padding:6px;gap:5px}.cl-presentation .ci-modules{padding:5px}.cl-presentation .ci-modules button{font-size:12px;padding:10px 6px}.cl-presentation .ci-view-top{flex-wrap:wrap}.cl-presentation .ci-video-controls .sbtn{font-size:11px;flex:1 1 48px;padding:5px}.cl-presentation .ci-video-controls{padding:4px}.cl-presentation .cl-view-tools{gap:4px}}

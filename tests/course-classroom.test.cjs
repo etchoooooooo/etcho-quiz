@@ -55,3 +55,33 @@ test("new commands apply once, explicit restart works, small drift never seeks",
  out=step(now+6000,5,false);assert.equal(out.seek,0);assert.equal(out.play,true);
  assert.equal(step(now+6500,0,false,true).seek,null)
 });
+
+test("ended clip never autoplays on repeated snapshots, pause-at-end never seeks to duration",()=>{
+ let control=M.transition(M.initial(code,sid,0,now),{type:"playback",playing:true,position:0},now,1),mem={};
+ const step=(t,time,playing,buffering=false,ended=false,force=false)=>{const out=M.playbackPlan(control,t,{duration:30,time,playing,buffering,ended},mem,force);mem=out.next;return out};
+ assert.equal(step(now,0,false).play,true);
+ // A player that reports paused/cued instead of ended must never get retried.
+ for(let t=5000;t<30000;t+=500){let out=step(now+t,0,false,false);assert.equal(out.play,false);assert.equal(out.seek,null)}
+ assert.equal(step(now+30000,30,false,false,true).play,false);
+ assert.equal(step(now+30500,0,false,false,false,true).play,false);
+ control=M.transition(control,{type:"playback",playing:false,position:30},now+31000,1);
+ const stop=step(now+31000,0,false);assert.equal(stop.finish,true);assert.equal(stop.seek,null);assert.equal(stop.pause,true);
+ control=M.transition(control,{type:"playback",playing:true,position:0},now+32000,1);
+ const replay=step(now+32000,0,false);assert.equal(replay.play,true);assert.equal(replay.next.finished,false)
+});
+test("no correction seeks during steady playback, even with large drift; detect provider rewind",()=>{
+ const control=M.transition(M.initial(code,sid,0,now),{type:"playback",playing:true,position:0},now,1);
+ let out=M.playbackPlan(control,now,{duration:60,time:0,playing:false,buffering:false,ended:false});
+ out=M.playbackPlan(control,now+25000,{duration:60,time:2,playing:true,buffering:false,ended:false},out.next);
+ assert.equal(out.seek,null);assert.equal(out.play,false);
+ assert.equal(M.unexpectedRewind(9.8,0.1),true);assert.equal(M.unexpectedRewind(null,0.1),false);assert.equal(M.unexpectedRewind(9.8,9.4),false);
+});
+
+test("natural host end lets an already-playing trainee finish delayed final frames without triggering play",()=>{
+ const playing=M.transition(M.initial(code,sid,0,now),{type:"playback",playing:true,position:0},now,1);
+ const stop=M.transition(playing,{type:"playback",playing:false,position:10},now+10000,1);
+ let plan=M.playbackPlan(stop,now+10000,{duration:10,time:8.5,playing:true,buffering:false,ended:false},{rev:playing.rev});
+ assert.equal(plan.next.tail,true);assert.equal(plan.pause,false);assert.equal(plan.play,false);assert.equal(plan.seek,null);
+ plan=M.playbackPlan(stop,now+11500,{duration:10,time:10,playing:false,buffering:false,ended:true},plan.next);
+ assert.equal(plan.next.finished,true);assert.equal(plan.next.tail,false);assert.equal(plan.play,false);
+});
