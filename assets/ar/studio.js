@@ -5,7 +5,59 @@
  let ar=params.get('ui')==='ar',step=1,recording=null,generation=0,room=null,view=null,revision=0;
  if(!params.has('ui'))try{ar=localStorage.getItem('etcho_lang')==='ar'}catch{}
  const t=(fr,arabic)=>ar?arabic:fr;
- let finder;
+ let finder,disconnect,refreshLive;
+ function hostControls(a){
+  a.pause();a.currentTime=0;
+  const box=document.createElement('div');
+  box.className='as-actions';
+  const toggle=document.createElement('button'),reset=document.createElement('button'),time=document.createElement('b');
+  toggle.className='btn teal';reset.className='btn ghost';time.dir='ltr';
+  box.append(toggle,reset,time);
+  const position=()=>($('board').open?$('board').querySelector('.castHead'):$('shared')).after(box);
+  position();$('board').addEventListener('close',position);
+  const stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const update=()=>{
+   toggle.textContent=a.paused?(a.currentTime&&!a.ended?t('▶ Reprendre','▶ متابعة'):t('▶ Démarrer','▶ تشغيل')):t('Ⅱ Pause','Ⅱ إيقاف مؤقت');
+   reset.textContent=t('↺ Retour au début','↺ الرجوع للبداية');
+   time.textContent=stamp(a.currentTime)+' / '+stamp(a.duration)
+  };
+  toggle.onclick=()=>a.paused?a.play().catch(()=>say(t('Réessaie la lecture.','أعد محاولة التشغيل.'),true)):a.pause();
+  reset.onclick=()=>{a.pause();a.currentTime=0;update()};
+  const names=['play','pause','timeupdate','ended'];
+  names.forEach(n=>a.addEventListener(n,update));update();refreshLive=update;
+  return {position,close(){
+   $('board').removeEventListener('close',position);box.remove();refreshLive=null;
+   names.forEach(n=>a.removeEventListener(n,update));a.pause()
+  }}
+ }
+ let controls;
+ function follow(a){
+  const label=document.createElement('span'),allow=document.createElement('button');
+  allow.className='btn teal';allow.hidden=true;
+  $('player').append(label,allow);
+  let state,at,blocked=false,lost=false;
+  function render(){
+   label.textContent=lost?t('Session fermée ou connexion perdue. ','انتهت الحصة أو انقطع الاتصال. '):
+    blocked?'':state?.playing?t('En direct · Formateur','عرض مباشر مع المكوّن'):t('En attente du formateur…','في انتظار المكوّن…');
+   allow.hidden=!lost&&!blocked;
+   allow.textContent=lost?t('Se reconnecter','إعادة الاتصال'):t('Activer le son du cours','تفعيل صوت الدرس')
+  }
+  function apply(){
+   if(lost||!state)return;
+   const target=Math.min(a.duration,state.time+(state.playing?(performance.now()-at)*state.rate/1000:0));
+   if(a.playbackRate!==state.rate)a.playbackRate=state.rate;
+   if(Math.abs(a.currentTime-target)>(state.playing&&!a.paused ? .45 : .015))a.currentTime=target;
+   if(!state.playing||target>=a.duration){a.pause();blocked=false}
+   else if(a.paused&&!blocked)a.play().catch(e=>{
+    if(!lost&&state.playing&&e.name!=='AbortError'){blocked=true;render()}
+   });
+   render()
+  }
+  allow.onclick=()=>{if(lost)return location.reload();blocked=false;apply()};
+  a.addEventListener('play',()=>{if(lost||!state?.playing)a.pause()});
+  refreshLive=render;render();
+  return {sync(s){state=s;at=performance.now();apply()},lost(){lost=true;a.pause();render()}}
+ }
  const libs=new Map();
  function lib(path){
   if(!libs.has(path))libs.set(path,loadScriptOnce([path+'?v=__V__']).catch(e=>{libs.delete(path);throw e}));
@@ -17,7 +69,7 @@
   document.querySelectorAll('[data-ar]').forEach(el=>{el.dataset.fr??=el.textContent;el.textContent=t(el.dataset.fr,el.dataset.ar)});
   document.querySelectorAll('[data-ph]').forEach(el=>{el.dataset.frph??=el.placeholder;el.placeholder=t(el.dataset.frph,el.dataset.ph)});
   $('gallery').href='gallery.html?ui='+(ar?'ar':'fr');
-  finder?.refresh();view?.refreshHint();if(!guest&&$("modelEditor").open)fillModels();
+  refreshLive?.();finder?.refresh();view?.refreshHint();if(!guest&&$("modelEditor").open)fillModels();
   if(guest)$('heading').textContent=t('Mon cours en AR','درسي بالواقع المعزز')
  }
  $('lang').onclick=()=>{ar=!ar;locale();try{localStorage.setItem('etcho_lang',ar?'ar':'fr')}catch{}};
@@ -43,7 +95,7 @@
  }
  function stop(){
   if($('board').open)$('board').close();$('boardCode').replaceChildren();
-  if(room)room();room=null;$('shared').hidden=true;$('qr').replaceChildren();$('url').value='';$('stop').hidden=true;$('share').disabled=false;$('shareInfo').textContent='';
+  if(room)room();room=null;controls?.close();controls=null;$('shared').hidden=true;$('qr').replaceChildren();$('url').value='';$('stop').hidden=true;$('share').disabled=false;$('shareInfo').textContent='';
  }
  function reset(){
   revision++;$('saveStatus').textContent='';$('savedNext').hidden=true;stop();view?.dispose();view=null;
@@ -58,7 +110,7 @@
   const id=++generation;reset();release();finder?.reset();$('ainfo').textContent='';
   if(!file?.size||file.size>EtchoLesson.limit)throw Error(t('Fichier vide ou supérieur à 50 Mo.','الملف فارغ أو يتجاوز 50 ميغابايت.'));
   const a=new Audio(),url=URL.createObjectURL(file);
-  a.controls=true;a.preload='metadata';a.setAttribute('playsinline','');
+  a.controls=!guest;a.preload='metadata';a.setAttribute('playsinline','');
   try{
    await new Promise((ok,no)=>{
     const timer=setTimeout(()=>no(Error()),18000);
@@ -67,7 +119,7 @@
    if(!Number.isFinite(a.duration)||a.duration<.4||a.duration>3900)throw Error()
   }catch{URL.revokeObjectURL(url);throw Error(t('Son illisible ou trop long. Essaie un MP3 de moins de 65 min.','تعذّرت قراءة التسجيل. جرّب MP3 أقصر من 65 دقيقة.'))}
   if(id!==generation){URL.revokeObjectURL(url);return}
-  recording={file,url,audio:a,d:a.duration};
+  recording={guided:guest,file,url,audio:a,d:a.duration};
   $('ainfo').textContent=(file.name||'Audio')+' · '+a.duration.toFixed(2)+' s · '+(file.size/1048576).toFixed(2)+' MB';
   $('listen').replaceChildren(a);return recording
  }
@@ -93,16 +145,18 @@
    await Promise.all([lib('vendor/peerjs.min.js'),lib('vendor/qrcode.js')]);
    if(rev!==revision)return;
    room=ARTransfer.host(lesson,{
+    audio:recording.audio,
     open(key){
      const link=new URL('index.html',location.href);link.search='?watch=1&ui='+(ar?'ar':'fr');link.hash=key;
      const qr=qrcode(0,'M');qr.addData(link.href);qr.make();
      $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
      $('url').value=link.href;$('shared').hidden=false;$('stop').hidden=false;
+     controls=hostControls(recording.audio);
      $('shareInfo').textContent=t('Partage ouvert. Garde cette page active.','المشاركة مفتوحة. أبقِ الصفحة نشطة.');
      $('people').textContent=t('En attente des participants…','في انتظار المشاركين…');
      $('shared').scrollIntoView({block:'nearest'})
     },
-    progress(n,total){$('people').textContent=t('Transferts en cours : ','قيد النقل ')+n+t(' · Reçus : ',' · تم الاستلام ')+total},
+    progress(n,total){$('people').textContent=t('Transferts en cours : ','قيد النقل ')+n+t(' · Connectés : ',' · متصلون ')+total},
     fail(){stop();say(network(),true)}
    })
   }catch{stop();throw Error(network())}
@@ -117,7 +171,7 @@
   $('timeline').replaceChildren();
   for(const q of lesson.plan.cues){
    const row=document.createElement('button');row.dir='auto';row.textContent=q.at+' s · '+q.animation+(q.model?' · '+q.model:'')+(q.caption?' — '+q.caption:'');
-   row.onclick=()=>{recording.audio.currentTime=q.at};$('timeline').append(row)
+   if(guest)row.disabled=true;else row.onclick=()=>{recording.audio.currentTime=q.at};$('timeline').append(row)
   }
   if(!guest)$('viewer').scrollIntoView({block:'start'});
   try{
@@ -143,12 +197,20 @@
   $('retry').hidden=true;$('arrival').hidden=false;$('received').value=0;$('status').textContent=t('Connexion à la salle…','جارٍ الاتصال بالقاعة…');
   try{
    await lib('vendor/peerjs.min.js');
-   const lesson=await ARTransfer.receive(token,p=>{$('received').value=p;$('status').textContent=Math.round(100*p)+' %'});
+   let viewer,last,receivedAt,closed=false;
+   const lesson=await ARTransfer.receive(token,p=>{$('received').value=p;$('status').textContent=Math.round(100*p)+' %'},s=>{
+    last=s;receivedAt=performance.now();viewer?.sync(s)
+   },()=>{closed=true;viewer?.lost()});
+   disconnect=lesson.disconnect;
    const rec=await audio(lesson.file);lesson.plan=EtchoLesson.parse(lesson.plan,rec.d,t);
-   $('arrival').hidden=true;await show(lesson)
-  }catch(e){$('status').textContent=e.message==='network'||e.message==='token'||!window.Peer?network():e.message;$('retry').hidden=false}
+   $('arrival').hidden=true;await show(lesson);
+   viewer=follow(rec.audio);
+   if(closed)viewer.lost();
+   else if(last)viewer.sync({...last,time:last.time+(last.playing?(performance.now()-receivedAt)*last.rate/1000:0)})
+  }catch(e){disconnect?.();$('status').textContent=e.message==='network'||e.message==='token'||!window.Peer?network():e.message;$('retry').hidden=false}
  }
- window.addEventListener('pagehide',e=>{stop();if(!e.persisted){view?.dispose();release()}else{recording?.audio.pause();view?.flat()}});
+ window.addEventListener('pagehide',e=>{disconnect?.();stop();if(!e.persisted){view?.dispose();release()}else{recording?.audio.pause();view?.flat()}});
+ window.addEventListener('pageshow',e=>{if(guest&&e.persisted)location.reload()});
  if(guest){$('retry').onclick=receive;receive();return}
  // Host-only state. Invitees never open the local lesson database.
  let savedID=null,busy=false,dirtyVersion=0;
@@ -232,8 +294,8 @@
   const url=new URL($('url').value);
   const qr=qrcode(0,'M');qr.addData(url.href);qr.make();
   $('boardCode').innerHTML=qr.createSvgTag({cellSize:6,margin:24,scalable:true});
-  $('boardTitle').textContent=data().title;recording.audio.pause();view?.flat();
-  $('board').showModal()
+  $('boardTitle').textContent=data().title;view?.flat();
+  $('board').showModal();controls?.position()
  };
  $('closeBoard').onclick=()=>$('board').close();
 
