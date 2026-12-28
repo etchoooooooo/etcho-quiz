@@ -718,6 +718,23 @@ const EtchoModels=(()=>{
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
  }
  async function remote(m,signal,level,renderer){
+  if(m.glbGzip){
+   const bytes=Uint8Array.from(atob(m.glbGzip),c=>c.charCodeAt(0));
+   const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+   const chunks=[];let size=0;
+   try{
+    for(;;){
+     const {done,value}=await reader.read();if(done)break;
+     size+=value.length;
+     if(signal.aborted||size>5*MiB)throw Error('Embedded GLB limit');
+     chunks.push(value)
+    }
+   }finally{await reader.cancel()}
+   const buffer=await new Blob(chunks).arrayBuffer();
+   inspect(buffer,'eco');
+   if(signal.aborted)throw Error('Cancelled');
+   return decode(buffer,level,renderer)
+  }
   for(const url of choices(m,level)){
    if(signal.aborted)break;
    const control=new AbortController(),cancel=()=>control.abort();
@@ -790,7 +807,7 @@ const EtchoModels=(()=>{
    if(!id||slots.has(id))return;
    const m=definitions.get(id),s={id};slots.set(id,s);
    if(!m?.url&&(!m||m.parts||m.fallback))s.node=fit(diagram(m?.parts?id:m?.fallback||id,m?.parts,m?.details));
-   if(!m?.url||!toggle.checked)return;
+   if(!m?.glbGzip&&(!m?.url||!toggle.checked))return;
    s.pending=true;s.controller=new AbortController();
    remote(m,s.controller.signal,quality(),renderer).then(node=>{
     if(slots.get(id)!==s){release(node);return}

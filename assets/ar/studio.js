@@ -284,11 +284,17 @@
   const file=$('backup').files[0];if(!file)return;
   $('backup').value='';
   try{
-   const item=await ARLibrary.unpack(file);
-   await restore(item,'import');
-   $('importPanel').hidden=true;history.replaceState(null,'',location.pathname);
+   await importLesson(file);
   }catch{throw Error(t('Copie .etcho illisible ou incomplète.','ملف .etcho غير صالح أو ناقص.'))}
  });
+ async function importLesson(file){
+   const item=await ARLibrary.unpack(file);
+   EtchoLesson.parse(item.plan,item.plan.duration,t);
+   await restore(item,'import');
+   $('source').textContent=file.name;
+   $('script').value=item.form.script||item.plan.cues.map(c=>c.caption||'').join(' ');
+   $('importPanel').hidden=true;history.replaceState(null,'',location.pathname);
+ }
  $('openBoard').onclick=()=>{
   if(!room||!$('url').value)return;
   const url=new URL($('url').value);
@@ -306,6 +312,11 @@
  go(1);window.scrollTo(0,0);
  async function load(f){
   if(!f)return;
+  if(/\.etcho$/i.test(f.name)){
+   $('doc').value='';
+   try{await importLesson(f)}catch{$('source').textContent=t('Copie .etcho illisible ou incomplète.','ملف .etcho غير صالح أو ناقص.')}
+   return
+  }
   $('source').textContent=t('Lecture…','جارٍ استخراج النص…');
   try{
    const text=await extractFile(f);

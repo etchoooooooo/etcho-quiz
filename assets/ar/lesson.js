@@ -54,6 +54,10 @@ const EtchoLesson=(()=>{
     if(typeof m.fallback!=='string'||!Object.hasOwn(catalog,m.fallback))bad();
     item.fallback=m.fallback
    }
+   if(m.glbGzip!=null){
+    if(!str(m.glbGzip,1400000)||!/^H4sI[A-Za-z0-9+/]*={0,2}$/.test(m.glbGzip)||m.glbGzip.length%4)bad();
+    return {id:item.id,label:item.label,glbGzip:m.glbGzip}
+   }
    if(modelUrl(m.url)&&str(m.author,100)&&['CC0','CC BY 4.0','CC BY 3.0'].includes(m.license)){
     // Even older plans may contain both a diagram and a remote file.
     delete item.parts;delete item.details;delete item.fallback;
@@ -97,7 +101,7 @@ ${text}
  function parse(value,d,t){
   let obj=value;
   if(typeof obj==='string'){
-   if(obj.length>600000)throw Error(t('JSON trop long.','ملف JSON كبير جداً.'));
+   if(obj.length>1400000)throw Error(t('JSON trop long.','ملف JSON كبير جداً.'));
    try{obj=JSON.parse(obj.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}
    catch{throw Error(t('Colle le JSON complet de la deuxième réponse.','ألصق JSON الكامل من الرد الثاني.'))}
   }

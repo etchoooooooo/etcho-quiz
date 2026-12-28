@@ -14,7 +14,7 @@ const EtchoFinder=(()=>{
   const defs=new Map((plan.models||[]).map(m=>[m.id,m]));
   return [...new Set(plan.cues.map(c=>c.model).filter(Boolean))].map(id=>{
    const m=defs.get(id),name=m?.label||t(...EtchoLesson.catalog[id]),key=words(id.replace(/^m_/,''));
-   return {id,name,keywords:m?.keywords||[],url:m?.url,query:m?.search||(key==='assemblage'&&/cahier|signature|reliure/.test(words(name))?'folded signature stack':Object.hasOwn(terms,key)?terms[key]:Object.hasOwn(terms,words(name))?terms[words(name)]:key)}
+   return {id,name,keywords:m?.keywords||[],url:m?.url||(m?.glbGzip?'embedded':undefined),query:m?.search||(key==='assemblage'&&/cahier|signature|reliure/.test(words(name))?'folded signature stack':Object.hasOwn(terms,key)?terms[key]:Object.hasOwn(terms,words(name))?terms[words(name)]:key)}
   })
  }
  function asset(id,title,group,kb,ai,anim,url,thumb){
@@ -237,7 +237,7 @@ const EtchoFinder=(()=>{
    m={id:'m_online_'+n,label:t(...EtchoLesson.catalog[id])};
    plan.models.push(m);for(const cue of plan.cues)if(cue.model===id)cue.model=m.id
   }
-  delete m.clip;delete m.hdUrl;delete m.liteUrl;
+  delete m.glbGzip;delete m.clip;delete m.hdUrl;delete m.liteUrl;
   delete m.parts;delete m.details;delete m.fallback;
   Object.assign(m,{url:row.url,license:'CC0',author:row.author,search:query});
   return m.id
