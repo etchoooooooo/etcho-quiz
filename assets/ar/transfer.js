@@ -10,7 +10,16 @@ const ARTransfer=(()=>{
   const meta=new TextEncoder().encode(JSON.stringify({title,plan,type:file.type.slice(0,100)}));
   if(meta.byteLength>MAX_META){peer.destroy();throw Error('size')}
   const content=new Blob([meta,file]).arrayBuffer();
-  function close(){done=true;clearTimeout(timeout);peer.destroy()}
+  const viewers=new Set(),clock=events.audio;
+  function sync(){
+   const frame=JSON.stringify({time:clock.currentTime,playing:!clock.paused&&!clock.ended,rate:clock.playbackRate});
+   for(const c of viewers)try{if(c.open)c.send(frame)}catch{c.close()}
+  }
+  const changes=['play','pause','seeked','ended','ratechange','playing'];
+  changes.forEach(name=>clock.addEventListener(name,sync));
+  const pulse=setInterval(sync,2000);
+  function close(){done=true;clearInterval(pulse);viewers.clear();
+   changes.forEach(name=>clock.removeEventListener(name,sync));clearTimeout(timeout);peer.destroy()}
   function fail(){if(!done){close();events.fail()}}
   const timeout=setTimeout(fail,20000);
   peer.on('open',()=>{if(!done){clearTimeout(timeout);events.open(id+'.'+secret)}});
@@ -22,12 +31,14 @@ const ARTransfer=(()=>{
    function notify(){if(!done)events.progress(active,count)}
    function finish(){
     if(expired)return;
-    expired=true;clearTimeout(timer);if(started){active--;notify()}
+    expired=true;clearTimeout(timer);if(started)active--;if(viewers.delete(conn))count--;notify()
    }
    const keep=()=>{clearTimeout(timer);timer=setTimeout(()=>{finish();conn.close()},45000)};
    conn.on('error',finish);conn.on('close',finish);keep();
    conn.on('data',data=>{
-    if(data==='received'&&complete&&!expired){count++;finish();conn.close()}
+    if(data==='received'&&complete&&!expired&&started){
+     clearTimeout(timer);started=false;active--;viewers.add(conn);count++;notify();sync()
+    }
    });
    conn.on('open',async()=>{
     try{
@@ -46,12 +57,12 @@ const ARTransfer=(()=>{
   });
   return close
  }
- function receive(token,progress){
+ function receive(token,progress,onState,onLost){
   return new Promise((resolve,reject)=>{
    if(!/^[a-f0-9]{32}\.[a-f0-9]{32}$/.test(token)){reject(Error('token'));return}
    const [id,key]=token.split('.'),peer=new Peer();
-   let ended=false,timer,header,size=0,parts=[];
-   function fail(){if(!ended){ended=true;clearTimeout(timer);peer.destroy();reject(Error('network'))}}
+   let live=false,ended=false,timer,header,size=0,parts=[];
+   function fail(){if(!ended){ended=true;clearTimeout(timer);peer.destroy();if(live)onLost();else reject(Error('network'))}}
    function keep(){clearTimeout(timer);timer=setTimeout(fail,30000)}
    keep();peer.on('error',fail);peer.on('connection',c=>c.close());
    peer.on('open',()=>{
@@ -61,6 +72,12 @@ const ARTransfer=(()=>{
      if(ended)return;
      try{
       keep();
+      if(live){
+       if(typeof data!=='string'||data.length>160)throw Error();
+       const s=JSON.parse(data);
+       if(!Number.isFinite(s.time)||s.time<0||s.time>3901||typeof s.playing!=='boolean'||!(s.rate>=.0625&&s.rate<=16))throw Error();
+       onState(s);return
+      }
       if(!header){
        if(typeof data!=='string'||data.length>150)throw Error();
        const h=JSON.parse(data);
@@ -75,8 +92,9 @@ const ARTransfer=(()=>{
        const type=typeof meta.type==='string'&&/^audio\/[a-z0-9.+-]+$/i.test(meta.type)?meta.type:'audio/mpeg';
        if(typeof meta.title!=='string'||meta.title.length>90||!meta.plan)throw Error();
        const lesson={title:meta.title,plan:meta.plan,file:blob.slice(header.meta,blob.size,type)};
-       c.send('received');ended=true;clearTimeout(timer);resolve(lesson);
-       setTimeout(()=>peer.destroy(),1000)
+       if(ended)return;
+       live=true;lesson.disconnect=()=>{ended=true;clearTimeout(timer);peer.destroy()};
+       c.send('received');resolve(lesson)
       }
      }catch{fail()}
     })

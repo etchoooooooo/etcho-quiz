@@ -128,7 +128,7 @@ const EtchoRobot=(()=>{
    }
    if(rec.ctx.state==='suspended')rec.ctx.resume().catch(()=>{})
   }
-  function play(){sound();audio.play().catch(()=>hint('Appuie sur lecture pour démarrer.','اضغط على تشغيل للبدء.'))}
+  function play(){if(rec.guided)return;sound();audio.play().catch(()=>hint('Appuie sur lecture pour démarrer.','اضغط على تشغيل للبدء.'))}
   audio.addEventListener('play',sound);
   controls.addEventListener("change",()=>{dirty=true});
   function resize(){
@@ -355,7 +355,7 @@ const EtchoRobot=(()=>{
      optionalFeatures:any?['hit-test']:[],domOverlay:{root:$('overlay')}
     });
     if(!live||n!==epoch){await sess.end();return}
-    session=sess;mode='xr';controls.enabled=false;audio.pause();base.visible=false;
+    session=sess;mode='xr';controls.enabled=false;if(!rec.guided)audio.pause();base.visible=false;
     selected(any?'surface':'table');
     $('overlay').classList.add('xr');$('leave').hidden=false;$('placement').hidden=false;
     $('place').hidden=false;$('place').disabled=true;$('place').textContent=t('Initialisation…','جارٍ التهيئة…');
@@ -412,7 +412,7 @@ const EtchoRobot=(()=>{
   }
   async function openCamera(){
    flat();const n=epoch;
-   audio.pause();hint('Autorise la caméra.','اسمح باستعمال الكاميرا.');
+   if(!rec.guided)audio.pause();hint('Autorise la caméra.','اسمح باستعمال الكاميرا.');
    try{
     if(!isSecureContext||!navigator.mediaDevices)throw Error();
     const feed=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:960}},audio:false});
@@ -434,7 +434,7 @@ const EtchoRobot=(()=>{
    refreshHint=()=>{const msg=t(fr,ar);$('hint').textContent=msg;$('worldStatus').textContent=msg};refreshHint();
   }
   async function startWorld(flight=true){
-   flat();const n=epoch;audio.pause();
+   flat();const n=epoch;if(!rec.guided)audio.pause();
    if(!isSecureContext||!navigator.mediaDevices){worldError();return}
    mode='world';worldPhase='loading';controls.enabled=false;renderer.clear();
    base.visible=false;selected('world');$('overlay').classList.add('world');
@@ -455,7 +455,7 @@ const EtchoRobot=(()=>{
    }catch(e){if(live&&n===epoch){console.warn(e);worldError()}}
   }
   function worldReset(){
-   placed=false;base.visible=false;ring.visible=false;worldResume=false;audio.pause();
+   placed=false;base.visible=false;ring.visible=false;worldResume=false;if(!rec.guided)audio.pause();
    $('worldAim').hidden=!worldTracking;$('reposition').hidden=true;$('depthRow').hidden=false;
    $('place').hidden=false;$('place').disabled=!worldTracking;
    $('place').textContent=t('Placer ici','ثبّت الروبوت هنا')
@@ -496,7 +496,7 @@ const EtchoRobot=(()=>{
           worldMessage('Vise un point, règle la distance, puis place le robot.','وجّه المؤشر للنقطة المطلوبة واضبط المسافة ثم ثبّت الروبوت.')
          }
         }else{
-         if(placed){worldResume=!audio.paused;audio.pause();base.visible=false}
+         if(placed){worldResume=!audio.paused;if(!rec.guided)audio.pause();base.visible=false}
          $('place').disabled=true;$('worldAim').hidden=true;
          worldMessage('Suivi limité. Reviens vers un décor texturé, bouge lentement.','التتبع محدود. وجّه الكاميرا لمكان فيه تفاصيل وحرّك الهاتف ببطء.')
         }
