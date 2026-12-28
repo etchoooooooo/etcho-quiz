@@ -15,6 +15,7 @@ function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#men
 const IN_GAME=["pwait","pq","psent","prev","pend","hlobby","hq","hrev","hend"];
 const DRAWER_ICONS={
  home:'<path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/>',
+ course:'<path d="M4 5h16v14H4zM8 3v4m8-4v4M9 9l6 3-6 3z"/>',
  library:'<path d="M4 5h4v14H4zM10 5h4v14h-4zM17 6l3 1-2 12-3-1z"/>',
  join:'<path d="M7 8H4v3m13-3h3v3M7 16H4v-3m13 3h3v-3M9 9h6v6H9z"/>',
  solo:'<path d="m8 5 11 7-11 7z"/>',
@@ -45,6 +46,7 @@ const MENU_GROUPS=[
  {label:["Explorer","استكشف"],items:[
   ["home","home","Accueil","الرئيسية"],
   ["library","library","Bibliothèque","المكتبة"],
+  ["course","course","Course Interactive","الدرس التفاعلي"],
   ["join","join","Rejoindre une partie","انضم للعبة"],
   ["solo","solo","Entraînement solo","التدريب الفردي"]
  ]},
@@ -62,6 +64,7 @@ function menuToggle(key,ic,label,state,caption=""){return `<button type="button"
 function menuCurrent(){
  if(VIEW==="home")return "home";
  if(VIEW==="studio")return "ai";
+ if(VIEW==="course")return "course";
  if(VIEW==="hsetup"||["hlobby","hq","hrev","hend"].includes(VIEW))return "host";
  if(VIEW==="collection")return "profile";
  if(VIEW==="account")return "account";
@@ -166,7 +169,7 @@ function menuCancel(){const d=menuEl();d.querySelector(".dr-confirm").classList.
 function leaveGame(){try{clearHost();clearPlayer();pauseOverlay(0)}catch(e){}try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
  P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
 async function menuGo(k,confirmed){const d=menuEl();
- const routes={account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
+ const routes={account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,course:()=>openInteractiveCourse(false),ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
  if(!Object.hasOwn(routes,k))return;
  if(k==="admin"){const generation=menuDraw;if(!await menuAdminAllowed()||generation!==menuDraw||!d.classList.contains("open")){toast(dual("Administration non autorisée.","صلاحية الإدارة غير متاحة."));return}}
  if(IN_GAME.includes(VIEW)&&!confirmed){const c=d.querySelector(".dr-confirm"),host=VIEW.startsWith("h");menuConfirmFocus=document.activeElement;

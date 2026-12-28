@@ -25,7 +25,7 @@ const Account={
     this.founder=false;this.avatarFounder=false;this.ready=true;
     if(previous?.uid!==u?.uid){
       if(typeof ProfileSync!=="undefined")ProfileSync.detach();
-      clearTimeout(AS._t);resetStudioAccount();applySkin();
+      clearTimeout(AS._t);resetStudioAccount();if(typeof resetInteractiveCourse==="function")resetInteractiveCourse();applySkin();
     }
     const founder=await this.matches(u).catch(()=>false);
     const avatarFounder=founder&&await this.matchesUid(u.uid).catch(()=>false);
@@ -38,6 +38,7 @@ const Account={
     else if(VIEW==="studio"&&previous?.uid!==u?.uid)renderStudio();
     else if(VIEW==="account"&&!this.working&&u)showProfilePlus();
     else if(VIEW==="collection")showProfilePlus();
+    else if(VIEW==="course"&&previous?.uid!==u?.uid)renderHome();
     else if(previous&&u?.uid!==previous.uid&&!IN_GAME.includes(VIEW))renderHome();
     const nick=$("#f-name");
     if(nick&&this.founder){nick.value="etcho";nick.readOnly=true;if($("#f-dice"))$("#f-dice").hidden=true;if(typeof refreshAvatarPicker==="function")refreshAvatarPicker()}

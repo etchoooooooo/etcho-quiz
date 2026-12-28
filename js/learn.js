@@ -124,7 +124,7 @@ function showProfilePlus(){
 function applySkin(){document.documentElement.style.setProperty("--accentPlus",skins[profilePlus().skin]||skins[0])}
 applySkin();
 function toolsBar(host){
- const items=host?[[ "quiz","＋ Quiz","＋ اختبار"],["exam","Examen","امتحان"],["cards","Flashcards","بطاقات"],["video","Vidéo","فيديو"],["audio","Podcast","بودكاست"],["stats","Résultats","النتائج"],["bin","Corbeille","المحذوفات"]]:[["summary","Résumé","ملخص"],["map","Mind map","خريطة ذهنية"],["fav","★ Favoris","★ المفضلة"]];
+ const items=host?[[ "quiz","＋ Quiz","＋ اختبار"],["exam","Examen","امتحان"],["cards","Flashcards","بطاقات"],["video","Vidéo","فيديو"],["course","Course Interactive","الدرس التفاعلي"],["stats","Résultats","النتائج"],["bin","Corbeille","المحذوفات"]]:[["course","Course Interactive","الدرس التفاعلي"],["summary","Résumé","ملخص"],["map","Mind map","خريطة ذهنية"],["fav","★ Favoris","★ المفضلة"]];
  return `<nav class="tools">${items.map(([id,fr,ar])=>`<button data-tool="${id}">${dual(fr,ar)}</button>`).join("")}</nav>`
 }
 function bindTools(host){
@@ -133,7 +133,8 @@ function bindTools(host){
  if(k==="quiz")return renderStudio();
  if(k==="stats")return renderResults();
  if(k==="bin")return restorePlus();
- if(["audio","video"].includes(k))return recordPlus(k);
+ if(k==="course")return openInteractiveCourse(host);
+ if(k==="video")return recordPlus(k);
  lessonPlus(k,host)
  })
 }
@@ -206,8 +207,8 @@ function lessonPlus(k,host){
  }
 }
 function recordPlus(k){
- const video=k==="video",tag=video?"video":"audio";
- pagePlus(video?dual("Vidéo pédagogique","فيديو تعليمي"):dual("Podcast pédagogique","بودكاست تعليمي"),`
+ const video=true,tag="video";
+ pagePlus(dual("Vidéo pédagogique","فيديو تعليمي"),`
  <section class="card inputs"><p>${dual("Prépare ton texte, puis enregistre avec le micro"+(video?" et la caméra":"")+". Télécharge avant de quitter.","حضّر نصك وسجّل بالميكروفون"+(video?" والكاميرا":"")+". نزّل التسجيل قبل الخروج.")}</p>
  <textarea id="scriptPlus" dir="auto">${esc(readPlus(k,AS.course||""))}</textarea>
  <${tag} id="monitorPlus" controls playsinline></${tag}><button id="recPlus" class="btn">● ${dual("Enregistrer","تسجيل")}</button><a id="savePlus" hidden>↓ ${dual("Télécharger","تحميل")}</a></section>`,()=>renderHostSetup());
