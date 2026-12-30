@@ -2,6 +2,45 @@
 // Public fingerprint only: the verified founder can copy it from their profile.
 const FOUNDER_UID_SHA256="5ad4de038ffe919e982ac58656240cfc34f67248ee54ac3f2df7f85b8b161db7";
 const YASSIR_EMAIL_SHA256="25da794b7cd8b490bf32bcba6c75addb90e7d30988532a588555b96d77ab5acc";
+// A short-lived, read-only view for reloads in this tab. Never used for
+// account keys, sync, privileges, purchases or writes to the game profile.
+const ProfilePreview=(()=>{
+ const key="etcho.preview.v1",logout="etcho.preview.logout";
+ function clear(){try{sessionStorage.removeItem(key)}catch{}}
+ function invalidate(){
+  clear();
+  try{localStorage.setItem(logout,String(Date.now()))}catch{}
+ }
+ function read(){
+  if(Account.ready||Account.user)return null;
+  try{
+   const p=JSON.parse(sessionStorage.getItem(key));
+   if(!p)return null;
+   const age=Date.now()-p.at;
+   if(!Number.isSafeInteger(p.at)||age<0||age>12*3600e3||p.at<=Number(localStorage.getItem(logout))||
+      typeof p.name!=="string"||!p.name||p.name.length>14||p.name.includes("@")||
+      ![p.xp,p.days,p.coins].every(n=>Number.isSafeInteger(n)&&n>=0)){clear();return null}
+   return {name:p.name,avatar:allowedAvatar(p.avatar,false),xp:p.xp,days:p.days,coins:p.coins}
+  }catch{return null}
+ }
+ function remember(){
+  if(!Account.ready||!Cloud.enabled()||!Account.user||Account.user.isAnonymous)return;
+  try{
+   const {xp,days,coins}=profilePlus(),avatar=allowedAvatar(currentProfileAvatar(),false);
+   const name=Account.user.displayName?.includes("@")?dual("Mon profil","ملفي"):clean(Account.name());
+   sessionStorage.setItem(key,JSON.stringify({at:Date.now(),name,avatar,xp,days,coins}))
+  }catch{}
+ }
+ if(typeof addEventListener==="function")addEventListener("storage",e=>{
+  if(e.key!==logout)return;
+  clear();
+  if(!Account.ready&&typeof VIEW!=="undefined"){
+   if(VIEW==="home")renderHome();
+   else if(VIEW==="collection")showProfilePlus()
+  }
+ });
+ return {read,remember,clear,invalidate}
+})();
 const Account={
   founderName:"",
   founder:false,avatarFounder:false,ready:false,revision:0,working:false,
@@ -26,10 +65,15 @@ const Account={
   async matchesUid(uid){return !!FOUNDER_UID_SHA256&&await this.uidFingerprint(uid)===FOUNDER_UID_SHA256},
   async changed(u,previous){
     const rev=++this.revision;
+    if(previous&&previous.uid!==u?.uid)ProfilePreview.invalidate();
+    else if(!u)ProfilePreview.clear();
+    // QR participation uses the separate anonymous play session. A late
+    // restoration of the main account must not tear down a pupil's player.
+    const joiningPupil=!previous&&typeof CourseClassroom!=="undefined"&&CourseClassroom.active&&!CourseClassroom.host;
     this.founderName="";this.founder=false;this.avatarFounder=false;this.ready=true;
     if(previous?.uid!==u?.uid){
       if(typeof ProfileSync!=="undefined")ProfileSync.detach();
-      clearTimeout(AS._t);resetStudioAccount();if(typeof resetInteractiveCourse==="function")resetInteractiveCourse();if(typeof CourseClassroom!=="undefined"&&CourseClassroom.active)CourseClassroom.end(false);applySkin();
+      clearTimeout(AS._t);resetStudioAccount();if(typeof resetInteractiveCourse==="function")resetInteractiveCourse();if(!joiningPupil&&typeof CourseClassroom!=="undefined"&&CourseClassroom.active)CourseClassroom.end(false);applySkin();
     }
     const name=await this.verifiedName(u).catch(()=>"");
     const founder=!!name;
@@ -39,11 +83,12 @@ const Account={
     if(typeof ProfileSync!=="undefined")try{ProfileSync.attach(u)}catch(e){console.warn("Profile sync:",e)}
     if(founder&&u.displayName!==name)u.updateProfile({displayName:name}).catch(()=>{});
     this.paint();
+    ProfilePreview.remember();
     if(VIEW==="home")renderHome();
     else if(VIEW==="studio"&&previous?.uid!==u?.uid)renderStudio();
     else if(VIEW==="account"&&!this.working&&u)showProfilePlus();
     else if(VIEW==="collection")showProfilePlus();
-    else if(["course","ci-live"].includes(VIEW)&&previous?.uid!==u?.uid)renderHome();
+    else if(!joiningPupil&&["course","ci-live"].includes(VIEW)&&previous?.uid!==u?.uid)renderHome();
     else if(previous&&u?.uid!==previous.uid&&!IN_GAME.includes(VIEW))renderHome();
     const nick=$("#f-name");
     if(nick&&this.founder){nick.value=name;nick.readOnly=true;if($("#f-dice"))$("#f-dice").hidden=true;if(typeof refreshAvatarPicker==="function")refreshAvatarPicker()}
@@ -117,7 +162,7 @@ function accountScreen(mode="login",notice=""){
    const email=field("email").trim(),pass=field("pass");
    if(form?.elements.pass)form.elements.pass.value="";
    if(action==="google"){await Cloud.signIn()}
-   else if(action==="exit"){await Cloud.signOut();return renderHome()}
+   else if(action==="exit"){ProfilePreview.clear();await Cloud.signOut();return renderHome()}
    else if(action==="send"){await u.sendEmailVerification();status.textContent=dual("Lien envoyé. Vérifie ta boîte mail.","أُرسل الرابط. راجع بريدك.");return}
    else if(action==="refresh"){await u.reload();await u.getIdToken(true);await Account.changed(auth.currentUser,u);return accountScreen("manage",u.emailVerified?dual("Adresse vérifiée.","تم التحقق."):dual("Confirmation en attente.","ننتظر تأكيد البريد."))}
    else if(reset||action==="resetSelf"){

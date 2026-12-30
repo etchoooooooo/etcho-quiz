@@ -15,13 +15,20 @@ const FB={ready:false,online:false,main:null,play:null,playUid:null,
   async init(){
     if(typeof FIREBASE_CONFIG==="undefined"||!FIREBASE_CONFIG)return false;
     const b=`https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
-    for(const f of ["firebase-app-compat.js","firebase-auth-compat.js","firebase-database-compat.js"])await loadScriptOnce([b+f]);
+    // The compatibility modules depend on app, but not on one another.
+    await loadScriptOnce([b+"firebase-app-compat.js"]);
+    const check=typeof RECAPTCHA_SITE_KEY!=="undefined"&&RECAPTCHA_SITE_KEY;
+    await Promise.all([
+      loadScriptOnce([b+"firebase-auth-compat.js"]),
+      loadScriptOnce([b+"firebase-database-compat.js"]),
+      check?loadScriptOnce([b+"firebase-app-check-compat.js"]).catch(e=>console.warn("App Check indisponible",e)):null
+    ]);
     this.main=firebase.apps.find(a=>a.name==="[DEFAULT]")||firebase.initializeApp(FIREBASE_CONFIG);
     // dans une iframe (pages de test : plusieurs joueurs dans un même onglet) : instance à part, sans identité héritée
     const pn=window.top!==window?"play-"+Math.random().toString(36).slice(2,8):"play";
     this.play=firebase.apps.find(a=>a.name===pn)||firebase.initializeApp(FIREBASE_CONFIG,pn);
     // App Check (reCAPTCHA v3) : seules les pages du site peuvent utiliser la base (clé dans firebase-config.js)
-    if(typeof RECAPTCHA_SITE_KEY!=="undefined"&&RECAPTCHA_SITE_KEY){try{await loadScriptOnce([b+"firebase-app-check-compat.js"]);
+    if(check&&firebase.appCheck){try{
       for(const a of [this.main,this.play])firebase.appCheck(a).activate(new firebase.appCheck.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),true)}catch(e){console.warn("App Check indisponible",e)}}
     if(!this.authBound){
       this.authBound=true;

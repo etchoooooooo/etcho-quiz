@@ -3,7 +3,11 @@
 const NET={room:null,status:"pending"};
 const PEER_PREFIX="etcho-quiz-";
 (async()=>{
-  for(let i=0;i<30&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));
+  // Wait for the app scripts, not three seconds for an optional host bridge on Pages.
+  if(document.readyState==="loading")await new Promise(done=>document.addEventListener("DOMContentLoaded",done,{once:true}));
+  if(typeof FIREBASE_CONFIG==="undefined"||!FIREBASE_CONFIG){
+    for(let i=0;i<30&&!window.claude?.use&&!window.Peer;i++)await new Promise(r=>setTimeout(r,100))
+  }
   try{NET.room=window.claude&&window.claude.use?await window.claude.use("room"):null}catch(e){NET.room=null}
   if(NET.room)NET.status="ok";
   else{ // version hébergée : Firebase si configuré (js/firebase-config.js), sinon pair-à-pair avec PeerJS

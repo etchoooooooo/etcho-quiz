@@ -9,14 +9,15 @@ const CourseClassroomModel=(()=>{
  function state(raw,code,session,size=20){
   const x=parse(raw);
   if(!x||x.kind!==KIND||x.version!==VERSION||!codeOk(x.code)||x.code!==code||!sessionOk(x.session)||(session&&x.session!==session)||!["teacher","free"].includes(x.mode)||!Number.isInteger(x.index)||x.index<0||x.index>=size||!Number.isInteger(x.rev)||x.rev<0||typeof x.playing!=="boolean"||!Number.isFinite(x.position)||x.position<0||x.position>60||!Number.isFinite(x.at)||x.at<=0)return null;
-  return {kind:KIND,version:VERSION,code:x.code,session:x.session,mode:x.mode,index:x.index,rev:x.rev,playing:x.playing,position:x.position,at:x.at}
+  const replayRev=Number.isInteger(x.replayRev)&&x.replayRev>0&&x.replayRev<=x.rev?x.replayRev:0;
+  return {kind:KIND,version:VERSION,code:x.code,session:x.session,mode:x.mode,index:x.index,rev:x.rev,replayRev,playing:x.playing,position:x.position,at:x.at}
  }
  function initial(code,session,index,now){return state({kind:KIND,version:VERSION,code,session,mode:"teacher",index,rev:0,playing:false,position:0,at:now},code,session)}
  function transition(old,action,now,size){
   let x={...old,rev:old.rev+1,at:now};
-  if(action.type==="mode"&&["teacher","free"].includes(action.mode)){x.mode=action.mode;x.playing=false;x.position=0}
-  else if(action.type==="index"&&Number.isInteger(action.index)&&action.index>=0&&action.index<size){x.index=action.index;x.playing=false;x.position=0}
-  else if(action.type==="playback"&&old.mode==="teacher"&&typeof action.playing==="boolean"&&Number.isFinite(action.position)){x.playing=action.playing;x.position=Math.max(0,Math.min(60,action.position))}
+  if(action.type==="mode"&&["teacher","free"].includes(action.mode)){x.mode=action.mode;x.playing=false;x.position=0;x.replayRev=0}
+  else if(action.type==="index"&&Number.isInteger(action.index)&&action.index>=0&&action.index<size){x.index=action.index;x.playing=false;x.position=0;x.replayRev=0}
+  else if(action.type==="playback"&&old.mode==="teacher"&&typeof action.playing==="boolean"&&Number.isFinite(action.position)){x.playing=action.playing;x.position=Math.max(0,Math.min(60,action.position));if(action.restart===true&&action.playing&&x.position===0)x.replayRev=x.rev}
   else return null;
   return state(x,old.code,old.session,size)
  }
@@ -27,36 +28,39 @@ const CourseClassroomModel=(()=>{
   const approved=model.terms({version:1,keywords:x.lesson.modules.map(m=>m.keyword)});
   return model.lesson(x.lesson,approved)
  }
- // A network snapshot is a command, not a frame-by-frame clock. Repeated
- // seekTo()/playVideo() calls during buffering restart some embedded players.
+ // Apply a transport command once. A new revision does not necessarily
+ // mean "restart": a resume, reconnect or duplicate must not rewind a pupil.
  function playbackPlan(control,now,video,mem={},force=false){
-  const target=position(control,now,video.duration),changed=mem.rev!==control.rev;
-  const fresh=changed||force,next={...mem,rev:control.rev},out={next,seek:null,play:false,pause:false,finish:false};
-  // Once a clip ends, only a NEW instructor playback command can replay it.
-  // A paused/end snapshot never seeks to the last frame (some providers wrap).
+  const next={...mem},out={next,seek:null,play:false,pause:false,finish:false};
+  const changed=mem.rev!==control.rev;
+  if(control.rev<mem.rev||(!changed&&!force))return out;
+  const target=position(control,now,video.duration);
+  const replay=changed&&control.replayRev>0&&control.replayRev>(mem.replayRev||0);
+  next.rev=control.rev;next.replayRev=control.replayRev||0;
+  if(replay){next.finished=false;next.tail=false}
   if(!control.playing){
    if(control.position>=video.duration-.12){
-    // Natural end from the teacher: a trainee already watching can finish the
-    // last buffered seconds, without receiving any extra play or seek command.
-    if(!next.finished&&!video.ended&&(video.playing||video.buffering)&&video.time>0&&video.time<video.duration-.08){next.tail=true;return out}
+    // Let a slower device finish naturally. Never seek to the last frame.
+    if(!next.finished&&!video.ended&&(video.playing||video.buffering)&&video.time<video.duration-.08){
+     next.tail=true;return out
+    }
     next.tail=false;next.finished=true;out.pause=true;out.finish=true;return out
    }
-   next.tail=false;if(fresh||video.playing)out.pause=true;
-   if(fresh&&!next.finished&&Math.abs(video.time-target)>.35)out.seek=target;
+   next.tail=false;out.pause=true;
+   if(!next.finished&&(replay||target-video.time>.35))out.seek=target;
    return out
   }
-  if(changed){next.finished=false;next.tail=false}
-  if(!changed&&(next.finished||video.ended)){next.finished=true;if(video.playing)out.pause=true;return out}
+  if(!replay&&(next.finished||video.ended)){
+   next.finished=true;if(video.playing)out.pause=true;return out
+  }
   if(target>=video.duration-.08){
-   if(fresh&&!video.playing){next.finished=true;out.finish=true;out.pause=true}
+   if(!video.playing&&!video.buffering){next.finished=true;out.finish=true;out.pause=true}
    return out
   }
-  if(fresh){
-   if(Math.abs(video.time-target)>.7||video.ended)out.seek=target;
-   if(!video.playing||video.ended)out.play=true
-  }
-  // NO polling retries, correction seeks or play calls. Seeking/poking an
-  // iframe that is playing, buffering, or showing its end screen causes loops.
+  next.tail=false;
+  if(replay||target-video.time>.7)out.seek=target;
+  // A paused player may still be seeking when "resume" arrives.
+  if(replay||!video.playing&&(!video.buffering||video.requested===false))out.play=true;
   return out
  }
  // Detect providers that jump back to the start without firing an ended event.
@@ -68,7 +72,7 @@ if(typeof module!=="undefined"&&module.exports)module.exports=CourseClassroomMod
 const CourseClassroom=typeof window==="undefined"?null:(()=>{
  const M=CourseClassroomModel,LM=CourseInteractiveModel;
  const d=(fr,ar)=>dual(fr,ar),s=esc,q=id=>document.getElementById(id);
- let live=null,joining=0,media=null,ytPromise=null;
+ let live=null,joining=0,media=null;
  const randSession=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join("");
  const randCode=()=>String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000);
  const button=(id,text,cls="sbtn")=>`<button type="button" id="${id}" class="${cls}">${text}</button>`;
@@ -196,7 +200,7 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
  }
  function receive(session,v){
   if(!active(session))return;
-  const old=session.control;session.control=v;
+  const old=session.control;if(old&&v.rev<=old.rev)return;session.control=v;
   if(session.host||v.mode==="teacher")session.index=v.index;
   // Changing mode or imposed concept destroys the old player immediately.
   if(!old||old.mode!==v.mode||session.index!==session.renderedIndex){stopMedia();render();return}
@@ -263,115 +267,162 @@ const CourseClassroom=typeof window==="undefined"?null:(()=>{
   if(!live?.host||live.control.mode===mode)return;
   media?.pause();send({type:"mode",mode})
  }
- // Same duration enforcement as the independent course. No raw video is
- // transferred. Each recipient loads the original educational source after consent.
- function ytApi(){
-  if(window.YT?.Player)return Promise.resolve(window.YT);
-  if(ytPromise)return ytPromise;
-  ytPromise=new Promise((resolve,reject)=>{let t;const old=window.onYouTubeIframeAPIReady;const fail=()=>{clearTimeout(t);ytPromise=null;reject(Error("youtube"))};
-   window.onYouTubeIframeAPIReady=()=>{clearTimeout(t);try{old?.()}catch{}window.YT?.Player?resolve(window.YT):fail()};
-   const script=document.createElement("script");script.src="https://www.youtube.com/iframe_api";script.onerror=fail;document.head.appendChild(script);t=setTimeout(fail,12000)
-  });return ytPromise
- }
  function applyPlayback(force=false){
   const x=live,a=media;if(!a?.verified||!x||!isLocked())return;
-  if(!x.network){if(a.playing()||a.buffering())a.pause();return}
-  const duration=a.duration();if(!Number.isFinite(duration)||duration<=0||duration>60)return;
-  const plan=M.playbackPlan(x.control,x.api.now(),{duration,time:a.time(),playing:a.playing(),buffering:a.buffering(),ended:a.ended()},a.sync,force);
+  if(!x.network){a.pause();return}
+  const duration=a.duration();if(!CourseVideo.valid(duration))return;
+  const plan=M.playbackPlan(x.control,x.api.now(),{duration,time:a.time(),playing:a.playing(),buffering:a.buffering(),requested:a.requested,ended:a.ended()},a.sync,force);
   a.sync=plan.next;
   if(plan.finish){a.finish();return}
   if(plan.pause)a.pause();
   if(plan.seek!==null)a.seek(plan.seek);
-  if(plan.play)a.play(true)
+  if(plan.play)a.play()
  }
- function loadMedia(){
-  stopMedia();const x=live,m=x.lesson.modules[x.index],v=m.video,box=q("cl-player"),note=q("cl-media-status");if(!v||!box||!note)return;
-  let destroyed=false,verified=false,player=null,el=null,probe=false,timer,probeTimer,deadline,blocked=false,lastAttempt=0,hostWantsPlay=false,hostStartPosition=null,mediaWaiting=false,wantsPlayback=false,finished=false,lastSample=null;
+ function loadMedia(attempt=0){
+  stopMedia();const x=live,v=x.lesson.modules[x.index].video,box=q("cl-player"),note=q("cl-media-status");if(!v||!box||!note)return;
+  let destroyed=false,verified=false,player=null,el=null,stopYT,timer,deadline;
+  let hostStart=null,seekPending=null,mediaWaiting=false,wantsPlayback=false,finished=false,lastSample=null,repairing=false,playId=0;
   const alive=()=>!destroyed&&active(x)&&box.isConnected;
   const duration=()=>el?el.duration:player?.getDuration?.()||0;
   const time=()=>el?el.currentTime:player?.getCurrentTime?.()||0;
   const playing=()=>el?!el.paused&&!el.ended:player?.getPlayerState?.()===1;
   const buffering=()=>el?mediaWaiting||el.seeking:player?.getPlayerState?.()===3;
   const atEnd=()=>finished||(el?el.ended:player?.getPlayerState?.()===0);
-  const verify=n=>Number.isFinite(n)&&n>0&&n<=60;
-  const pause=()=>{wantsPlayback=false;try{if(el){if(!el.paused)el.pause()}else if([1,3].includes(player?.getPlayerState?.()))player.pauseVideo()}catch{}};
-  const seek=n=>{lastSample=null;try{if(verified&&n<duration()-.08){if(el)el.currentTime=Math.min(duration(),Math.max(0,n));else player?.seekTo(Math.min(duration(),Math.max(0,n)),true)}}catch{}};
   const say=t=>{if(alive())note.textContent=t};
-  const unlock=()=>{if(!alive()||!isLocked()||q("cl-unlock"))return;box.insertAdjacentHTML("beforeend",`<button class="sbtn cl-unlock" id="cl-unlock">${d("Activer la lecture du formateur","تفعيل تشغيل المكوّن")}</button>`);q("cl-unlock").onclick=()=>{if(!active(x)||!isLocked()||!x.control.playing)return;blocked=false;lastAttempt=0;applyPlayback(true)}};
-  const play=(explicit=false)=>{
-   if(!alive()||!verified||!verify(duration()))return;
+  function pause(){
+   ++playId;wantsPlayback=false;hostStart=null;mediaWaiting=false;
+   q("cl-unlock")?.remove();
+   try{if(el){if(!el.paused)el.pause()}else player?.pauseVideo()}catch{}
+  }
+  function seek(n){
+   if(!verified||n>=duration()-.08)return;
+   lastSample=null;repairing=false;
+   seekPending=player&&time()>n+1?{target:n,until:Date.now()+2000}:null;
+   try{if(el)el.currentTime=n;else player.seekTo(n,true)}catch{}
+  }
+  function unlock(){
+   if(!alive()||!isLocked()||q("cl-unlock")||!x.control.playing||!x.network)return;
+   box.insertAdjacentHTML("beforeend",`<button class="sbtn cl-unlock" id="cl-unlock">${d("Activer la lecture du formateur","تفعيل تشغيل المكوّن")}</button>`);
+   q("cl-unlock").onclick=()=>{if(alive()&&isLocked()&&x.control.playing)applyPlayback(true)}
+  }
+  function play(){
+   if(!alive()||!verified||!CourseVideo.valid(duration()))return;
    if(isLocked()&&(!x.network||!x.control.playing))return;
-   if(isLocked()&&blocked)return unlock();
-   if(finished&&!explicit)return;
-   if(explicit){finished=false;lastSample=null}
-   wantsPlayback=true;lastAttempt=Date.now();
+   const request=++playId;
+   finished=false;wantsPlayback=true;
+   const blocked=()=>{
+    if(!alive()||request!==playId||!wantsPlayback||playing())return;
+    if(isLocked())unlock();
+    else{hostStart=null;wantsPlayback=false;say(d("La lecture n’a pas démarré. Réessaie.","لم يبدأ الفيديو. حاول مرة أخرى."))}
+   };
    try{
-    if(el){el.play().then(()=>{blocked=false;q("cl-unlock")?.remove()}).catch(()=>{wantsPlayback=false;if(isTeacher()){hostWantsPlay=false;say(d("La lecture n’a pas démarré. Réessaie.","لم يبدأ الفيديو. حاول مرة أخرى."))}if(isLocked()){blocked=true;unlock();say(d("Ton navigateur demande un clic pour démarrer.","متصفحك يحتاج ضغطة لتشغيل الفيديو."))}})}
-    else{player?.playVideo();if(isLocked())setTimeout(()=>{if(alive()&&!playing()&&!buffering()&&x.control.playing&&!finished){blocked=true;wantsPlayback=false;unlock()}},1800)}
-   }catch{if(isLocked())unlock()}
-  };
-  const destroy=()=>{if(destroyed)return;destroyed=true;clearInterval(timer);clearTimeout(probeTimer);clearTimeout(deadline);pause();try{player?.destroy()}catch{}if(el){try{el.removeAttribute("src");el.load()}catch{}}};
-  media={destroy,pause,seek,time,playing,buffering,ended:atEnd,duration,play,finish:()=>ended(false),sync:{},get verified(){return verified}};
-  function fail(){if(!alive())return;destroy();box.innerHTML=`<div class="ci-player-placeholder"><p>${d("Vidéo bloquée : indisponible, durée inconnue ou supérieure à 60 s.","تم منع الفيديو: غير متاح، أو مدته غير مؤكدة، أو أطول من دقيقة.")}</p></div>`;note.textContent=d("Lecture impossible.","التشغيل غير متاح.");if(isTeacher()&&x.control.playing)send({type:"playback",playing:false,position:0})}
+    if(el)el.play().catch(blocked);
+    else{player.playVideo();setTimeout(()=>{if(alive()&&request===playId&&!buffering())blocked()},2500)}
+   }catch{blocked()}
+  }
+  function destroy(){
+   if(destroyed)return;destroyed=true;clearInterval(timer);clearTimeout(deadline);
+   pause();stopYT?.();if(el){try{el.removeAttribute("src");el.load()}catch{}}
+  }
+  media={destroy,pause,seek,time,playing,buffering,ended:atEnd,duration,play,finish:()=>ended(false),sync:{},get requested(){return wantsPlayback},get verified(){return verified&&alive()}};
+  function fail(reason){
+   if(!alive())return;
+   const pos=verified?time():x.control.position;
+   destroy();
+   if(!verified&&!attempt&&["network","unknown"].includes(reason))return loadMedia(1);
+   CourseVideo.problem({box,note,label:q("cl-duration"),reason,video:v,retry:()=>loadMedia(),locked:isLocked()});
+   if(isTeacher()&&x.control.playing)send({type:"playback",playing:false,position:pos})
+  }
   function command(action){
    if(!alive()||!verified||isLocked())return;
-   if(isTeacher()){
-    const restart=action==="restart"||action==="play"&&atEnd();
-    const pos=restart?0:Math.min(60,time());
-    if(restart)seek(0);
-    if(action==="pause"){hostWantsPlay=false;hostStartPosition=null;pause();send({type:"playback",playing:false,position:pos});return}
-    // Start local playback in the host gesture, broadcast only when actually playing.
-    hostWantsPlay=true;hostStartPosition=pos;play(true);if(playing())hostPlaying();
-   }else if(action==="pause")pause();else{if(action==="restart"||atEnd())seek(0);play(true)}
+   if(action==="play"&&!atEnd()&&wantsPlayback&&(playing()||buffering()||hostStart))return;
+   const restart=action==="restart"||action==="play"&&atEnd();
+   const pos=restart?0:Math.min(60,time());
+   if(action==="pause"){
+    pause();
+    if(isTeacher())send({type:"playback",playing:false,position:pos});
+    return
+   }
+   if(restart)seek(0);
+   // Only an actual start is broadcast. Buffering/playing events cannot
+   // create a second command because hostStart is consumed once.
+   if(isTeacher())hostStart={position:pos,restart};
+   play();if(playing())hostPlaying()
   }
-  function accept(n){
-   if(!alive()||verified)return;if(!verify(n))return fail();verified=true;clearTimeout(deadline);clearTimeout(probeTimer);
+  function accept(n,yt){
+   if(!alive()||verified)return;
+   if(yt)player=yt;
+   verified=true;clearTimeout(deadline);
    q("cl-duration").textContent=Number(n.toFixed(1))+" s ✓";say(isLocked()?"":d("Durée réelle vérifiée.","تم التحقق من المدة الحقيقية."));
    if(el)el.style.visibility="visible";box.querySelector(".ci-video-cover")?.remove();
    if(!isLocked()){
     box.insertAdjacentHTML("beforeend",`<div class="ci-video-controls">${button("cl-play",d("▶ Lire","▶ تشغيل"))}${button("cl-pause",d("Ⅱ Pause","Ⅱ إيقاف"))}${button("cl-replay",d("↺ Recommencer","↺ إعادة"))}</div>`);
     q("cl-play").onclick=()=>command("play");q("cl-pause").onclick=()=>command("pause");q("cl-replay").onclick=()=>command("restart");
-   }else applyPlayback(true)
+   }else applyPlayback()
   }
-  const hostPlaying=()=>{if(alive()&&verified&&isTeacher()&&hostWantsPlay&&hostStartPosition!==null){const p=hostStartPosition;hostStartPosition=null;send({type:"playback",playing:true,position:Math.min(60,p)})}};
-  // Buffered/ended players never issue another transport command. Only a
-  // new teacher command (or one consent click) may reopen playback.
-  const hostBuffer=()=>{mediaWaiting=true};
-  const onPlaying=()=>{mediaWaiting=false;
-   if(finished||!wantsPlayback||isLocked()&&!x.control.playing&&!media?.sync?.tail){pause();return}
-   if(isLocked()){blocked=false;q("cl-unlock")?.remove();say("")}else hostPlaying()
-  };
+  function hostPlaying(){
+   if(!alive()||!verified||!isTeacher()||!hostStart)return;
+   const start=hostStart;hostStart=null;
+   send({type:"playback",playing:true,...start})
+  }
+  function onPlaying(){
+   if(!alive())return;
+   mediaWaiting=false;
+   if(finished||!wantsPlayback||isLocked()&&(!x.network||!x.control.playing&&!media.sync.tail)){pause();return}
+   if(isLocked()){q("cl-unlock")?.remove();say("")}else hostPlaying()
+  }
   function ended(broadcast=true){
-   if(finished)return;const wasRequested=hostWantsPlay||x.control.playing;finished=true;hostWantsPlay=false;hostStartPosition=null;wantsPlayback=false;
-   if(media?.sync)media.sync.finished=true;pause();q("cl-unlock")?.remove();
-   if(alive()&&verified&&broadcast&&isTeacher()&&wasRequested)send({type:"playback",playing:false,position:Math.min(60,duration())})
+   if(!alive()||finished)return;
+   const wasRequested=wantsPlayback;finished=true;media.sync.finished=true;media.sync.tail=false;pause();
+   if(verified&&broadcast&&isTeacher()&&wasRequested)send({type:"playback",playing:false,position:Math.min(60,duration())})
   }
   function watch(){
    if(!verified||!alive())return;
-   if(finished){if(playing())pause();return}
-   const t=time();if(wantsPlayback&&player&&verify(duration())&&t>=duration()-.10){ended();return}
-   if(wantsPlayback&&M.unexpectedRewind(lastSample,t)){ended();return}
-   if(isLocked()&&wantsPlayback&&x.control.playing&&!playing()&&!buffering()&&Date.now()-lastAttempt>2300){blocked=true;wantsPlayback=false;unlock()}
-   if(wantsPlayback&&Number.isFinite(t)&&!buffering())lastSample=t
+   // Retry a command only if its metadata was temporarily missing when it arrived.
+   if(isLocked()&&x.network&&media.sync.rev!==x.control.rev)applyPlayback();
+   if(finished||!wantsPlayback||buffering()||!playing())return;
+   const t=time();
+   if(!Number.isFinite(t))return;
+   // A seek is asynchronous. Do not mistake a stale end frame from the
+   // previous run for the new run ending or jumping backwards.
+   if(seekPending){
+    if(Math.abs(t-seekPending.target)>2&&Date.now()<seekPending.until)return;
+    seekPending=null
+   }
+   if(player&&t>=duration()-.08){ended();return}
+   if(M.unexpectedRewind(lastSample,t)){
+    if(lastSample>=duration()-.5){ended();return}
+    // Ignore transient zero readings while rebuffering. If the provider really
+    // starts over, restore the last viewed frame once, never a polling seek loop.
+    if(t>.05&&!repairing){
+     repairing=true;
+     if(el)el.currentTime=lastSample;else player.seekTo(lastSample,true)
+    }
+    return
+   }
+   repairing=false;lastSample=t
   }
-  say(d("Vérification de la durée…","جاري التحقق من المدة…"));deadline=setTimeout(()=>{if(!verified)fail()},18000);
+  CourseVideo.loading(note,attempt);deadline=setTimeout(()=>fail("unknown"),20000);
   if(v.kind==="file"){
    box.innerHTML='<video class="cl-media-video" playsinline preload="metadata" tabindex="-1" controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture></video><div class="ci-video-cover"><span class="ci-spinner"></span></div>';
-   el=box.querySelector("video");el.style.visibility="hidden";el.src=v.url;el.addEventListener("loadedmetadata",()=>accept(el.duration));el.addEventListener("durationchange",()=>{if(verified&&!verify(el.duration))fail()});
-   el.addEventListener("error",fail);el.addEventListener("ended",()=>ended());el.addEventListener("playing",onPlaying);el.addEventListener("waiting",hostBuffer);el.addEventListener("canplay",()=>{mediaWaiting=false});el.addEventListener("play",()=>{if(!verified||!verify(el.duration)||finished||!wantsPlayback||isLocked()&&!x.control.playing&&!media?.sync?.tail){pause();if(!verified)fail()}});
-   timer=setInterval(()=>{if(!alive())return;if(verified&&(!verify(duration())||time()>60))return fail();watch();if(isLocked())applyPlayback()},700);
+   el=box.querySelector("video");el.style.visibility="hidden";
+   function metadata(){
+    if(!alive())return;
+    if(el.duration>60)return fail("long");
+    if(CourseVideo.valid(el.duration))accept(el.duration);
+    else if(verified)fail("unknown")
+   }
+   el.addEventListener("loadedmetadata",metadata);el.addEventListener("durationchange",metadata);
+   el.addEventListener("error",()=>fail("network"));el.addEventListener("ended",()=>ended());
+   el.addEventListener("playing",onPlaying);el.addEventListener("waiting",()=>{mediaWaiting=true});
+   el.addEventListener("canplay",()=>{mediaWaiting=false});
+   el.addEventListener("play",()=>{if(alive()&&(!verified||!CourseVideo.valid(el.duration)||finished||!wantsPlayback))pause()});
+   el.src=v.url;
+   timer=setInterval(()=>{if(!alive())return;if(verified&&time()>60)return fail("long");watch()},250);
   }else{
-   box.innerHTML='<div class="ci-yt-wrap" aria-hidden="true" inert><div id="cl-yt"></div></div><div class="ci-video-cover"><span class="ci-spinner"></span></div>';
-   ytApi().then(YT=>{if(!alive())return;player=new YT.Player("cl-yt",{videoId:v.id,host:"https://www.youtube-nocookie.com",playerVars:{autoplay:0,loop:0,controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin},events:{
-    onReady:e=>{if(!alive())return;try{e.target.cueVideoById(v.id);probeTimer=setTimeout(()=>{if(alive()&&!verified){probe=true;e.target.mute();e.target.playVideo()}},3000)}catch{fail()}},
-    onError:fail,onStateChange:e=>{if(!alive())return;if(e.data===1&&!verified&&!probe){pause();fail()}if(e.data===1&&verified)onPlaying();if(e.data===3&&verified)hostBuffer();if(e.data===0&&verified)ended()}
-   }});
-   timer=setInterval(()=>{if(!alive())return;try{const n=duration(),data=player.getVideoData?.();
-    if(n>60||!Number.isFinite(n)||data?.isLive||data?.video_id&&data.video_id!==v.id)return fail();
-    if(!verified&&n>0){if(probe){pause();player.seekTo(0,true);player.unMute();probe=false}accept(n)}
-    if(verified&&time()>60)return fail();watch();if(isLocked())applyPlayback()
-   }catch{}},100)
-   }).catch(fail)
+   stopYT=CourseVideo.youtube({video:v,box,id:"cl-yt",active:alive,accept,fail,tick:watch,
+    state(code){if(code===1)onPlaying();else if(code===0&&wantsPlayback&&!seekPending)ended()}
+   })
   }
  }
  addEventListener("pagehide",()=>{if(live){end(false)}});

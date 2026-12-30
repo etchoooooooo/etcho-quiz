@@ -104,6 +104,7 @@ const ProfileSync=(()=>{
   const p=projected(s.uid),owner=!!Account.avatarFounder,key=owner?"founder_avatar":"avatar",avatar=p.prefs[key]?.[0];
   if(avatar&&typeof CHARS!=="undefined"&&CHARS[avatar]&&(typeof allowedAvatar==="undefined"||allowedAvatar(avatar,owner)===avatar))ls.set(ns(s.uid)+(owner?"m102founderav":"m102av"),avatar);
   if(typeof applySkin==="function")applySkin();if(typeof Account.paint==="function")Account.paint();
+  if(typeof ProfilePreview!=="undefined")ProfilePreview.remember();
   if(refreshQueued)return;refreshQueued=true;
   setTimeout(()=>{refreshQueued=false;if(!valid(s))return;
    if(typeof VIEW==="undefined")return;
@@ -168,7 +169,10 @@ const ProfileSync=(()=>{
   const key=prefix(uid)+encodeURIComponent(id);
   if(op.type==="award"&&pending(uid).some(x=>x.op.id===id))return false;
   if(!set(key,{...op,id,at}))return false;
-  if(valid(session)){session.status=session.connected?"pending":"offline";schedule(session)}
+  if(valid(session)){
+   session.status=session.connected?"pending":"offline";schedule(session);
+   if(typeof ProfilePreview!=="undefined")ProfilePreview.remember()
+  }
   return true
  }
  function use(){return !!safeUid()}

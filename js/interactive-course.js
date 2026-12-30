@@ -85,6 +85,124 @@ ${course}
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=CourseInteractiveModel;
 
+// Both course screens use the same duration gate. The JSON is a hint only.
+const CourseVideo=(()=>{
+ const d=(fr,ar)=>dual(fr,ar);
+ const valid=n=>Number.isFinite(n)&&n>0&&n<=60;
+ let pending;
+ function api(){
+  if(window.YT?.Player)return Promise.resolve(window.YT);
+  if(pending)return pending;
+  pending=new Promise((resolve,reject)=>{
+   const old=window.onYouTubeIframeAPIReady,script=document.createElement("script");
+   let done=false;
+   function finish(ok){
+    if(done)return;done=true;clearTimeout(timer);
+    if(window.onYouTubeIframeAPIReady===ready)window.onYouTubeIframeAPIReady=old;
+    if(ok)resolve(window.YT);
+    else{script.remove();reject(Error("youtube"))}
+   }
+   function ready(){try{old?.()}catch{}finish(!!window.YT?.Player)}
+   const timer=setTimeout(()=>finish(!!window.YT?.Player),12000);
+   window.onYouTubeIframeAPIReady=ready;
+   script.src="https://www.youtube.com/iframe_api";
+   script.onerror=()=>finish(false);document.head.appendChild(script)
+  }).catch(e=>{pending=null;throw e});
+  return pending
+ }
+ function loading(note,attempt){
+  note.textContent=attempt?d("Nouvelle tentative de vérification…","إعادة محاولة التحقق…"):d("Vérification de la durée…","جارٍ التحقق من المدة…")
+ }
+ function problem({box,note,label,reason,video,retry,locked=false}){
+  const messages={
+   long:d("Cette vidéo dépasse la limite de 60 secondes.","مدة هذا الفيديو تتجاوز 60 ثانية."),
+   live:d("Les directs ne sont pas acceptés.","لا يُسمح بالبث المباشر."),
+   embed:d("YouTube ne permet pas la lecture intégrée ici.","تعذّر تشغيل الفيديو داخل الموقع عبر YouTube."),
+   missing:d("Vidéo privée, supprimée ou indisponible.","الفيديو خاص أو محذوف أو غير متاح."),
+   network:d("Impossible de charger la vidéo. Vérifie ta connexion.","تعذّر تحميل الفيديو. تحقّق من الاتصال."),
+   unknown:d("Durée non confirmée. La lecture reste en pause.","تعذّر تأكيد المدة. التشغيل متوقف.")
+  };
+  if(label)label.textContent=reason==="long"?"> 60 s":d("non vérifiée","لم يتم التحقق");
+  note.textContent="";
+  const card=document.createElement("div"),message=document.createElement("p");
+  card.className="ci-player-placeholder";card.setAttribute("role","status");
+  message.textContent=messages[reason]||messages.unknown;card.append(message);
+  if(!["long","live"].includes(reason)){
+   const btn=document.createElement("button");
+   btn.type="button";btn.className="btn";btn.textContent=d("Réessayer","إعادة المحاولة");
+   btn.onclick=()=>{if(btn.isConnected)retry()};card.append(btn);
+   if(!locked&&video.kind==="youtube"&&reason!=="missing"){
+    const link=document.createElement("a");
+    link.href=video.url;link.rel="noopener noreferrer";link.target="_blank";
+    link.textContent=d("Ouvrir sur YouTube (hors cours) ↗","فتح في YouTube خارج الدرس ↗");
+    link.className="ci-search";link.style.color="white";card.append(link)
+   }
+  }
+  box.replaceChildren(card)
+ }
+ // No second cueVideoById: videoId already cues the clip. A delayed cue or
+ // seekTo(0) from a probe can otherwise land after the teacher's play command.
+ function youtube({video,box,id,active,accept,fail,state,tick}){
+  let player,interval,probeTimer,probing=false,ready=false,verified=false,closed=false;
+  const alive=()=>!closed&&active();
+  box.innerHTML='<div class="ci-yt-wrap" aria-hidden="true" inert><div></div></div><div class="ci-video-cover"><span class="ci-spinner"></span></div>';
+  box.firstElementChild.firstElementChild.id=id;
+  const stop=()=>{
+   closed=true;clearTimeout(probeTimer);clearInterval(interval);
+   try{player?.destroy()}catch{}
+  };
+  function inspect(){
+   if(!alive()||!ready)return;
+   let n,data;
+   try{n=player.getDuration();data=player.getVideoData?.()}catch{return}
+   if(data?.isLive)return fail("live");
+   if(data?.video_id&&data.video_id!==video.id)return fail("missing");
+   if(n>60)return fail("long");
+   // Zero/undefined is normal while the iframe is loading its metadata.
+   if(!valid(n))return;
+   if(!verified){
+    clearTimeout(probeTimer);
+    if(probing){
+     try{player.pauseVideo();player.unMute()}catch{return fail("network")}
+     probing=false
+    }
+    verified=true;accept(n,player);
+    return
+   }
+   if(player.getCurrentTime()>60)return fail("long");
+   tick(n)
+  }
+  api().then(YT=>{
+   if(!alive())return;
+   player=new YT.Player(id,{videoId:video.id,host:"https://www.youtube-nocookie.com",
+    playerVars:{autoplay:0,loop:0,controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin},
+    events:{
+     onReady:()=>{
+      if(!alive()||ready)return;ready=true;
+      probeTimer=setTimeout(()=>{
+       if(!alive()||verified)return;
+       try{probing=true;player.mute();player.playVideo()}catch{fail("network")}
+      },3000);
+      inspect()
+     },
+     onStateChange:e=>{
+      if(!alive())return;
+      if(verified)state(e.data);
+      else if(e.data===1&&!probing)e.target.pauseVideo()
+     },
+     onError:e=>{
+      if(!alive())return;
+      fail([101,150,153].includes(e.data)?"embed":[2,100].includes(e.data)?"missing":"network")
+     }
+    }
+   });
+   interval=setInterval(inspect,150)
+  }).catch(()=>{if(alive())fail("network")});
+  return stop
+ }
+ return {valid,loading,problem,youtube}
+})();
+
 const IC=(()=>{
  const M=CourseInteractiveModel;
  let state,scope,host=false,cleanup=null,loadingGeneration=0;
@@ -248,67 +366,73 @@ const IC=(()=>{
    on("ci-review",()=>advance(4));on("ci-save",save);on("ci-new",()=>{state=fresh();render(host)});
   }
  }
- // The player loads only after explicit user action. All unknown or over-limit
- // media are blocked; the declaration supplied by a chatbot is never enough.
- let ytPromise;
- function ytApi(){
-  if(window.YT?.Player)return Promise.resolve(window.YT);
-  if(ytPromise)return ytPromise;
-  ytPromise=new Promise((resolve,reject)=>{let timer;const old=window.onYouTubeIframeAPIReady;
-   const fail=()=>{clearTimeout(timer);ytPromise=null;reject(Error("youtube"))};
-   window.onYouTubeIframeAPIReady=()=>{clearTimeout(timer);try{old?.()}catch{}window.YT?.Player?resolve(window.YT):fail()};
-   const script=document.createElement("script");script.src="https://www.youtube.com/iframe_api";script.onerror=fail;document.head.appendChild(script);timer=setTimeout(fail,12000)
-  });return ytPromise
- }
- function loadVideo(video){
+ // Unknown and over-limit media cannot play inside the course.
+ function loadVideo(video,attempt=0){
   dispose();if(!video)return;
   const box=q("ci-player"),note=q("ci-video-status");if(!box||!note)return;
-  let stopped=false,player=null,timer=null,deadline=null,probeTimer=null,el=null,verified=false,probing=false,wantsPlayback=false,finished=false,lastTime=null;
+  let stopped=false,stopYT,el,verified=false,wantsPlayback=false,finished=false;
   const active=()=>!stopped&&box.isConnected&&scope===key();
-  const stop=()=>{stopped=true;clearInterval(timer);clearTimeout(deadline);clearTimeout(probeTimer);try{player?.pauseVideo();player?.destroy()}catch{}if(el){try{el.pause();el.removeAttribute("src");el.load()}catch{}}};
+  const deadline=setTimeout(()=>reject("unknown"),20000);
+  const stop=()=>{
+   if(stopped)return;stopped=true;clearTimeout(deadline);stopYT?.();
+   if(el){try{el.pause();el.removeAttribute("src");el.load()}catch{}}
+  };
   cleanup=stop;
-  const say=t=>{if(active())note.textContent=t};
-  const reject=()=>{if(!active())return;stop();if(q("ci-duration"))q("ci-duration").textContent=d("non vérifiée","لم يتم التحقق");box.innerHTML=`<div class="ci-player-placeholder"><span>!</span><p>${d("Vidéo indisponible ou durée non vérifiable / supérieure à 60 s. Choisis une autre démonstration.","الفيديو غير متاح أو مدته غير قابلة للتحقق / أطول من دقيقة. ابحث عن فيديو آخر.")}</p></div>`;note.textContent=d("Lecture bloquée.","تم منع التشغيل.")};
-  const verify=n=>Number.isFinite(n)&&n>0&&n<=60;
-  const accepted=n=>{verified=true;clearTimeout(deadline);if(q("ci-duration"))q("ci-duration").textContent=Number(n.toFixed(1))+" s ✓";say(d("Durée vérifiée : ","المدة التي تم التحقق منها: ")+Number(n.toFixed(1))+" s");const link=document.createElement("a");link.className="ci-search";link.href=video.url;link.rel="noopener noreferrer";link.target="_blank";link.textContent=d(" · Source ↗"," · المصدر ↗");note.appendChild(link)};
-  note.textContent=d("Vérification de la durée…","جاري التحقق من المدة…");
-  deadline=setTimeout(()=>{if(!verified)reject()},18000);
+  function reject(reason){
+   if(!active())return;stop();
+   if(!verified&&!attempt&&["unknown","network"].includes(reason))return loadVideo(video,1);
+   CourseVideo.problem({box,note,label:q("ci-duration"),reason,video,retry:()=>loadVideo(video)})
+  }
+  function accepted(n){
+   verified=true;clearTimeout(deadline);
+   const seconds=Number(n.toFixed(1));
+   if(q("ci-duration"))q("ci-duration").textContent=seconds+" s ✓";
+   note.textContent=d("Durée vérifiée : ","المدة التي تم التحقق منها: ")+seconds+" s";
+   const link=document.createElement("a");link.className="ci-search";link.href=video.url;link.rel="noopener noreferrer";link.target="_blank";link.textContent=d(" · Source ↗"," · المصدر ↗");note.appendChild(link)
+  }
+  CourseVideo.loading(note,attempt);
   if(video.kind==="file"){
    box.innerHTML='<video playsinline preload="metadata" controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture></video>';
-   el=box.querySelector("video");el.setAttribute("aria-label",video.title);el.style.visibility="hidden";el.src=video.url;
-   const check=()=>{if(!active())return;if(!verify(el.duration))return reject();accepted(el.duration);el.style.visibility="visible";el.controls=true};
-   el.addEventListener("loadedmetadata",check);el.addEventListener("durationchange",()=>{if(verified&&!verify(el.duration))reject()});el.addEventListener("play",()=>{if(!verified||!verify(el.duration)){el.pause();reject()}});el.addEventListener("error",reject);el.addEventListener("timeupdate",()=>{if(el.currentTime>60||!verify(el.duration))reject()});
-   return
-  }
-  // A covered, noninteractive, cued player; no autoplay or exposed controls
-  // before duration is known. Only user-controlled playback after validation.
-  box.innerHTML='<div class="ci-yt-wrap" aria-hidden="true" inert><div id="ci-yt"></div></div><div class="ci-video-cover"><span class="ci-spinner"></span></div>';
-  ytApi().then(YT=>{
-   if(!active())return;
-   const params={autoplay:0,loop:0,controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin};
-   player=new YT.Player("ci-yt",{videoId:video.id,host:"https://www.youtube-nocookie.com",playerVars:params,events:{
-    onReady:e=>{if(!active())return;try{e.target.cueVideoById(video.id);probeTimer=setTimeout(()=>{if(active()&&!verified){try{probing=true;e.target.mute();e.target.playVideo()}catch{reject()}}},3000)}catch{reject()}},
-    onError:reject,onStateChange:e=>{if(!active())return;if(e.data===1&&!verified&&!probing){try{e.target.pauseVideo()}catch{}reject()}if(e.data===0&&verified){finished=true;wantsPlayback=false}if(e.data===1&&verified&&(!wantsPlayback||finished)){try{e.target.pauseVideo()}catch{}}}
-   }});
-   timer=setInterval(()=>{
+   el=box.querySelector("video");el.setAttribute("aria-label",video.title);el.style.visibility="hidden";
+   const check=()=>{
     if(!active())return;
-    try{
-     const n=player.getDuration();if(!Number.isFinite(n)||n>60)return reject();
-     const data=player.getVideoData?.();if(data?.isLive||data?.video_id&&data.video_id!==video.id)return reject();
-     if(n<=0)return;
-     if(!verified){clearTimeout(probeTimer);if(probing){player.pauseVideo();player.seekTo(0,true);player.unMute();probing=false}accepted(n);box.querySelector(".ci-video-cover").remove();box.insertAdjacentHTML("beforeend",`<div class="ci-video-controls">${btn("ci-yt-play",d("▶ Lire / reprendre","▶ تشغيل / استئناف"),"sbtn")}${btn("ci-yt-pause",d("Ⅱ Pause","Ⅱ إيقاف مؤقت"),"sbtn")}${btn("ci-yt-restart",d("↺ Recommencer","↺ إعادة"),"sbtn")}</div>`);
-      const play=restart=>{try{if(!verify(player.getDuration()))return reject();wantsPlayback=true;const reset=restart||finished;finished=false;lastTime=null;if(reset)player.seekTo(0,true);player.playVideo()}catch{reject()}};
-      q("ci-yt-play").onclick=()=>play(false);
-      q("ci-yt-pause").onclick=()=>{wantsPlayback=false;try{player.pauseVideo()}catch{}};
-      q("ci-yt-restart").onclick=()=>play(true);
-     }
-     const t=player.getCurrentTime();if(t>60)return reject();
-     if(verified&&wantsPlayback&&(t>=n-.10||Number.isFinite(lastTime)&&lastTime>=2&&lastTime-t>1.5)){finished=true;wantsPlayback=false;player.pauseVideo()}
-     if(wantsPlayback&&player.getPlayerState?.()===1)lastTime=t;
-     if(finished&&player.getPlayerState?.()===1)player.pauseVideo()
-    }catch{}
-   },100)
-  }).catch(reject)
+    if(el.duration>60)return reject("long");
+    if(!CourseVideo.valid(el.duration)){if(verified)reject("unknown");return}
+    if(!verified){accepted(el.duration);el.style.visibility="visible";el.controls=true}
+   };
+   el.addEventListener("loadedmetadata",check);el.addEventListener("durationchange",check);
+   el.addEventListener("play",()=>{if(!verified||!CourseVideo.valid(el.duration)){el.pause();check()}});
+   el.addEventListener("error",()=>reject("network"));el.addEventListener("timeupdate",()=>{if(el.currentTime>60)reject("long")});
+   el.src=video.url;return
+  }
+  let player;
+  const pause=()=>{wantsPlayback=false;player.pauseVideo()};
+  stopYT=CourseVideo.youtube({video,box,id:"ci-yt",active,fail:reject,
+   accept(n,yt){
+    player=yt;accepted(n);box.querySelector(".ci-video-cover")?.remove();
+    box.insertAdjacentHTML("beforeend",`<div class="ci-video-controls">${btn("ci-yt-play",d("▶ Lire / reprendre","▶ تشغيل / استئناف"),"sbtn")}${btn("ci-yt-pause",d("Ⅱ Pause","Ⅱ إيقاف مؤقت"),"sbtn")}${btn("ci-yt-restart",d("↺ Recommencer","↺ إعادة"),"sbtn")}</div>`);
+    const play=restart=>{
+     if(!active())return;
+     try{
+      const duration=player.getDuration();
+      if(!CourseVideo.valid(duration))return reject(duration>60?"long":"unknown");
+      wantsPlayback=true;
+      if(restart||finished)player.seekTo(0,true);
+      finished=false;player.playVideo()
+     }catch{reject("network")}
+    };
+    q("ci-yt-play").onclick=()=>play(false);
+    q("ci-yt-pause").onclick=pause;
+    q("ci-yt-restart").onclick=()=>play(true)
+   },
+   state(code){
+    if(code===0){finished=true;wantsPlayback=false}
+    if(code===1&&(!wantsPlayback||finished))pause()
+   },
+   tick(n){
+    if(wantsPlayback&&player.getCurrentTime()>=n-.08){finished=true;pause()}
+   }
+  })
  }
  return {open:render,reset,extractPages}
 })();

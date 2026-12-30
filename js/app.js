@@ -118,15 +118,15 @@ function menuEl(){let d=document.getElementById("drawer");if(d)return d;
  });
  return d
 }
-function drawerAccountAvatar(){const avatar=typeof currentProfileAvatar==="function"?currentProfileAvatar():"pixel";const royal=!!Account.avatarFounder&&typeof isRoyalAvatar==="function"&&isRoyalAvatar(avatar);return `<span class="dr-account-avatar ${royal?"dr-royal-avatar":""}" aria-hidden="true">${charSVG(typeof allowedAvatar==="function"?allowedAvatar(avatar,!!Account.avatarFounder):"pixel","idle")}</span>`}
+function drawerAccountAvatar(preview){const avatar=preview?.avatar||(typeof currentProfileAvatar==="function"?currentProfileAvatar():"pixel");const royal=!!Account.avatarFounder&&typeof isRoyalAvatar==="function"&&isRoyalAvatar(avatar);return `<span class="dr-account-avatar ${royal?"dr-royal-avatar":""}" aria-hidden="true">${charSVG(typeof allowedAvatar==="function"?allowedAvatar(avatar,!!Account.avatarFounder):"pixel","idle")}</span>`}
 function drawMenu(reset=false,focusSelector="",scrollTop=null){const d=menuEl(),v=++menuDraw,list=d.querySelector(".dr-list");
- const scroll=scrollTop??(reset?0:list.scrollTop),current=menuCurrent(),u=Account.user,multi=["ok","peer","fb"].includes(NET.status);
+ const scroll=scrollTop??(reset?0:list.scrollTop),current=menuCurrent(),u=Account.user,preview=ProfilePreview.read(),multi=["ok","peer","fb"].includes(NET.status);
  d.querySelector("#dr-subtitle").textContent=dual("Ton espace d’apprentissage","فضاؤك للتعلّم");
  d.querySelector(".dr-x").setAttribute("aria-label",dual("Fermer le menu","إغلاق القائمة"));
  list.setAttribute("aria-label",dual("Navigation","التنقّل"));
  list.innerHTML=`<div class="dr-account-card${Account.avatarFounder&&u?.emailVerified?" dr-founder":""}">
-  <button class="dr-account" type="button" data-go="${u?"profile":"account"}">${drawerAccountAvatar()}
-   <span class="dr-account-copy"><b>${u?Account.label():dual("Bienvenue !","مرحباً!")}</b><small>${u?(Account.avatarFounder&&u.emailVerified?dual("Fondateur · Mon profil","المؤسس · ملفي"):dual("Mon profil","ملفي")):dual("Connecte-toi pour retrouver tes progrès","سجّل الدخول لحفظ تقدمك")}</small></span><span class="dr-chevron">${drawerIcon("arrow")}</span></button>
+  <button class="dr-account" type="button" data-go="${u||preview?"profile":"account"}">${drawerAccountAvatar(preview)}
+   <span class="dr-account-copy"><b>${u?Account.label():preview?esc(preview.name):dual("Bienvenue !","مرحباً!")}</b><small>${u?(Account.avatarFounder&&u.emailVerified?dual("Fondateur · Mon profil","المؤسس · ملفي"):dual("Mon profil","ملفي")):preview?dual("Synchronisation…","جارٍ التحديث…"):dual("Connecte-toi pour retrouver tes progrès","سجّل الدخول لحفظ تقدمك")}</small></span><span class="dr-chevron">${drawerIcon("arrow")}</span></button>
   ${u?menuItem("account","account",dual("Gérer mon compte","إدارة حسابي"),current==="account"):""}
   <div class="dr-admin-slot" data-admin-slot hidden></div></div>`+
  MENU_GROUPS.map(group=>menuSection(dual(...group.label),group.items.map(([k,ic,fr,ar])=>menuItem(k,ic,dual(fr,ar),current===k,k==="join"&&!multi)).join(""))).join("")+
@@ -232,15 +232,15 @@ function renderHome(){VIEW="home";
   const sh=typeof savedHost==="function"&&savedHost(),sp=typeof savedPlayer==="function"&&savedPlayer();
   const resume=(sh&&!sp)?`<div class="card resume-card"><div><b>⏯ Une partie est en cours</b><span>Code ${esc(sh.code)} · ${sh.e.ph==="lobby"?"salle d'attente":sh.e.ph==="end"?"podium":`question ${sh.e.qi+1}/${sh.e.sel.length}`}</span></div><button class="btn" id="rs-host">Reprendre</button><button class="btn ghost" id="rs-drop">Terminer</button></div>`
     :sp?`<div class="card resume-card"><div><b>🎒 Tu étais dans la partie ${esc(sp.code)}</b><span>${esc(sp.n)}</span></div><button class="btn" id="rs-pl">Rejoindre à nouveau</button><button class="btn ghost" id="rs-pdrop">Non merci</button></div>`:"";
-  const progress=profilePlus();
-  app.innerHTML=topbar(`<button id="accountTop">${Account.user?Account.label():dual("Connexion","دخول")}</button>`)+`<main class="wrap landing compact-home">${resume}
+  const preview=ProfilePreview.read(),progress=preview||profilePlus();
+  app.innerHTML=topbar(`<button id="accountTop">${Account.user?Account.label():preview?esc(preview.name)+" …":dual("Connexion","دخول")}</button>`)+`<main class="wrap landing compact-home">${resume}
    <div class="home">
     <section class="hero home-intro" aria-labelledby="home-title">
       <div class="home-intro-copy">
        <p class="home-eyebrow">${dual("APPRENDRE · CRÉER · JOUER","تعلّم · أنشئ · العب")}</p>
        <h1 id="home-title">${dual("Apprendre en <span>jouant.</span>","تعلّم <span>باللعب.</span>")}</h1>
        <p class="home-tagline">${dual("Quiz interactifs, leçons immersives et défis en classe.","اختبارات تفاعلية ودروس غامرة وتحديات في القسم.")}</p>
-       <button id="profilePlus" aria-label="${dual("Ouvrir mon profil","فتح ملفي")}"><span>${Account.founder?Account.label():dual("Mon profil","ملفي")}</span><span class="home-progress"><bdi>${progress.xp} XP</bdi> <bdi>🔥 ${progress.days}</bdi></span></button>
+       <button id="profilePlus" aria-label="${dual("Ouvrir mon profil","فتح ملفي")}"><span>${Account.founder?Account.label():preview?dual("Synchronisation…","جارٍ التحديث…"):dual("Mon profil","ملفي")}</span><span class="home-progress"><bdi>${progress.xp} XP</bdi> <bdi>🔥 ${progress.days}</bdi></span></button>
       </div>
       <button class="hero-char" id="hero-char" aria-label="${Account.founder?dual("Mon profil","ملفي"):dual("Changer de personnage","تغيير الشخصية")}"></button>
     </section>
@@ -262,7 +262,7 @@ function renderHome(){VIEW="home";
   bindBar();heroStart();bindTools(false);
   if(matchMedia("(pointer:fine) and (prefers-reduced-motion:no-preference)").matches)$(".landing").onpointermove=e=>e.currentTarget.style.setProperty("--lightX",Math.round(e.clientX/innerWidth*100)+"%");
   $("#profilePlus").onclick=showProfilePlus;
-  $("#accountTop").onclick=()=>Account.user?showProfilePlus():accountScreen();
+  $("#accountTop").onclick=()=>Account.user||ProfilePreview.read()?showProfilePlus():accountScreen();
   $("#quick").onsubmit=async e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;if(!/^\d{4}$/.test(pin)){toast(dual("Le code contient 4 chiffres.","الرمز يتكون من 4 أرقام."));$("#pin").focus();return}const form=e.currentTarget,button=$("#r-join");button.disabled=true;const course=await CourseClassroom.inspect(pin);if(!form.isConnected)return;button.disabled=false;if(course){CourseClassroom.joinDialog(pin);return}renderJoin();$("#f-code").value=pin;$("#f-name").focus()};
   $("#pin").oninput=e=>e.target.value=e.target.value.replace(/[^0-9]/g,"");
   const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}

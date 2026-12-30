@@ -85,6 +85,15 @@ function pagePlus(title,content,back=renderHome){
  bindBar();$("#returnPlus").onclick=back;scrollTo(0,0)
 }
 function showProfilePlus(){
+ const preview=ProfilePreview.read();
+ if(preview){
+  pagePlus(dual("Mon profil","ملفي"),`<section class="card center">
+   <h2>${esc(preview.name)}</h2><div class="portrait">${charSVG(preview.avatar,"happy")}</div>
+   <b>${preview.xp} XP · 🔥 ${preview.days} · ◆ ${preview.coins}</b>
+   <p class="muted" role="status">${dual("Aperçu enregistré sur cet appareil. Connexion en cours…","معاينة محفوظة على هذا الجهاز. جارٍ الاتصال…")}</p>
+   <button class="sbtn" id="accountOpen">${dual("Se connecter","تسجيل الدخول")}</button></section>`);
+  VIEW="collection";$("#accountOpen").onclick=()=>accountScreen();return
+ }
  const p=profilePlus(),av=currentProfileAvatar();
  const badges=[p.xp&&"🏅 "+dual("Premier quiz","أول اختبار"),p.days>=3&&"🔥 3 "+dual("jours","أيام"),...p.wins.map(m=>"★ "+worlds()[m][0])].filter(Boolean);
  pagePlus(dual("Mon profil","ملفي"),`${Account.founder?founderCollection(av):""}
