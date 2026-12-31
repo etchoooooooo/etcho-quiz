@@ -45,7 +45,9 @@ data class Lesson(val title: String, val duration: Double, val offset: Long,
             require(size in 2..(12*MB) && file.length()-4-size in 1L..(50L*MB))
             val header = ByteArray(size)
             stream.readFully(header)
-            val h = JSONObject(String(header, Charsets.UTF_8))
+            parse(JSONObject(String(header, Charsets.UTF_8)),size+4L)
+        }
+        fun parse(h:JSONObject, offset:Long=0L):Lesson {
             require(h.getString("format") == "etcho-ar/1")
             val plan = h.getJSONObject("plan")
             val duration = plan.getDouble("duration")
@@ -71,7 +73,7 @@ data class Lesson(val title: String, val duration: Double, val offset: Long,
                     }
                 }
             }
-            Lesson(h.getString("title").take(90), duration, size+4L, cues, models)
+            return Lesson(h.getString("title").take(90), duration, offset, cues, models)
         }
     }
 }

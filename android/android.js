@@ -3,7 +3,7 @@ window.ETCHO_PUBLIC="https://etchoooooooo.github.io/etcho-quiz/";
 (()=>{
  let busy=false;
  async function write(url,name,mode="file:"){
-  if(busy)return;
+  if(busy)return false;
   busy=true;
   try{
    const blob=url instanceof Blob?url:await (await fetch(url)).blob();
@@ -19,10 +19,11 @@ window.ETCHO_PUBLIC="https://etchoooooooo.github.io/etcho-quiz/";
     for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     await send("data:"+btoa(binary));
    }
-   await send(mode+name);
-  }catch{alert("Export impossible. Vérifie l’espace disponible et réessaie.")}
+   await send(mode+name);return true;
+  }catch{if(mode==="guided:")return false;alert("Export impossible. Vérifie l’espace disponible et réessaie.")}
   finally{busy=false}
  }
+ window.startGuidedAR=plan=>write(new Blob([JSON.stringify(plan)]),"open","guided:");
  window.shareAndroidCourse=file=>write(file,file.name,"share:");
  document.addEventListener("click",e=>{
    const a=e.target.closest?.("a[download]");

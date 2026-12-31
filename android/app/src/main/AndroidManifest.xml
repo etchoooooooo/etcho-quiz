@@ -7,10 +7,10 @@
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
  <uses-feature android:name="android.hardware.camera.ar" android:required="false"/>
- <application android:label="Etcho Quiz Complet" android:icon="@drawable/etcho" android:theme="@style/EtchoTheme"
+ <application android:label="Etcho Quiz Live" android:icon="@drawable/etcho" android:theme="@style/EtchoTheme"
    android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false">
   <meta-data android:name="com.google.ar.core" android:value="optional"/>
-  <activity android:name=".NativeArActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
+  <activity android:name=".NativeArActivity" android:theme="@style/ArOverlay" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
   <activity android:name=".StudioActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".HomeActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize" android:exported="true">
    <intent-filter>

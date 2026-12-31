@@ -46,7 +46,26 @@ open class StudioActivity : AppCompatActivity() {
         }
     }
 
+    private var inAr=false
+    private val livePlayer=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){
+        inAr=false
+        GuidedLesson.sessions.remove(capability)
+        browser.evaluateJavascript("window.endGuidedAR?.()",null)
+    }
+    private fun updateClock(message:String){
+        val session=GuidedLesson.sessions[capability]?:return
+        if(message=="lost"){session.lost=true;return}
+        if(!message.startsWith("clock:") || message.length>90)return
+        val parts=message.split(':')
+        if(parts.size!=3)return
+        val time=parts[1].toDoubleOrNull()?.takeIf{it in 0.0..3901.0}?:return
+        val rate=parts[2].toDoubleOrNull()?.takeIf{it in 0.0..16.0}?:return
+        session.position=(time*1000).toLong()
+        session.updated=android.os.SystemClock.elapsedRealtime()
+        session.rate=rate
+    }
     private fun device(command:String) {
+        if(inAr){updateClock(command);return}
         when(command){
             "scan" -> scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                 .setPrompt("Scanne un QR Etcho Quiz").setOrientationLocked(false).setBeepEnabled(false))
@@ -193,6 +212,21 @@ open class StudioActivity : AppCompatActivity() {
             return true
         }
         val dest=transfer?:return false
+        if(data=="guided:open"){
+            if(inAr || dest.length() !in 1L..2000000L)return false
+            val url=Uri.parse(browser.url.orEmpty())
+            if(!trusted(url)||url.path!="/assets/www/$STUDIO"||url.getQueryParameter("watch")!="1")return false
+            val parsed=try{Lesson.parse(org.json.JSONObject(dest.readText()))}
+                finally {transfer=null;dest.delete()}
+            GuidedLesson.sessions[capability]=GuidedLesson(parsed)
+            inAr=true
+            try {
+                livePlayer.launch(Intent(this,NativeArActivity::class.java).putExtra("guided",capability))
+            } catch(e:Exception){
+                GuidedLesson.sessions.remove(capability);inAr=false;return false
+            }
+            return true
+        }
         if(data.startsWith("share:")){
             val name=data.removePrefix("share:").replace(Regex("[^a-zA-Z0-9_. -]"),"_").takeLast(110)
             if(!name.endsWith(".etcho-ci") || dest.length() !in 1L..5242880L)return false
@@ -218,9 +252,10 @@ open class StudioActivity : AppCompatActivity() {
         if(dest.length()+bytes.size>MAX_FILE)return false
         dest.appendBytes(bytes);return true
     }
-    override fun onPause(){browser.onPause();super.onPause()}
+    override fun onPause(){if(!inAr)browser.onPause();super.onPause()}
     override fun onResume(){super.onResume();browser.onResume()}
     override fun onDestroy(){
+        GuidedLesson.sessions.remove(capability)
         chooser?.onReceiveValue(null);camera?.deny()
         transfer?.delete();saveTarget?.delete()
         leaveFull();(browser.parent as? ViewGroup)?.removeView(browser);browser.destroy()

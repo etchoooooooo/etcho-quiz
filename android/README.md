@@ -1,6 +1,8 @@
 # Etcho Quiz Android
 
-Le lanceur ouvre directement l’accueil Etcho Quiz. Le menu donne accès à la bibliothèque ARCore et au scanner. Le paquet ma.etcho.quiz.full possède son propre stockage.
+Les invitations AR par QR, lien ou jeton conservent la connexion et le son de la salle dans la WebView. Le lecteur natif reçoit le plan et la position audio. Pour utiliser 8th Wall, ouvrir la même invitation dans le navigateur.
+
+Le lanceur ouvre directement l’accueil Etcho Quiz. Le menu donne accès à la bibliothèque ARCore et au scanner. Le paquet ma.etcho.quiz.live possède son propre stockage.
 
 Le workflow de la branche android-app prépare les ressources, lance les tests, compile et vérifie la signature de l’APK de débogage. Les données locales sont supprimées en cas de désinstallation. Conserver les fichiers originaux.
 

@@ -6,11 +6,11 @@ android {
     namespace = "ma.etcho.quiz"
     compileSdk = 36
     defaultConfig {
-        applicationId = "ma.etcho.quiz.full"
+        applicationId = "ma.etcho.quiz.live"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -20,6 +20,17 @@ import kotlinx.coroutines.*
 import java.io.FileInputStream
 import kotlin.math.atan2
 
+// The WebView retains the invitation, audio and PeerJS connection. Only the
+// validated plan and the current playback clock are shared, in memory.
+internal class GuidedLesson(val lesson:Lesson) {
+    var position=0L
+    var updated=0L
+    var rate=0.0
+    var lost=false
+    fun time(now:Long):Long = (position + ((now-updated).coerceIn(0L,1200L)*rate).toLong())
+        .coerceIn(0L,(lesson.duration*1000).toLong())
+    companion object { val sessions=mutableMapOf<String,GuidedLesson>() }
+}
 class NativeArActivity : AppCompatActivity() {
     private lateinit var view: ARSceneView
     private lateinit var status: TextView
@@ -29,6 +40,8 @@ class NativeArActivity : AppCompatActivity() {
     private lateinit var timeline: SeekBar
     private lateinit var contentRoot: Node
     private lateinit var robot: ModelNode
+    private val key by lazy { intent.getStringExtra("guided") }
+    private val guided by lazy { key?.let { GuidedLesson.sessions[it] } }
     private val input by lazy { localFile(intent.getStringExtra("file")) }
     private var anchor: AnchorNode? = null
     private var lesson: Lesson? = null
@@ -54,8 +67,9 @@ class NativeArActivity : AppCompatActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if(key!=null && guided==null){finish();return}
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val frame=FrameLayout(this)
+        val frame=FrameLayout(this).apply{setBackgroundColor(Color.BLACK)}
         status=label("Démarrage de la caméra…",15,"#FFFFFF",true)
         caption=label("",15,"#FFFFFF")
         val header=column().apply{
@@ -64,7 +78,7 @@ class NativeArActivity : AppCompatActivity() {
         }
         val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
         top.addView(action("Retour"){finish()})
-        top.addView(action("Lecteur 3D"){web(STUDIO,input);finish()})
+        top.addView(action("Lecteur 3D"){if(guided==null)web(STUDIO,input);finish()})
         header.add(top,4)
         val footer=column().apply{
             setPadding(dp(12),dp(6),dp(12),dp(12));setBackgroundColor(Color.parseColor("#DC1F143F"))
@@ -90,6 +104,10 @@ class NativeArActivity : AppCompatActivity() {
         }.apply{isEnabled=false}
         listOf(play,move,action("↻"){yaw+=30f;transform()}).forEach {
             actions.addView(it,LinearLayout.LayoutParams(0,-2,1f).apply {setMargins(dp(2),0,dp(2),0)})
+        }
+        if(guided!=null){
+            play.visibility=View.GONE
+            footer.add(label("En direct • Lecture pilotée par le formateur",13,"#81EBD5"),0)
         }
         footer.add(actions,4)
         frame.addView(header,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
@@ -131,6 +149,7 @@ class NativeArActivity : AppCompatActivity() {
         }catch(e:Exception){failure("Mode AR indisponible. Utilise le lecteur 3D.")}
     }
     private fun prepare(){
+        guided?.let { lesson=it.lesson;caption.text=it.lesson.title;ready=true;return }
         val file=input
         if(file==null){ready=true;caption.text="Démo • Pince pour changer la taille.";return}
         lifecycleScope.launch {
@@ -172,7 +191,7 @@ class NativeArActivity : AppCompatActivity() {
         status.text="Position fixe • Pince pour zoomer."
         if(first){
             demoStart=SystemClock.elapsedRealtime()
-            if(player==null && input==null)play.text="Pause"
+            if(guided==null && player==null && input==null)play.text="Pause"
         }
     }
     private fun transform(){
@@ -197,6 +216,10 @@ class NativeArActivity : AppCompatActivity() {
         val now=SystemClock.elapsedRealtime()
         if(now-lastTick<32)return
         lastTick=now
+        val live=guided
+        if(live!=null && (live.lost || GuidedLesson.sessions[key.orEmpty()]!==live)){
+            failure("Connexion interrompue. Reviens au cours pour te reconnecter.");return
+        }
         val tracked=f.camera.trackingState==TrackingState.TRACKING
         if(anchor==null){
             val hint=if(tracked)"Touche la grille sur une table pour placer le robot." else "Balaye lentement une table bien éclairée."
@@ -212,7 +235,7 @@ class NativeArActivity : AppCompatActivity() {
         }
         if(!choosing&&status.text.toString().startsWith("Suivi"))status.text="Position fixe • Pince pour zoomer."
         if(wasPlaying){p?.start();wasPlaying=false}
-        val ms=p?.currentPosition?.toLong()?: (demoTime+if(demoRunning)now-demoStart else 0L)
+        val ms=live?.time(now)?:p?.currentPosition?.toLong()?: (demoTime+if(demoRunning)now-demoStart else 0L)
         val second=ms/1000.0
         val l=lesson
         val i=l?.at(second) ?: ((ms/4000)%5).toInt()
@@ -272,6 +295,7 @@ class NativeArActivity : AppCompatActivity() {
         super.onPause()
     }
     override fun onDestroy(){
+        if(!isChangingConfigurations)key?.let{GuidedLesson.sessions.remove(it)}
         loading?.cancel();player?.release();player=null;super.onDestroy()
     }
 }

@@ -31,3 +31,19 @@ class LessonTest {
     @Test fun rejectsWrongContainer(){assertTrue(runCatching{read(version="wrong")}.isFailure)}
     @Test fun rejectsInvalidFirstTimestamp(){assertTrue(runCatching{read(first=1.0)}.isFailure)}
 }
+
+class LiveTest {
+    @org.junit.Test fun followsPlayPauseSeekAndReset(){
+        val info=org.json.JSONObject("""{"format":"etcho-ar/1","title":"Live","plan":{"version":1,"duration":6,"cues":[{"at":0,"animation":"Greeting"},{"at":2,"animation":"Idle"}]}}""")
+        val session=GuidedLesson(Lesson.parse(info))
+        session.position=1700L;session.updated=200L;session.rate=1.0
+        assertEquals(2100L,session.time(600L))
+        assertEquals(1,session.lesson.at(session.time(600L)/1000.0))
+        session.rate=0.0;session.position=2200L
+        assertEquals(2200L,session.time(4000L))
+        session.position=0L
+        assertEquals(0L,session.time(6000L))
+        session.position=5900L;session.rate=1.0
+        assertEquals(6000L,session.time(8000L))
+    }
+}

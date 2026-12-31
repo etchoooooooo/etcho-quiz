@@ -127,3 +127,65 @@ for key in ('autoAR','table','manualAR','surface','world'):
  s=s.replace('id="'+key+'"','hidden id="'+key+'"')
 s=re.sub(r'<details><summary data-ar="كيف أضع الروبوت.*?</details>','''<details><summary data-ar="كيف أثبّت الروبوت فوق الطاولة؟">Comment placer le robot sur une table ?</summary><p data-ar="من القائمة افتح ملفات .etcho واستورد الدرس واختر ARCore.">Dans le menu, ouvre Fichiers .etcho et ARCore, importe le cours et choisis ARCore.</p></details>''',s,flags=re.S)
 p.write_text(s)
+
+# An AR invitation carries a PeerJS session token, independent of numeric quiz PINs.
+patch('js/app.js','      </form>\n      <div class="home-role-grid">','''        <button class="sbtn" type="button" id="joinAR" style="width:100%;margin-top:8px">${dual("Lien ou code AR","رابط أو رمز AR")}</button>
+      </form>
+      <div class="home-role-grid">''')
+patch('js/app.js','  bindBar();heroStart();bindTools(false);','''  bindBar();heroStart();bindTools(false);
+  $("#joinAR").onclick=()=>{
+    const input=prompt(dual("Colle le lien ou le code AR du formateur.","ألصق رابط أو رمز حصة AR من المكوّن."))?.trim();
+    if(!input)return;
+    let key=input.replace(/^#/,"");
+    if(input.startsWith(ETCHO_PUBLIC+"assets/ar/index.html?")){
+      try{const u=new URL(input);if(u.searchParams.get("watch")==="1")key=u.hash.slice(1)}catch{}
+    }
+    if(!/^[a-f0-9]{32}[.][a-f0-9]{32}$/.test(key))return toast(dual("Lien AR invalide. Pour un code à 4 chiffres, utilise Entrer.","رابط غير صالح. للرمز من 4 أرقام اختر دخول."));
+    location.assign("./assets/ar/index.html?watch=1&ui="+(LANG==="ar"?"ar":"fr")+"#"+key);
+  };''')
+patch('assets/ar/index.html','<div id="modes" class="as-actions">','''<div id="liveModes" class="as-actions" hidden>
+<button type="button" class="btn" id="nativeLive" data-ar="ARCore · فوق الطاولة">ARCore · Sur la table</button>
+<button type="button" class="btn ghost" id="webLive" data-ar="8th Wall · المتصفح">8th Wall · Navigateur ↗</button>
+</div><small id="liveInfo" role="status"></small>
+<div id="modes" class="as-actions">''')
+patch('assets/ar/studio.js','   viewer=follow(rec.audio);','''   viewer=follow(rec.audio);
+   const native=$('nativeLive'),external=$('webLive'),audioEl=rec.audio;
+   const info=$('liveInfo');
+   $('liveModes').hidden=false;
+   native.disabled=!window.EtchoDevice||!window.EtchoSave;
+   if(native.disabled)info.textContent=t("Mets à jour Android System WebView pour utiliser ARCore.","حدّث Android System WebView لاستعمال ARCore.");
+   let tick=null,leaving=false;
+   function clock(){
+    if(!tick)return;
+    EtchoDevice.postMessage(closed?'lost':'clock:'+audioEl.currentTime+':'+(audioEl.paused||audioEl.ended?0:audioEl.playbackRate))
+   }
+   const events=['play','playing','pause','seeked','ended','ratechange'];
+   window.endGuidedAR=()=>{
+    clearInterval(tick);tick=null;
+    events.forEach(n=>audioEl.removeEventListener(n,clock));
+    native.disabled=closed;external.disabled=false;info.textContent=''
+   };
+   native.onclick=async()=>{
+    if(closed||tick)return;
+    native.disabled=true;external.disabled=true;
+    info.textContent=t("Ouverture d’ARCore…","جاري فتح ARCore…");
+    view?.flat();
+    const ok=await startGuidedAR({format:'etcho-ar/1',title:lesson.title,plan:lesson.plan});
+    if(!ok){
+     endGuidedAR();info.textContent=t("ARCore indisponible. Essaie la vue 3D.","تعذر فتح ARCore. جرّب عرض 3D.");return
+    }
+    tick=setInterval(clock,200);
+    events.forEach(n=>audioEl.addEventListener(n,clock));clock()
+   };
+   external.onclick=()=>{
+    if(tick)return;
+    view?.flat();
+    const url=new URL('assets/ar/index.html',window.ETCHO_PUBLIC);
+    url.search='?watch=1&ui='+(ar?'ar':'fr');url.hash=token;
+    info.textContent=t("Dans le navigateur, choisis Sans WebXR · 8th Wall.","في المتصفح اختر 8th Wall.");
+    leaving=true;audioEl.muted=true;location.href=url.href;
+    setTimeout(()=>{if(!document.hidden){leaving=false;audioEl.muted=false}},1800)
+   };
+   document.addEventListener('visibilitychange',()=>{
+    if(leaving&&!document.hidden){leaving=false;audioEl.muted=false}
+   });''')
