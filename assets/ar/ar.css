@@ -136,3 +136,11 @@ html.cameraWide,html.cameraWide body{overflow:hidden;overscroll-behavior:none}
 
 #findTerms:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 #findTerms .btn{font-size:.9rem;padding:7px 12px;min-height:34px;box-shadow:none;border:1px solid var(--line);overflow-wrap:anywhere}
+
+#overlay.xr #worldStatus{color:#cefff4}
+#overlay #lockRobot[aria-pressed=true]{background:#16624f;color:#fff;border-color:#39d9ac}
+#overlay #lockRobot,#overlay #reposition{min-height:42px;padding:9px 13px;font-size:14px}
+#overlay #place{max-width:94%;white-space:normal}
+#overlay #worldStatus{flex:1 1 170px;line-height:1.4}
+#overlay #stage{touch-action:none}
+#modes .btn{white-space:normal;overflow-wrap:anywhere}
