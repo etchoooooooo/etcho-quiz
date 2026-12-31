@@ -11,8 +11,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.UUID
@@ -23,24 +21,13 @@ class MainActivity: AppCompatActivity() {
     private val pick=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri != null) importLesson(uri)
     }
-    private val scan=registerForActivityResult(ScanContract()){result->
-        result.contents?.let { url->
-            val u=Uri.parse(url)
-            if(url.startsWith(PUBLIC) && u.host=="etchoooooooo.github.io" &&
-                u.path in listOf("/etcho-quiz/","/etcho-quiz/index.html","/etcho-quiz/assets/ar/index.html")){
-                val dest=if(u.path?.endsWith("/ar/index.html")==true) STUDIO else HOME
-                web(dest+(u.encodedQuery?.let{"?"+it}?:"")+(u.encodedFragment?.let{"#"+it}?:""))
-            } else note("Scanne un QR de classe Etcho Quiz.")
-        }
-    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val page=column().apply{setPadding(dp(18),dp(18),dp(18),dp(28))}
         val brand=LinearLayout(this).apply {gravity=Gravity.CENTER_VERTICAL}
         brand.addView(ImageView(this).apply {setImageResource(R.drawable.etcho)},dp(48),dp(48))
-        brand.addView(label("  Etcho Quiz",23,bold=true),LinearLayout.LayoutParams(0,-2,1f))
-        brand.addView(action("QR"){scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("Scanne le code de la classe").setOrientationLocked(false).setBeepEnabled(false))})
+        brand.addView(label("  Mes cours AR",20,bold=true),LinearLayout.LayoutParams(0,-2,1f))
+        brand.addView(action("Retour"){finish()})
         page.add(brand)
         val hero=column().apply{background=panel("#251452",26);setPadding(dp(18),dp(14),dp(18),dp(19))}
         hero.add(label("ATELIER  •  ARCORE",12,"#81EBD5",true),0)
@@ -48,15 +35,13 @@ class MainActivity: AppCompatActivity() {
         hero.add(label("Vise une table, touche la surface et découvre le robot en réalité augmentée.",15,"#EAE4FF"),0)
         hero.add(action("Lancer la démo AR",true){launchNative(null)},14)
         page.add(hero,18)
-        page.add(action("Quiz et jeux de classe",true){web()},14)
-        page.add(action("Cours interactifs"){web("index.html?android=course")})
         page.add(action("Studio AR  •  Créer et présenter"){web(STUDIO)})
         page.add(label("Ma bibliothèque",22,bold=true),19)
         page.add(label("Les cours importés restent sur cet appareil.",14,"#605979"),0)
         page.add(action("＋  Importer un fichier .etcho",true){pick.launch(arrayOf("*/*"))})
         rows=column()
         page.add(rows)
-        page.add(label("Les sessions en direct, le compte et les vidéos en ligne nécessitent Internet.",13,"#665E7B"),16)
+        page.add(label("Pour retrouver un cours du Studio ici, exporte son fichier .etcho et importe-le sur cet écran.",13,"#665E7B"),16)
         content(ScrollView(this).apply{setBackgroundColor(Color.parseColor("#F7F6FF"));addView(page)})
         if(savedInstanceState==null && intent.action==Intent.ACTION_VIEW){
             intent.data?.takeIf{it.scheme=="content"}?.let { uri->

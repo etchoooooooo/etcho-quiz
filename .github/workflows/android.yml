@@ -31,9 +31,10 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk Etcho-Quiz-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Etcho-Quiz-debug.apk
           unzip -tq Etcho-Quiz-debug.apk
-          for asset in index.html assets/ar/robot.glb js/android.js assets/ar/vendor/three.min.js; do
+          for asset in index.html assets/ar/robot.glb js/android.js js/app.js js/interactive-course.js js/host.js js/arena.js js/learn.js js/results.js js/public-library.js assets/ar/vendor/three.min.js vendor/pdf.min.js vendor/pdf.worker.min.js vendor/jszip.min.js vendor/exceljs.min.js vendor/firebase-auth-compat.js; do
             unzip -Z1 Etcho-Quiz-debug.apk "assets/www/$asset"
           done
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging Etcho-Quiz-debug.apk | grep -F "launchable-activity: name='ma.etcho.quiz.HomeActivity'"
           sha256sum Etcho-Quiz-debug.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

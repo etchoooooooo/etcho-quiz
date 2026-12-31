@@ -41,7 +41,6 @@ assets/ar/vendor/posit1.js
 assets/ar/vendor/qrcode.js
 assets/ar/vendor/svd.js
 assets/ar/vendor/three.min.js
-assets/ar/world.js
 assets/arenas.webp
 assets/icons/apple-touch-icon.png
 assets/icons/favicon-48.png

@@ -1,8 +1,10 @@
 # Etcho Quiz Android
 
+Le lanceur ouvre directement l’accueil Etcho Quiz. Le menu donne accès à la bibliothèque ARCore et au scanner. Le paquet ma.etcho.quiz.full possède son propre stockage.
+
 Le workflow de la branche android-app prépare les ressources, lance les tests, compile et vérifie la signature de l’APK de débogage. Les données locales sont supprimées en cas de désinstallation. Conserver les fichiers originaux.
 
-Pour Android Studio, cloner tout le dépôt de cette branche. Avec Python 3.10 ou supérieur, lancer `python -X utf8 android/prepare.py` à la racine avant d’ouvrir le projet `android`. Relancer cette commande après une modification des ressources Web.
+Pour Android Studio, cloner tout le dépôt de cette branche. Avec Node.js, npm et Python 3.10 ou supérieur, lancer `python -X utf8 android/prepare.py` à la racine avant d’ouvrir le projet `android`. Relancer cette commande après une modification des ressources Web.
 
 ## Construction sur Windows
 
@@ -25,9 +27,9 @@ chmod +x gradlew
 - Tester les deux lecteurs depuis la même fiche. Le lecteur natif utilise le robot classique, les repères audio, les sous-titres et les modèles GLB simples embarqués sans textures ni extensions obligatoires. Il vise les tables horizontales. Le lecteur 3D intégré prend aussi en charge les objets externes ou plus complexes selon les limites du studio. Les objets externes nécessitent Internet.
 - Ouvrir un fichier .etcho-ci depuis Cours interactifs puis Ouvrir un cours partagé. Pour partager un cours AR créé dans le studio, l’exporter puis l’importer dans la bibliothèque Android. Les deux espaces de stockage sont distincts.
 - Scanner un QR Etcho Quiz depuis l’accueil et vérifier la connexion en direct. Les liens de classe visent l’adresse publique du site. Une caméra et une connexion sont nécessaires pour rejoindre une session.
-- Tester le mode avion après installation. Les documents privés de l’utilisateur sont exclus du projet. Le robot, le moteur WebGL, les écrans locaux et les ressources de quiz sont dans app/src/main/assets/www. Les bibliothèques de lecture de PDF et de présentations, Firebase, la classe en direct, les vidéos distantes et les services d’IA peuvent demander Internet.
-- L’accueil, la bibliothèque, la lecture ARCore/Filament, le scanner et la gestion des fichiers sont en Kotlin. Les écrans historiques de quiz, l’éditeur AR et Course Interactive réutilisent les fichiers embarqués du projet dans Android System WebView. La connexion Google ouvre le navigateur externe. Sa session ne revient pas dans l’application. La configuration Firebase du site est conservée, sans garantie de connexion sur l’origine locale. Les règles et identifiants administratifs n’ont pas été modifiés.
-- La caméra libre est une superposition à l’écran. ARCore assure le suivi spatial dans le lecteur natif. Les services AR peuvent exiger une installation séparée. Aucun module 8th Wall n’est distribué dans cette application.
+- Tester le mode avion après installation. Les documents privés de l’utilisateur sont exclus du projet. Le robot, le moteur WebGL, les écrans locaux et les ressources de quiz sont dans app/src/main/assets/www. PDF.js, JSZip, ExcelJS et les polices sont embarqués. Firebase, la classe en direct, les vidéos distantes et les services d’IA peuvent demander Internet.
+- La bibliothèque locale AR, la lecture ARCore/Filament, le scanner et la gestion des fichiers sont en Kotlin. Les écrans historiques de quiz, l’éditeur AR et Course Interactive réutilisent les fichiers embarqués du projet dans Android System WebView. La connexion Google ouvre le navigateur externe. Sa session ne revient pas dans l’application. La configuration Firebase du site est conservée, sans garantie de connexion sur l’origine locale. Les règles et identifiants administratifs n’ont pas été modifiés.
+- La caméra libre est une superposition à l’écran. ARCore assure le suivi spatial dans le lecteur natif. Les services AR peuvent exiger une installation séparée. Le lecteur natif utilise ARCore. Aucun module 8th Wall n’est distribué dans l’application.
 
 ## Dépendances
 
