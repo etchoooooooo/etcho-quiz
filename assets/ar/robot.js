@@ -61,10 +61,9 @@ const EtchoRobot=(()=>{
   }
   let live=true,mode='flat',session=null,source=null,space=null,stream=null;
   let dirty=true,shown=-1,lastIndex=-1,prev=-1,energy=0,stamp=0,epoch=0;
-  let stopWorld=null,worldXR=null,worldReady=false,worldTracking=false,worldPhase='',worldResume=false,worldTimer=null;
+  let stopWorld=null,worldXR=null,worldReady=false,worldTracking=false,worldPhase='',worldResume=false;
 
   function clearWorld(){
-   clearTimeout(worldTimer);worldTimer=null;
    const stop=stopWorld;stopWorld=null;stop?.();
    worldReady=false;worldTracking=false;worldPhase='';worldXR=null;worldResume=false;
    $('worldFeed').hidden=true;$('worldAim').hidden=true;$('worldStatus').hidden=true;
@@ -226,7 +225,7 @@ const EtchoRobot=(()=>{
    for(const id of [g.id,g.second])if(id!=null&&stage.hasPointerCapture(id))stage.releasePointerCapture(id)
   }
   listen(stage,'pointerdown',e=>{
-   if(e.target.closest('button'))return;
+   if(e.target.closest('button,#arBoot'))return;
    if(turning){
     e.preventDefault();e.stopPropagation();
     if(!turning.second&&e.pointerType==='touch'){
@@ -480,9 +479,67 @@ const EtchoRobot=(()=>{
   $('reposition').onclick=()=>mode==='world'?worldReset():resetPlacement();
   $('manualDepth').onchange=()=>mode==='world'?worldReset():resetPlacement();
   $('distance').oninput=()=>{layout();if(pinned&&!placed&&$('manualDepth').checked)manualPose(pointer,true)};
+  // Startup is complete only when the camera is producing usable poses.
+  // Invalidate callbacks from previous attempts even if permission resolves late.
+  let deadline=null,bootStage='',retryStart=null;
+  const boot=$('arBoot');
+  function endWait(){
+   clearTimeout(deadline);deadline=null;bootStage='';boot.hidden=true
+  }
+  function message(fr,ar){
+   $('bootText').textContent=t(fr,ar);
+   $('bootRetry').hidden=true;$('bootFree').hidden=retryStart===openCamera;
+   $('bootCancel').textContent=t('Annuler','إلغاء');
+   $('place').hidden=true;boot.hidden=false
+  }
+  function interrupted(fr,ar){
+   const retry=retryStart;
+   flat();retryStart=retry;
+   message(fr,ar);$('bootRetry').hidden=false;
+   $('bootCancel').textContent=t('Vue 3D','عرض 3D');
+   hint(fr,ar)
+  }
+  function waitFor(stageName,ms,fr,ar,expired){
+   endWait();bootStage=stageName;
+   const id=epoch;
+   message(fr,ar);
+   deadline=setTimeout(()=>{
+    if(live&&id===epoch&&bootStage===stageName)expired()
+   },ms)
+  }
+  function permissionsWait(){
+   waitFor('permissions',20000,'Autorise la caméra et les capteurs si demandé.','اسمح بالكاميرا والحساسات إذا طلب المتصفح ذلك.',
+    ()=>interrupted('Autorisation en attente. Vérifie les permissions du site puis réessaie.','ما وصلش الإذن. راجع صلاحيات الموقع وعاود المحاولة.'))
+  }
+  function cameraWait(){
+   waitFor('camera',12000,'Ouverture de la caméra…','جارٍ فتح الكاميرا…',
+    ()=>interrupted('La caméra ne répond pas. Ferme les autres applis qui l’utilisent et réessaie.','الكاميرا ما تجاوباتش. سدّ التطبيقات اللي كتستعملها وعاود المحاولة.'))
+  }
+  function trackingWait(){
+   waitFor('tracking',12000,'Déplace lentement le téléphone devant une zone éclairée et détaillée.','حرّك الهاتف ببطء قدّام مكان مضوي وفيه تفاصيل.',()=>{
+    // Keep tracking alive so the user can recover without restarting the engine.
+    $('bootText').textContent=t('Suivi faible. Vise un autre endroit ou passe en caméra libre.','التتبّع ضعيف. وجّه الهاتف لبلاصة أخرى أو جرّب الكاميرا الحرة.');
+    $('bootRetry').hidden=false
+   })
+  }
+  function noFrames(){
+   interrupted('Aucune image de suivi reçue. Réessaie ou choisis Caméra libre.','ما وصلاتش بيانات التتبع. عاود المحاولة أو اختار كاميرا حرة.')
+  }
+  function startupError(e){
+   if(e?.type==='permission'&&['deviceorientation','devicemotion'].includes(e.permission)){
+    interrupted('Mouvement indisponible. Vérifie l’accès aux capteurs de mouvement ou choisis Caméra libre.','حساسات الحركة ما خداماش. راجع صلاحيات الحركة أو اختار كاميرا حرّة.')
+   }else if(e?.message==='Camera unavailable'||e?.name==='NotReadableError'){
+    interrupted('Caméra indisponible. Ferme les autres applis qui utilisent la caméra et vérifie son accès.','الكاميرا غير متاحة. تأكد من الإذن وسدّ التطبيقات الأخرى اللي كتستعملها.')
+   }else if(e?.name==='NotAllowedError'||e?.name==='SecurityError'||e?.message==='Motion permission denied'){
+    interrupted('Accès refusé. Autorise la caméra et le mouvement dans les réglages du navigateur.','تأكد من السماح بالكاميرا والحركة فإعدادات المتصفح.')
+   }else interrupted('Démarrage impossible. Réessaie ou sélectionne un autre mode.','تعذّر التشغيل. عاود المحاولة أو اختار وضع آخر.')
+  }
+  $('bootRetry').onclick=()=>retryStart?.();
+  $('bootFree').onclick=openCamera;
+  $('bootCancel').onclick=flat;
   function flat(){
    if(!live)return;
-   clearPose();autoMode=false;endTurn();minimize();expand.hidden=true;
+   endWait();retryStart=null;clearPose();autoMode=false;endTurn();minimize();expand.hidden=true;
    ++epoch;clearWorld();stopCamera();
    try{source?.cancel()}catch{}
    if(session){const old=session;session=null;old.end().catch(()=>{})}
@@ -501,7 +558,7 @@ const EtchoRobot=(()=>{
    flat();autoMode=automatic;
    if(!navigator.xr||!isSecureContext){if(automatic)return startWorld(false,true);xrError();return}
    const n=epoch;
-   anySurface=any;
+   anySurface=any;retryStart=()=>startXR(any,automatic);permissionsWait();
    try{
     const sess=await navigator.xr.requestSession('immersive-ar',{
      requiredFeatures:any&&!automatic?['dom-overlay']:['hit-test','dom-overlay'],
@@ -511,26 +568,36 @@ const EtchoRobot=(()=>{
     session=sess;mode='xr';controls.enabled=false;if(!rec.guided)audio.pause();base.visible=false;
     selected(automatic?'autoAR':any?'surface':'table');
     $('overlay').classList.add('xr');$('leave').hidden=false;$('placement').hidden=false;
-    $('place').hidden=false;$('place').disabled=true;$('place').textContent=t('Initialisation…','جارٍ التهيئة…');
+    cameraWait();
     sess.addEventListener('end',()=>{if(session===sess){session=null;flat()}});
     renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');
     await renderer.xr.setSession(sess);
     if(n!==epoch)return;
-    const viewer=await sess.requestReferenceSpace('viewer');
-    // Some runtimes only support plane hits. Others can also use feature points.
-    let hit=null;
-    if(sess.requestHitTestSource){
-     for(const types of [['plane']]){
-      if(n!==epoch)return;
-      try{hit=await sess.requestHitTestSource({space:viewer,entityTypes:types});if(hit)break}catch{}
-     }
-    }
+    space=renderer.xr.getReferenceSpace();
+    if(!space)throw Error('no reference space');
+    waitFor('xr-frame',10000,'Recherche de la position du téléphone…','جارٍ تحديد موضع الهاتف…',noFrames);
+    // Switch to manual distance if the hit-test source is slow.
+    let limit,abandoned=false;
+    const request=async()=>{
+     if(!sess.requestHitTestSource)return null;
+     const viewer=await sess.requestReferenceSpace('viewer');
+     if(n!==epoch||abandoned)return null;
+     return sess.requestHitTestSource({space:viewer,entityTypes:['plane']})
+    };
+    const pending=request().then(hit=>{
+     if(abandoned||n!==epoch){hit?.cancel();return null}
+     return hit
+    }).catch(()=>null);
+    const hit=await Promise.race([pending,new Promise(resolve=>{limit=setTimeout(()=>resolve(null),4000)})]);
+    clearTimeout(limit);abandoned=true;
     if(n!==epoch){hit?.cancel();return}
-    if((!any||automatic)&&!hit)throw Error('no hit-test');
-    space=renderer.xr.getReferenceSpace();source=hit;resetPlacement();
+    source=hit;
+    if(!hit)anySurface=true;
+    resetPlacement();$('place').hidden=!boot.hidden;
+    if(!hit)report('Surface indisponible. Règle la distance manuellement.','تعذّر رصد السطح. حدّد المسافة يدوياً.');
    }catch(e){if(live&&n===epoch){
     if(automatic&&e.name!=='NotAllowedError'&&e.name!=='SecurityError')return startWorld(false,true);
-    flat();xrError()
+    startupError(e)
    }}
   }
   function place(){
@@ -540,7 +607,14 @@ const EtchoRobot=(()=>{
   function updateXR(frame){
    if(!frame||!space||placed)return;
    const viewer=frame.getViewerPose(space);
-   if(!viewer){pinned=false;searching();return}
+   if(!viewer){pinned=false;if(boot.hidden)searching();return}
+   if(bootStage==='xr-frame'){
+    endWait();$('place').hidden=false;
+    if(!source&&!$('manualDepth').checked){
+     $('place').disabled=true;$('place').textContent=t('Recherche du support…','جارٍ البحث عن سطح…')
+    }
+   }
+   if(!source&&!$('manualDepth').checked)return;
    if(pinned)return;
    eye.fromArray(viewer.transform.matrix);
    if(anySurface&&$('manualDepth').checked){
@@ -556,32 +630,34 @@ const EtchoRobot=(()=>{
   }
   async function openCamera(){
    flat();const n=epoch;
+   retryStart=openCamera;permissionsWait();
    if(!rec.guided)audio.pause();hint('Autorise la caméra.','اسمح باستعمال الكاميرا.');
    try{
     if(!isSecureContext||!navigator.mediaDevices)throw Error();
     const feed=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:960}},audio:false});
     if(!live||epoch!==n){feed.getTracks().forEach(x=>x.stop());return}
-    stream=feed;video.srcObject=feed;video.hidden=false;
+    cameraWait();stream=feed;video.srcObject=feed;video.hidden=false;
     await video.play();
     if(!live||epoch!==n)return;
     camera.position.set(0,0,0);camera.rotation.set(0,0,0);controls.enabled=false;
     $('placement').hidden=false;
-    mode='free';$('lockRobot').hidden=false;$('worldStatus').hidden=false;report('Position fixe à l’écran.','المكان ثابت على الشاشة.');expand.hidden=false;selected('free');$('overlay').classList.add('manual');
+    endWait();mode='free';$('lockRobot').hidden=false;$('worldStatus').hidden=false;report('Position fixe à l’écran.','المكان ثابت على الشاشة.');expand.hidden=false;selected('free');$('overlay').classList.add('manual');
     screenPoint.moved=false;screenPoint.x=.5;screenPoint.y=.54;resize();layout();
     hint('Touche ou glisse pour placer le robot. Sa position reste fixe à l’écran, sans suivi du décor.','المس الصورة أو اسحب الروبوت. يبقى ثابتاً على الشاشة ولا يتتبع السطح.');
-   }catch{if(live&&n===epoch){flat();hint('Caméra inaccessible. Autorise-la sur la page HTTPS ou continue en 3D.','الكاميرا غير متاحة. اسمح بها على صفحة HTTPS أو استعمل عرض 3D.')}}
+   }catch(e){if(live&&n===epoch)startupError(e)}
   }
-  function worldError(){
-   const fallback=autoMode&&worldPhase==='loading';
-   flat();
-   if(fallback){openCamera();return}
-   hint('Suivi indisponible. Vérifie les permissions caméra et mouvement ou essaie Caméra libre.','التتبع غير متاح. تحقق من صلاحيات الكاميرا والحركة أو اختر كاميرا حرة.')
+  function worldError(e){
+   if(autoMode&&worldPhase==='loading'&&isSecureContext&&navigator.mediaDevices){
+    openCamera();return
+   }
+   startupError(e)
   }
   function worldMessage(fr,ar){
    refreshHint=()=>{const msg=t(fr,ar);$('hint').textContent=msg;$('worldStatus').textContent=msg};refreshHint();
   }
   async function startWorld(manual=false,automatic=false){
    flat();autoMode=automatic;const n=epoch;if(!rec.guided)audio.pause();
+   retryStart=()=>startWorld(manual,automatic);
    if(!isSecureContext||!navigator.mediaDevices){worldError();return}
    mode='world';worldPhase='loading';controls.enabled=false;renderer.clear();
    base.visible=false;selected(automatic?'autoAR':manual?'manualAR':'world');$('overlay').classList.add('world');
@@ -589,17 +665,20 @@ const EtchoRobot=(()=>{
    $('worldModelRow').hidden=false;$('worldStatus').hidden=false;
    $('worldModel').value='desk';$('manualDepth').checked=manual;$('manualDepth').disabled=false;$('distance').value=1.5;
    $('depthRow').hidden=!manual;$('place').hidden=false;$('place').disabled=true;
-   $('place').textContent=t('Chargement…','جارٍ التحميل…');layout();
+   layout();
+   waitFor('engine',22000,'Chargement du moteur AR…','جارٍ تحميل محرك الواقع المعزز…',
+    ()=>interrupted('Chargement lent. Vérifie ta connexion ou choisis Caméra libre.','التحميل بطيء. راجع الاتصال أو اختار كاميرا حرة.'));
    worldMessage('Chargement du moteur AR (première fois).','جارٍ تحميل محرك الواقع المعزز أول مرة.');
    try{
     await lib('world.js');
+    if(!live||n!==epoch)return;
     const xr=await EtchoWorld.prepare();
     if(!live||n!==epoch)return;
     if(!xr.XrDevice.isDeviceBrowserCompatible({allowedDevices:xr.XrConfig.device().MOBILE}))throw Error('Unsupported device');
-    worldXR=xr;worldPhase='ready';$('place').disabled=false;
+    endWait();$('place').hidden=false;worldXR=xr;worldPhase='ready';$('place').disabled=false;
     $('place').textContent=t('Activer la caméra','فتح الكاميرا');
     worldMessage('Appuie pour autoriser la caméra et le mouvement.','اضغط للسماح بالكاميرا والحركة.')
-   }catch(e){if(live&&n===epoch){console.warn(e);worldError()}}
+   }catch(e){if(live&&n===epoch){console.warn(e);worldError(e)}}
   }
   function worldReset(){
    if(!worldReady)return;
@@ -610,16 +689,17 @@ const EtchoRobot=(()=>{
   async function worldAction(){
    if(worldPhase==='ready'){
     const n=epoch,xr=worldXR;worldPhase='starting';$('place').disabled=true;
-    $('place').textContent=t('Initialisation…','جارٍ التهيئة…');
+    permissionsWait();
     worldMessage('Autorise la caméra et le mouvement.','اسمح بالكاميرا والحركة.');
     try{
      await EtchoWorld.permissions();
      if(!live||n!==epoch)return;
-     worldTimer=setTimeout(()=>{if(live&&n===epoch&&!worldReady)worldError()},45000);
+     cameraWait();
      const stop=EtchoWorld.start(xr,$('worldFeed'),{
       started(){
        if(!live||n!==epoch)return;
-       expand.hidden=false;$('manualRow').hidden=false;worldPhase='running';worldReady=true;worldTracking=null;clearTimeout(worldTimer);
+       worldPhase='running';worldReady=true;worldTracking=null;
+       waitFor('frame',10000,'Caméra ouverte. Réception de la première image…','تفتحات الكاميرا. كنتسناو أول صورة…',noFrames);
        worldMessage('Balaye lentement le décor pour initialiser le suivi.','حرّك الهاتف ببطء نحو مكان فيه تفاصيل حتى يبدأ التتبع.');
       },
       frame(r){
@@ -633,6 +713,8 @@ const EtchoRobot=(()=>{
        if(tracked!==worldTracking){
         worldTracking=tracked;
         if(tracked){
+         endWait();expand.hidden=false;$('manualRow').hidden=placed;$('place').hidden=placed;
+         if(!placed)$('place').textContent=t('Recherche du support…','جارٍ البحث عن سطح…');
          if(placed){
           base.visible=true;
           if(locked)report('Position verrouillée.','المكان مقفول.');
@@ -642,6 +724,7 @@ const EtchoRobot=(()=>{
           pinned=false;lastHit=-Infinity;lastLabel='';
          }
         }else{
+         trackingWait();
          if(placed){worldResume=!audio.paused;if(!rec.guided)audio.pause();base.visible=false}
          finger.clear();pinch=null;base.visible=false;ring.visible=false;$('place').disabled=true;$('worldAim').hidden=true;
          worldMessage('Suivi limité. Reviens vers un décor texturé, bouge lentement.','التتبع محدود. وجّه الكاميرا لمكان فيه تفاصيل وحرّك الهاتف ببطء.')
@@ -654,10 +737,10 @@ const EtchoRobot=(()=>{
        // Draw only when a pose synchronized with the actual camera image is available.
        if(!document.hidden){playback();renderer.render(scene,camera);shown=audio.currentTime;dirty=false}
       },
-      error(e){if(live&&n===epoch){console.warn(e);worldError()}}
+      error(e){if(live&&n===epoch){console.warn(e);worldError(e)}}
      });
      if(n!==epoch){stop();return}stopWorld=stop
-    }catch(e){if(live&&n===epoch){console.warn(e);worldError()}}
+    }catch(e){if(live&&n===epoch){console.warn(e);worldError(e)}}
     return
    }
    if(worldPhase!=='running'||!worldReady||!worldTracking||placed)return;
@@ -683,7 +766,7 @@ const EtchoRobot=(()=>{
    renderer.setAnimationLoop(null);controls.dispose();
    for(const r of [original,flying])if(r){r.mixer.stopAllAction();r.mixer.uncacheRoot(r.root);releaseMeshes(r.root)}
    line.dispose();ink.dispose();ring.geometry.dispose();ring.material.dispose();
-   for(const id of ['autoAR','manualAR','lockRobot','table','surface','free','flat','leave','place','reposition','world','worldModel','manualDepth','distance','robotSize','quality']){
+   for(const id of ['bootRetry','bootCancel','bootFree','autoAR','manualAR','lockRobot','table','surface','free','flat','leave','place','reposition','world','worldModel','manualDepth','distance','robotSize','quality']){
     $(id).onclick=$(id).oninput=$(id).onchange=null
    }
    renderer.dispose()

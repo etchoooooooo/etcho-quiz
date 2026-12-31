@@ -10,9 +10,9 @@ const EtchoWorld=(()=>{
    const done=()=>{clearTimeout(timer);window.removeEventListener('xrloaded',ready);resolve(window.XR8)};
    const fail=()=>{clearTimeout(timer);window.removeEventListener('xrloaded',ready);script?.remove();reject(Error('8th Wall unavailable'))};
    const ready=()=>{const xr=window.XR8;if(!xr?.XrController)return;
-    Promise.resolve(xr.loadChunk?.('slam')).then(done,fail)
+    Promise.resolve().then(()=>xr.loadChunk?.('slam')).then(done,fail)
    };
-   timer=setTimeout(fail,30000);
+   timer=setTimeout(fail,20000);
    if(window.XR8?.XrController){ready();return}
    window.addEventListener('xrloaded',ready,{once:true});
    script=document.createElement('script');script.src=sdk;script.async=true;script.crossOrigin='anonymous';
@@ -68,7 +68,7 @@ const EtchoWorld=(()=>{
      onCameraStatusChange({status}){if(status==='failed')failure(Error('Camera unavailable'))}
     }
    ]);
-   xr.run({canvas,allowedDevices:xr.XrConfig.device().MOBILE,cameraConfig:{direction:xr.XrConfig.camera().BACK}})
+   Promise.resolve(xr.run({canvas,allowedDevices:xr.XrConfig.device().MOBILE,cameraConfig:{direction:xr.XrConfig.camera().BACK}})).catch(failure)
   }catch(e){failure(e)}
   return stop
  }

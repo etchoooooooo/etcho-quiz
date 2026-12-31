@@ -122,6 +122,12 @@
 <option value="auto" data-ar="تلقائية">Auto</option><option value="high" data-ar="عالية HD · 20 ميغا">HD · 20 Mio</option><option value="eco" data-ar="اقتصادية · 5 ميغا">Éco · 5 Mio</option></select></label></div>
 <p id="hint" role="status"></p>
 <div id="overlay"><div class="stage" id="stage"><video autoplay playsinline muted id="camera" hidden></video>
+<div id="arBoot" hidden>
+ <p id="bootText" role="status" aria-live="polite"></p>
+ <div><button type="button" id="bootRetry" hidden data-ar="إعادة المحاولة">Réessayer</button>
+ <button type="button" id="bootFree" data-ar="كاميرا حرة">Caméra libre</button>
+ <button type="button" id="bootCancel">Annuler</button></div>
+</div>
 <div class="camTools"><button id="expandCamera" hidden type="button"></button><button id="panelToggle" type="button" hidden aria-controls="transport"></button></div>
 <canvas id="worldFeed" hidden aria-hidden="true"></canvas><canvas id="scene"></canvas><div id="worldAim" hidden aria-hidden="true">⊕</div><button id="place" hidden class="btn" data-ar="ثبّت الروبوت هنا">Placer ici</button></div>
 <div class="transport" id="transport">

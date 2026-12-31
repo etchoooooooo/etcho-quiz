@@ -144,3 +144,10 @@ html.cameraWide,html.cameraWide body{overflow:hidden;overscroll-behavior:none}
 #overlay #worldStatus{flex:1 1 170px;line-height:1.4}
 #overlay #stage{touch-action:none}
 #modes .btn{white-space:normal;overflow-wrap:anywhere}
+
+#arBoot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:8;width:min(94%,400px);padding:14px;box-sizing:border-box;border:1px solid #ffffff35;border-radius:18px;color:#fff;background:#15132eea;box-shadow:0 6px 25px #10102038;pointer-events:auto;text-align:center}
+#arBoot p{color:inherit;font-size:15px;font-weight:750;line-height:1.4;margin:0 0 12px}
+#arBoot>div{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+#arBoot button{background:#ffffff17;border:1px solid #ffffff48;color:#fff;border-radius:12px;min-height:43px;padding:8px 12px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+#arBoot #bootRetry{background:#68edd2;color:#112838;border-color:transparent}
+#overlay:is(.wide,.xr) #arBoot{top:31%;max-height:54%;overflow:auto}
