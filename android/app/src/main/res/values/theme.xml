@@ -1,0 +1,9 @@
+<resources>
+    <style name="EtchoTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">#F7F6FF</item>
+        <item name="android:colorAccent">#6236CC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

@@ -1,0 +1,44 @@
+name: Etcho Android APK
+on:
+  push:
+    branches: [android-app]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Prepare Android SDK and bundled resources
+        run: |
+          python3 android/prepare.py
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+          fi
+      - name: Run unit tests and build APK
+        working-directory: android
+        run: bash gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify signature and bundled content
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Etcho-Quiz-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Etcho-Quiz-debug.apk
+          unzip -tq Etcho-Quiz-debug.apk
+          for asset in index.html assets/ar/robot.glb js/android.js assets/ar/vendor/three.min.js; do
+            unzip -Z1 Etcho-Quiz-debug.apk "assets/www/$asset"
+          done
+          sha256sum Etcho-Quiz-debug.apk | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Etcho-Quiz-Android
+          path: Etcho-Quiz-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

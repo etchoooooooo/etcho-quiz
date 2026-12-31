@@ -1,0 +1,11 @@
+.idea/
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.jks
+*.keystore
+*.etcho
+
+app/src/main/assets/www/
+*.apk
