@@ -295,13 +295,25 @@ async function extractFile(file){const ext=(file.name.split(".").pop()||"").toLo
 const freshStudio=()=>({course:"",full:"",pf:"",pt:"",cut:false,fname:"",title:"",n:15,level:"moyen",qlang:"fr",types:new Set(AI_DEFAULT),prompt:"",copied:false,resp:"",
   draft:null,report:null,saved:false,editing:-1,confirmDel:null,say:null});
 const AS=freshStudio();
+let quizPage=1;
+function asFocus(n){
+ if(!$("#as-stepper"))return;
+ quizPage=Number(n);
+ for(let i=1;i<=6;i++){
+  const box=$(i===6?"#as-mine":"#as-s"+i);
+  box.hidden=i!==quizPage
+ }
+ $("#as-stepper").hidden=quizPage===6;
+ $("#studio-switch").textContent=quizPage===6?dual("Créer un quiz","أنشئ اختباراً"):dual("Mes quiz","اختباراتي");
+ asDrawStepper();window.scrollTo(0,0)
+}
 const AS_STEPS=["Le cours","Réglages","Consigne","Réponse","Aperçu"];
 function asAv(){return currentProfileAvatar()}
 function asSay(text,mood="happy"){AS.say=[text,mood];const b=$("#as-buddy");if(!b)return;
   b.innerHTML=`<div class="bsvg">${charSVG(asAv(),mood)}</div><div class="bubble pop">${esc(text)}</div>`}
 function asStepState(){return [AS.course.trim().length>=40,AS.types.size>0&&AS.course.trim().length>=40,AS.copied,!!AS.draft,AS.saved]}
 function asDrawStepper(){const s=$("#as-stepper");if(!s)return;const st=asStepState();const cur=st.indexOf(false);
-  s.innerHTML=AS_STEPS.map((t,i)=>`<a href="#as-s${i+1}" data-go="${i+1}" class="${st[i]?"done":""} ${i===cur?"cur":""}"><span class="n">${st[i]?"✓":i+1}</span><span class="lb">${t}</span></a>`).join("")}
+  s.innerHTML=AS_STEPS.map((t,i)=>`<a href="#as-s${i+1}" data-go="${i+1}" class="${st[i]?"done":""} ${i+1===quizPage?"cur":""}"><span class="n">${st[i]?"✓":i+1}</span><span class="lb">${t}</span></a>`).join("")}
 // brouillon de l'atelier gardé dans ce navigateur (cours, réglages, réponse de l'IA, quiz non enregistré)
 const AS_KEY="etcho_studio";
 function asSaveDraft2(){const key=Account.key(AS_KEY);clearTimeout(AS._t);AS._t=setTimeout(()=>{if(key!==Account.key(AS_KEY))return;try{localStorage.setItem(key,JSON.stringify({course:AS.course,cut:AS.cut,fname:AS.fname,title:AS.title,n:AS.n,level:AS.level,qlang:AS.qlang,
@@ -311,13 +323,13 @@ resetStudioAccount();
 function renderStudio(){VIEW="studio";applyHeat0();
   const ty=AI_TYPES.map(t=>`<button class="tchip ${AS.types.has(t)?"on":""}" data-t="${t}">${esc(TYPELABEL[t])}</button>`).join("");
   app.innerHTML=topbar()+`<div class="wrap studio">
-   <div class="as-head"><button class="back" id="bk">← Accueil</button><h2>✨ Créer un quiz avec l'IA</h2>
+   <div class="as-head"><button class="back" id="bk">← Retour</button><h2>${dual("Quiz","اختبار")}</h2><button class="sbtn" id="studio-switch"></button>
      <div class="buddy s" id="as-buddy"></div></div>
    <nav class="stepper" id="as-stepper"></nav>
 
    <section class="card as-sec" id="as-s1"><h3><span class="n">1</span>Le cours</h3>
      <label class="drop" id="as-drop"><input type="file" id="as-file" accept=".pptx,.pdf,.docx,.txt" hidden>
-       <span style="font-size:34px">📂</span><span>Glisse ton fichier ici ou <u>choisis un fichier</u></span><small>PowerPoint (.pptx), PDF, Word (.docx) ou texte (.txt)</small></label>
+       <span class="upload-mark" aria-hidden="true">↑</span><span>Glisse ton fichier ici ou <u>choisis un fichier</u></span><small>PowerPoint (.pptx), PDF, Word (.docx) ou texte (.txt)</small></label>
      <textarea class="as-ta" id="as-course" placeholder="… ou colle ici le texte du cours">${esc(AS.course)}</textarea>
      <div class="as-pages" id="as-pages"></div>
      <div class="as-meta" id="as-cmeta"></div></section>
@@ -329,7 +341,7 @@ function renderStudio(){VIEW="studio";applyHeat0();
        <div class="field">Niveau<div class="seg" id="as-lvl">${["facile","moyen","difficile"].map(l=>`<button data-v="${l}" class="${AS.level===l?"on":""}">${l[0].toUpperCase()+l.slice(1)}</button>`).join("")}</div></div>
        <div class="field">Langue du quiz<div class="seg" id="as-qlang">${[["fr","Français"],["ar","العربية"]].map(([v,l])=>`<button data-v="${v}" class="${AS.qlang===v?"on":""}">${l}</button>`).join("")}</div></div>
      </div>
-     <div class="field" style="margin-top:12px">Types de questions à inclure<div class="tchips" id="as-types">${ty}</div></div>
+     <div class="field" style="margin-top:12px"><details class="advanced"><summary>${dual("Types de questions","أنواع الأسئلة")}</summary><div class="tchips" id="as-types">${ty}</div></details></div>
      <div class="as-meta" id="as-dist"></div></section>
 
    <section class="card as-sec" id="as-s3"><h3><span class="n">3</span>Consigne pour l'IA</h3>
@@ -346,13 +358,33 @@ function renderStudio(){VIEW="studio";applyHeat0();
 
    <section class="card as-sec" id="as-s5"><h3><span class="n">5</span>Aperçu et édition</h3><div id="as-prev"></div></section>
 
-   <section class="card as-sec" id="as-mine"><h3>📚 Mes quiz</h3><div id="as-myq"></div></section>
+   <section class="card as-sec" id="as-mine"><h3>${dual("Mes quiz","اختباراتي")}</h3><div id="as-myq"></div></section>
   </div>`;
   bindBar();asDrawStepper();
   if(AS.say)asSay(AS.say[0],AS.say[1]);else asSay("Salam ! Colle ton cours ou dépose un fichier, ana m3ak 💪");
   asDrawPages();asCourseMeta();asDistMeta();asDrawReport();asDrawPreview();asDrawMine();
-  $("#bk").onclick=renderHome;
-  $("#as-stepper").onclick=e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();$("#as-s"+a.dataset.go).scrollIntoView({behavior:"smooth",block:"start"})};
+  $("#bk").onclick=quizHub;
+  $("#studio-switch").onclick=()=>asFocus(quizPage===6?1:6);
+  $("#as-stepper").onclick=e=>{const a=e.target.closest("a");if(a){e.preventDefault();asFocus(a.dataset.go)}};
+  for(let i=1;i<=5;i++){
+   const row=document.createElement("div");row.className="flow-actions";
+   if(i>1){
+    const prev=document.createElement("button");prev.className="back";prev.textContent=dual("Précédent","السابق");prev.onclick=()=>asFocus(i-1);row.append(prev)
+   }
+   if(i<4){
+    const next=document.createElement("button");next.className="btn";
+    next.textContent=dual("Continuer","متابعة");
+    next.onclick=()=>{
+     if(i===1&&AS.course.trim().length<40){toast(dual("Ajoute au moins 40 caractères.","أدخل 40 حرفاً على الأقل."));$("#as-course").focus();return}
+     asFocus(i+1)
+    };row.append(next)
+   }
+   if(i===1){
+     const imp=document.createElement("button");imp.className="back";imp.textContent=dual("J’ai déjà le JSON","لدي ملف JSON");imp.onclick=()=>asFocus(4);row.prepend(imp)
+   }
+   $("#as-s"+i).append(row)
+  }
+  asFocus(1);
   // 1. cours
   const ta=$("#as-course");ta.oninput=()=>{asSaveDraft2();AS.course=ta.value;AS.full="";AS.pf=AS.pt="";asDrawPages();AS.cut=false;AS.fname="";if(AS.course.length>AI_MAXC)asSetCourse(AS.course);asCourseMeta();asDrawStepper()};
   const fi=$("#as-file"),drop=$("#as-drop");fi.onchange=()=>{if(fi.files[0])asLoadFile(fi.files[0]);fi.value=""};
@@ -418,7 +450,7 @@ async function asLoadFile(file){Snd.tap();AS.fname=file.name;const m=$("#as-cmet
     if(m){m.className="as-meta warn";m.textContent=`⚠️ Impossible de lire « ${file.name} » : ${msg}. Tu peux copier-coller le texte à la place.`}
     asSay("Ma3lich, je n'arrive pas à lire ce fichier. Copie-colle le texte du cours ici.","sad")}}
 async function asCopyPrompt(){const err=$("#as-cerr");err.textContent="";
-  if(AS.course.trim().length<40){err.textContent="Ajoute d'abord le cours (étape 1).";asSay("Il me faut le cours d'abord 😉","think");$("#as-s1").scrollIntoView({behavior:"smooth"});return}
+  if(AS.course.trim().length<40){err.textContent="Ajoute d'abord le cours (étape 1).";asSay("Il me faut le cours d'abord 😉","think");asFocus(1);toast(dual("Ajoute d’abord ton cours.","أضف درسك أولاً."));return}
   if(!asTypes().size){err.textContent="Choisis au moins un type de question utilisable dans cette langue.";return}
   AS.prompt=buildPrompt({course:AS.course,title:AS.title||"Quiz",n:AS.n,level:AS.level,types:asTypes(),lang:AS.qlang});
   let ok=false;try{await navigator.clipboard.writeText(AS.prompt);ok=true}catch(e){ok=false}
@@ -437,7 +469,7 @@ function asImport(){AS.resp=$("#as-resp").value;
     const cut=obj&&obj._cut?" — ⚠️ La réponse de l'IA était coupée : seules les questions complètes ont été gardées. Pour en avoir plus, demande 10 questions ou écris à l'IA « Continue le JSON ».":"";
     FB.count("quiz_crees");AS.draft=quiz;AS.saved=false;AS.editing=-1;AS.report={ok:reportText(quiz.questions.length,bad)+cut,bad:bad.length+(cut?1:0)};
     Snd.good();asSay(bad.length?`${quiz.questions.length} questions importées, ${bad.length} ignorées. Ma3lich, vérifie l'aperçu 👀`:`Bsahtek ! ${quiz.questions.length} questions prêtes. Vérifie-les avant de jouer 👀`,"happy");
-    asDrawReport();asDrawPreview();asDrawStepper();asSaveDraft2();$("#as-s5").scrollIntoView({behavior:"smooth",block:"start"})}
+    asDrawReport();asDrawPreview();asDrawStepper();asSaveDraft2();asFocus(5);if(AS.report.bad)toast(AS.report.ok,6500)}
   catch(e){Snd.bad();AS.report={err:typeof e==="string"?e:String(e&&e.message||e)};asDrawReport();
     asSay("Hmm, je n'arrive pas à lire cette réponse. Copie bien TOUTE la réponse de l'IA.","sad")}}
 function asDrawReport(){const r=$("#as-report");if(!r)return;const x=AS.report;
@@ -558,7 +590,7 @@ async function importShared(id){if(!/^[a-z0-9]{6,20}$/.test(id))return;
   host.prepend(d);
   d.querySelector("[data-no]").onclick=()=>d.remove();
   d.querySelector("[data-yes]").onclick=()=>{const {quiz,bad}=buildQuiz(data,"Quiz partagé",{shuffle:false});if(!quiz.questions.length){toast("Ce quiz ne contient pas de question valide.");return}
-    Quizzes.upsert(quiz);Snd.good();toast("Quiz ajouté à « Mes quiz » ✔");AS.draft=Quizzes.get(quiz.id);AS.saved=true;renderStudio();setTimeout(()=>$("#as-s5")&&$("#as-s5").scrollIntoView({behavior:"smooth"}),300)}}
+    Quizzes.upsert(quiz);Snd.good();toast("Quiz ajouté à « Mes quiz » ✔");AS.draft=Quizzes.get(quiz.id);AS.saved=true;renderStudio();setTimeout(()=>$("#as-s5")&&asFocus(5),300)}}
 
 // bandeau « Question supprimée · Annuler » (6 s)
 function undoBar(undo){document.querySelectorAll(".undo-bar").forEach(x=>x.remove());const d=document.createElement("div");d.className="undo-bar";d.setAttribute("role","status");
@@ -590,7 +622,7 @@ function asDrawMine(){const box=$("#as-myq");if(!box)return;const list=Quizzes.l
   bindCloudBar(box);
   box.querySelector(".myq").onclick=e=>{const b=e.target.closest("[data-act]");if(!b)return;const id=b.closest(".it").dataset.id;const z=Quizzes.get(id);if(!z)return;Snd.tap();
     switch(b.dataset.act){
-      case "open":AS.draft=z;AS.saved=true;AS.editing=-1;AS.report=null;AS.title=z.title;asDrawReport();asDrawPreview();asDrawStepper();asDrawMine();$("#as-s5").scrollIntoView({behavior:"smooth",block:"start"});
+      case "open":AS.draft=z;AS.saved=true;AS.editing=-1;AS.report=null;AS.title=z.title;asDrawReport();asDrawPreview();asDrawStepper();asDrawMine();asFocus(5);
         asSay(`« ${z.title} » est ouvert. Tu peux le modifier ou le jouer !`,"happy");break;
       case "dup":{const c=cloneQuiz(z);c.id=Quizzes.newId();c.title=(z.title+" (copie)").slice(0,80);c.created=Date.now();reId(c);Quizzes.upsert(c);toast("Quiz dupliqué ✔");asDrawMine();break}
       case "share":{const it=b.closest(".it");b.disabled=true;b.textContent="⏳";

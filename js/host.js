@@ -5,27 +5,27 @@ let H=null;
 addEventListener("pagehide",()=>{try{if(H&&H.r&&H.r.close)H.r.close()}catch(e){}});
 function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
   const quizzes=Quizzes.list();const src0=pre&&quizzes.some(z=>z.id===pre)?pre:(quizzes[0]&&quizzes[0].id);
-  if(!quizzes.length){app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Créer une partie</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="to-ai">✨ Créer un quiz avec l'IA</button><button class="sbtn" id="to-public-library">${dual("Ouvrir la bibliothèque","افتح المكتبة")}</button></div></div></div>`;
-    bindBar();bindHostTabs(initialAR);$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();$("#to-public-library").onclick=()=>homeLibrary();return}
+  if(!quizzes.length){app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Créer une partie</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="to-ai">Créer un quiz</button><button class="sbtn" id="to-public-library">${dual("Ouvrir la bibliothèque","افتح المكتبة")}</button></div></div></div>`;
+    bindBar();bindHostTabs(initialAR);$("#bk").onclick=initialAR?renderHome:quizHub;$("#to-ai").onclick=()=>renderStudio();$("#to-public-library").onclick=()=>homeLibrary();return}
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
    <button class="back" id="bk">← Retour</button>
    <h2 style="font-size:34px">Créer une partie</h2>
    <label class="field">Quiz<select id="s-src">${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===src0?"selected":""}>✨ ${esc(z.title)} (${z.questions.length} q.)</option>`).join("")}</select></label>
    <div class="tools"><button id="to-public-library" class="sbtn">${dual("Bibliothèque","المكتبة")}</button><button id="publishQuiz" class="sbtn">${dual("Proposer à la bibliothèque","اقترح النشر في المكتبة")}</button><button id="shareDirect" class="sbtn">${dual("Partager par lien","مشاركة برابط")}</button></div><input id="directUrl" readonly hidden aria-label="Lien">
    <div class="muted" id="s-count" style="font-weight:800"></div>
-   ${modePicker()}<div class="field">Mode de jeu<div class="seg" id="s-teams"><button data-v="0" class="on">👤 Chacun pour soi</button><button data-v="2">2 équipes</button><button data-v="3">3 équipes</button><button data-v="4">4 équipes</button></div></div>
+   ${chooseWorld()}<div class="field">${dual("Équipes","الفرق")}<div class="seg" id="s-teams"><button data-v="0" class="on">👤 Chacun pour soi</button><button data-v="2">2 équipes</button><button data-v="3">3 équipes</button><button data-v="4">4 équipes</button></div></div>
    <div class="field">Rythme<div class="seg" id="s-pace"><button data-v="0" class="on">⏱ 1 min par question</button><button data-v="1">Selon la question</button><button data-v="1.5">Détendu (+50 % de temps)</button></div></div>
    <label class="chk"><input type="checkbox" id="s-shuf"> 🔀 Mélanger l'ordre des questions</label>
    <div class="err" id="f-err"></div>
-   <button class="btn big full" id="go">Ouvrir la salle 🏔️</button>
+   <button class="btn big full" id="go">${dual("Ouvrir la salle","افتح الغرفة")}</button>
    <div class="or-sep"><span>ou</span></div>
-   <button class="btn ghost full" id="hw">📝 Donner en devoir (chacun à son rythme, avec date limite)</button></div></div>`;bindBar();
-  bindHostTabs(initialAR);
+   <button class="btn ghost full" id="hw">${dual("Donner en devoir","إرسال كواجب")}</button></div></div>`;bindBar();
+  bindHostTabs(initialAR);bindWorld();
   document.querySelectorAll(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;s.querySelector(".on")?.classList.remove("on");b.classList.add("on")});
   const src=()=>$("#s-src").value;
   const pickQs=()=>{const z=Quizzes.get(src());return z?z.questions:[]};
   const count=()=>{const qs=pickQs();const pv=+$("#s-pace .on").dataset.v,mult=pv||1;
-    const min=Math.round(qs.reduce((a,q,i)=>a+(selectedWorld()===3?[30,22,15][Math.floor(i*3/qs.length)]:pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} questions · environ ${min} min`:"Ce quiz est vide";$("#go").disabled=!qs.length};
+    const min=Math.round(qs.reduce((a,q,i)=>a+(selectedWorld()===3?[30,22,15][Math.floor(i*3/qs.length)]:pv?q.t*mult:QUESTION_TIME)+20,0)/60);$("#s-count").textContent=qs.length?`${qs.length} question${qs.length>1?"s":""} · environ ${min} min`:"Ce quiz est vide";$("#go").disabled=!qs.length};
   $("#s-src").onchange=()=>{$("#directUrl").hidden=true;count()};
   $("#to-public-library").onclick=()=>homeLibrary();
   $("#publishQuiz").onclick=()=>{const q=Quizzes.get(src());if(q){if(typeof publicLibraryPublish==="function")publicLibraryPublish(q);else homeLibrary()}};
@@ -43,7 +43,7 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
    $("#go").textContent=dual("Ouvrir la salle","افتح الغرفة")+" · "+worlds()[m][0];count()
   });
   $("#s-pace").addEventListener("click",()=>setTimeout(count));count();
-  $("#bk").onclick=renderHome;
+  $("#bk").onclick=initialAR?renderHome:quizHub;
   $("#hw").onclick=()=>{Snd.tap();const z=Quizzes.get(src());if(z)renderHwCreate(z,$("#s-shuf").checked)};
   $("#go").onclick=async()=>{if(!["ok","peer","fb"].includes(NET.status)){$("#f-err").textContent=LANG==="ar"?"تحقق من الاتصال وأعد المحاولة.":"Vérifie la connexion et réessaie.";return}Snd.start();const pv=+$("#s-pace .on").dataset.v,mult=pv||1,fixT=pv?0:QUESTION_TIME,teams=+$("#s-teams .on").dataset.v;
     const world=selectedWorld();const z=Quizzes.get(src());let sel=registerQuiz(z);const title=z.title;if($("#s-shuf").checked||selectedWorld()===8)sel=shuffle(sel);
@@ -51,9 +51,9 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
     let code,conn=null,lastErr=null;
     for(let tries=0;tries<4&&!conn;tries++){code=String(1000+Math.floor(Math.random()*9000));
       try{conn=await openGameRoom(code,true)}catch(e){lastErr=e;conn=null}}
-    if(!conn){$("#f-err").textContent="Impossible d'ouvrir la salle ("+esc((lastErr&&lastErr.type)||"réseau")+"). Vérifie la connexion Internet et réessaie.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}
+    if(!conn){$("#f-err").textContent="Impossible d'ouvrir la salle ("+esc((lastErr&&lastErr.type)||"réseau")+"). Vérifie la connexion Internet et réessaie.";$("#go").disabled=false;$("#go").textContent=dual("Ouvrir la salle","افتح الغرفة");return}
     if(!conn.peer){try{await conn.r.emit("st",{v:0,c:code,ping:1})}catch(e){
-      if(e&&e.code==="not_permitted"){$("#f-err").textContent="Seul le propriétaire (ou un éditeur) de cette page peut animer une partie. Utilise ton propre compte formateur.";$("#go").disabled=false;$("#go").textContent="Ouvrir la salle 🏔️";return}}}
+      if(e&&e.code==="not_permitted"){$("#f-err").textContent="Seul le propriétaire (ou un éditeur) de cette page peut animer une partie. Utilise ton propre compte formateur.";$("#go").disabled=false;$("#go").textContent=dual("Ouvrir la salle","افتح الغرفة");return}}}
     startHost(code,sel,mult,conn,title,fixT,world===7?(teams||2):world>=4?0:teams,world)}}
 
 function startHost(code,sel,mult,conn,title,fixT,teams,world=0){
@@ -70,7 +70,26 @@ async function drawJoinQR(){const box=$("#qr");if(!box)return;
   try{if(!window.qrcode)await loadScriptOnce(["./assets/ar/vendor/qrcode.js","https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js","https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"]);
     const q=qrcode(0,"M");q.addData(joinURL());q.make();if($("#qr")===box)box.innerHTML=q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){box.remove()}}
 function newEngine(e0){const e=e0||new Engine(H.sel,H.mult,H.code);if(!e0)e.quest=mission(e,H.world);H.world=e.quest?.m||0;e.fixT=H.fixT||0;e.teams=H.teams||0;H.engine=e;H.evSeen=0;
-  e.onChange=k=>{if(k==="phase"){emitState();renderHostPhase()}else if(k==="players"){if(VIEW==="hlobby")drawLobbyPlayers();if(VIEW==="hq")hostAnswerCount();emitState()}else if(k==="answer"){hostAnswerCount();emitState()}else if(k==="chest"){emitState();updHostReveal()}else if(k==="pause"){emitState();updPauseUI()}saveHost()};
+  // One presence snapshot can contain a full class. Draw and publish it once.
+  let pending=false;
+  e.onChange=k=>{
+    if(k==="players"||k==="answer"||k==="chest"){
+      if(pending)return;
+      pending=true;
+      queueMicrotask(()=>{
+        if(!pending||H?.engine!==e)return;
+        pending=false;
+        if(VIEW==="hlobby")drawLobbyPlayers();
+        if(VIEW==="hq")hostAnswerCount();
+        if(VIEW==="hrev")updHostReveal();
+        emitState();saveHost()
+      });
+      return
+    }
+    if(k==="phase"){pending=false;emitState();renderHostPhase()}
+    else if(k==="pause"){emitState();updPauseUI()}
+    saveHost()
+  };
   if(H.r)syncPeers(H.r.peers())}
 // pause : bouton et bandeau
 function updPauseUI(){const e=H.engine,b=$("#pause"),z=$("#pz");if(b)b.textContent=e.paused?"▶ Reprendre":"⏸ Pause";if(z)z.classList.toggle("hide",!e.paused)}
@@ -121,7 +140,7 @@ function renderHostLobby(){VIEW="hlobby";
        <li><span class="n">3</span>Choisissez votre prénom et votre grimpeur</li>
      </ol>
      <div style="flex:1"></div>
-     <div class="muted" style="font-weight:700;font-size:14px">${H.sel.length} questions · ${H.sel.map(id=>TYPELABEL[QBY[id].type]).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")}</div>
+     <div class="muted" style="font-weight:700;font-size:14px">${H.sel.length} question${H.sel.length>1?"s":""} · ${H.sel.map(id=>TYPELABEL[QBY[id].type]).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")}</div>
      <button class="btn big full" id="start" disabled>Lancer la course ▶</button>
    </div>
    <div style="display:flex;flex-direction:column;gap:16px">
@@ -134,8 +153,9 @@ function renderHostLobby(){VIEW="hlobby";
 function drawLobbyPlayers(){const e=H.engine;const list=[...e.players.values()];
   const box=$("#pls");if(!box)return;
   box.innerHTML=list.length?list.map(p=>`<span class="pchip ${p.online?"":"off"}" ${p.team>=0?`style="box-shadow:inset 0 0 0 3px ${TEAMS[p.team].c}" title="${TEAMS[p.team].n}"`:""}>${avHTML(p.av,36)}${displayNamePlate(p.n,p.royal)}${p.bot?"":`<button class="kick" data-kick="${esc(p.id)}" aria-label="Exclure ${esc(p.n)}" title="Exclure">✕</button>`}</span>`).join(""):`<span class="muted" style="font-weight:700"><span class="waitdots">En attente des grimpeurs</span></span>`;
-  $("#lc").textContent=list.length+" connecté"+(list.length>1?"s":"");$("#hb-n").textContent=list.filter(p=>p.online).length;
-  $("#start").disabled=(e.quest?.m===7&&new Set(list.filter(p=>p.online).map(p=>p.team)).size<e.teams)||!list.length||([4,5,6,7].includes(e.quest?.m)&&list.filter(p=>p.online).length<Math.max(2,e.teams));
+  const online=list.filter(p=>p.online).length;
+  $("#lc").textContent=online+" connecté"+(online>1?"s":"");$("#hb-n").textContent=online;
+  $("#start").disabled=(e.quest?.m===7&&new Set(list.filter(p=>p.online).map(p=>p.team)).size<e.teams)||!online||([4,5,6,7].includes(e.quest?.m)&&list.filter(p=>p.online).length<Math.max(2,e.teams));
   if(e.quest)$("#start").textContent=worlds()[e.quest.m][0]+($("#start").disabled?" · "+dual("En attente","في الانتظار"):" ▶");
   H.mtn&&H.mtn.update(list.map(p=>({id:p.id,n:p.n,royal:p.royal,av:p.av,prog:0})))}
 
@@ -270,17 +290,29 @@ function bindHostTabs(initialAR=false){
   const quiz=document.createElement('div');quiz.id='quiz-pane';
   while(back.nextSibling)quiz.append(back.nextSibling);
   panel.append(quiz);
-  back.insertAdjacentHTML('afterend',`<div class="host-tabs">
-    <button id="tab-quiz" aria-controls="quiz-pane">Quiz classiques</button>
-    <button id="tab-ar" aria-controls="ar-pane">Cours AR</button></div>`);
+  if(!initialAR){
+    const more=document.createElement("details");
+    more.className="advanced";
+    more.innerHTML=`<summary>${dual("Options de la partie","إعدادات اللعب")}</summary>`;
+    const teams=quiz.querySelector("#s-teams")?.parentElement;
+    if(teams){
+      teams.before(more);
+      more.append(teams,quiz.querySelector("#s-pace").parentElement,quiz.querySelector(".chk"));
+      const actions=quiz.querySelector(".tools");
+      const share=document.createElement("details");
+      share.className="advanced";
+      share.innerHTML=`<summary>${dual("Bibliothèque et partage","المكتبة والمشاركة")}</summary>`;
+      actions.before(share);share.append(actions,quiz.querySelector("#directUrl"));
+    }
+    return
+  }
   panel.insertAdjacentHTML('beforeend',`<div id="ar-pane" hidden>
-    <h2>Mes cours AR</h2>
-    <p class="muted">Enregistrés dans ce navigateur. Exporte une copie pour changer d’appareil.</p>
-    <div class="library-actions"><button class="btn" id="ar-new">Créer un cours AR</button>
-    <button class="btn ghost" id="ar-import">Importer un cours</button></div>
+    <h2>${dual("Mes cours AR","دروسي بالواقع المعزّز")}</h2>
+    <p class="muted">${dual("Tes cours sont enregistrés sur cet appareil.","دروسك محفوظة على هذا الجهاز.")}</p>
+    <div class="library-actions"><button class="btn" id="ar-new">${dual("Créer un cours AR","أنشئ درساً")}</button>
+    <button class="btn ghost" id="ar-import">${dual("Importer un fichier .etcho","استورد ملف .etcho")}</button></div>
     <div id="ar-list" aria-live="polite"></div></div>`);
-  back.insertAdjacentHTML('afterend',toolsBar(true));
-  bindTools(true);
+
   const arPane=$('#ar-pane'),list=$('#ar-list');
   const open=(query='')=>location.assign('./assets/ar/index.html'+query);
   $('#ar-new').onclick=()=>open();
@@ -293,7 +325,7 @@ function bindHostTabs(initialAR=false){
       const items=await ARLibrary.list();
       if(n!==generation||!list.isConnected)return;
       list.replaceChildren();
-      if(!items.length){list.innerHTML='<p class="empty-q">Aucun cours AR enregistré pour le moment.</p>';return}
+      if(!items.length){list.innerHTML=`<div class="empty-q"><img class="empty-art" src="./assets/activity-ar.svg" alt=""><p>${dual("Crée ton premier cours ou importe un fichier .etcho.","أنشئ أول درس أو استورد ملف .etcho.")}</p></div>`;return}
       for(const item of items){
         const row=document.createElement('article');row.className='ar-entry';
         const s=Math.round(item.duration),duration=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -328,14 +360,6 @@ function bindHostTabs(initialAR=false){
       }
     }catch{list.textContent=error()}
   }
-  function switchTo(ar){
-    arPane.hidden=!ar;quiz.hidden=ar;
-    $('#tab-quiz').setAttribute('aria-pressed',String(!ar));$('#tab-ar').setAttribute('aria-pressed',String(ar));
-    if(ar)refresh();
-  }
-  $('#tab-quiz').onclick=()=>switchTo(false);$('#tab-ar').onclick=()=>switchTo(true);
-  switchTo(initialAR)
+  quiz.hidden=true;arPane.hidden=false;refresh();
+  window.addEventListener('pageshow',e=>{if(e.persisted&&list.isConnected)refresh()},{once:true})
 }
-window.addEventListener('pageshow',e=>{
-  if(e.persisted&&VIEW==='hsetup'&&$('#ar-pane')&&!$('#ar-pane').hidden)$('#tab-ar').click();
-});

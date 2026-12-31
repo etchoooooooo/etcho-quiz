@@ -2,13 +2,43 @@
 /* ================= TOP BAR ================= */
 // VIEW est déclaré dans core.js (lu tôt par net.js)
 // chaque changement d'écran passe par topbar() : on y coupe la musique (relancée par les écrans de question)
-function topbar(extra=""){Music.stop();closeMenu();return `<div class="bar"><button class="ibtn" id="menu-btn" title="Menu" aria-label="Ouvrir le menu" aria-haspopup="true">☰</button><img src="${IMG.logo}" alt=""><div class="ttl">Etcho Quiz<small>Quiz multijoueur en classe</small></div><div class="sp"></div>${extra}
- <button class="ibtn" id="mute" title="Son" aria-label="Activer ou couper le son">${Snd.on?"🔊":"🔇"}</button></div>`}
+function uiIcon(name){
+ const paths={
+  home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',library:'M4 4h5v16H4zm8 0v16m3-15 4-1 3 15-4 1z',
+  results:'M4 3v17h17M8 15v-3m5 3V6m5 9V9',user:'M4 21v-2a8 6 0 0 1 16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  menu:'M3 6h18M3 12h18M3 18h18',next:'M4 12h16m-7-7 7 7-7 7',enter:'M4 12h14m-6-6 6 6-6 6',
+  pin:'M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zm-6 6h4v4h-4z',
+  globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20',
+  plus:'M12 4v16M4 12h16',play:'M6 3v18l14-9Z',host:'M3 4h18v13H3zm9 13v4m-4 0h8M9 8l6 3-6 3Z'
+ };
+ return '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>'
+}
+function topbar(extra=""){
+ Music.stop();closeMenu();
+ const game=!!extra||IN_GAME.includes(VIEW)||VIEW==="ci-live";
+ const preview=ProfilePreview.read();
+ const account=Account.user?Account.label():preview?esc(preview.name):dual("Connexion","دخول");
+ const nav=[["home","Accueil","الرئيسية"],["library","Bibliothèque","المكتبة"],["results","Résultats","النتائج"]];
+ return `<header class="bar shell ${game?"playing":""}"><button class="brand" data-route="home" aria-label="${dual("Accueil","الرئيسية")}"><img src="${IMG.logo}" alt=""><span dir="ltr" data-noi18n>Etcho <strong>Quiz</strong></span></button>
+ ${game?`<div class="sp"></div>${extra}<button id="mute" class="ibtn" aria-label="${dual("Son","الصوت")}">${Snd.on?"🔊":"🔇"}</button>`:
+ `<nav class="mainlinks">${nav.map(([k,f,a])=>`<button data-route="${k}" ${k===VIEW?'aria-current="page"':""}>${uiIcon(k)}${dual(f,a)}</button>`).join("")}</nav><div class="sp"></div>
+ ${VIEW==="home"?`<button id="lang-top">${uiIcon("globe")}${dual("العربية","Français")}</button>`:""}
+ <button id="accountTop" data-route="${Account.user||preview?"profile":"account"}">${uiIcon("user")}<span>${account}</span></button>`}
+ <button id="menu-btn" class="ibtn" title="Menu" aria-label="${dual("Ouvrir le menu","فتح القائمة")}">${uiIcon("menu")}</button></header>`
+}
 function toggleSound(){Snd.on=!Snd.on;Snd.save();const m=$("#mute");if(m)m.textContent=Snd.on?"🔊":"🔇";musicLevel()}
 function musicLevel(){if(Music.out&&Snd.ctx)Music.out.gain.setValueAtTime(Snd.on&&Snd.music?Math.max(.0001,.9*Snd.vol):.0001,Snd.ctx.currentTime)}
 // texte plus grand (lisibilité, vidéoprojecteur éloigné)
 function setBig(on){document.documentElement.toggleAttribute("data-big",!!on);try{localStorage.setItem("etcho_big",on?"1":"")}catch(e){}}
-function bindBar(){const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#menu-btn");if(b){b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls","drawer");b.setAttribute("aria-expanded","false");b.onclick=()=>openMenu()}}
+function bindBar(){
+ app.querySelectorAll("[data-route]").forEach(b=>b.onclick=()=>{
+   if(IN_GAME.includes(VIEW)&&!document.querySelector('#drawer.open'))openMenu(false);
+   menuGo(b.dataset.route)
+ });
+ const lang=$("#lang-top");
+ if(lang)lang.onclick=()=>{setLang(LANG==="ar"?"fr":"ar");renderHome()};
+ if(!IN_GAME.includes(VIEW))window.scrollTo(0,0);
+ const m=$("#mute");if(m)m.onclick=toggleSound;const b=$("#menu-btn");if(b){b.setAttribute("aria-haspopup","dialog");b.setAttribute("aria-controls","drawer");b.setAttribute("aria-expanded","false");b.onclick=()=>openMenu()}}
 
 /* ================= MENU LATÉRAL ================= */
 // Navigation pendant une partie : confirmation avant tout départ, y compris les pages d'aide.
@@ -43,18 +73,16 @@ const DRAWER_ICONS={
 };
 const drawerIcon=key=>`<span class="dr-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${DRAWER_ICONS[key]||""}</svg></span>`;
 const MENU_GROUPS=[
- {label:["Explorer","استكشف"],items:[
+ {label:["Activités","الأنشطة"],items:[
+  ["quiz","solo","Quiz","اختبار"],
+  ["ar","ar","AR","الواقع المعزّز"],
+  ["course","course","Course Interactive","الدرس التفاعلي"]
+ ]},
+ {label:["Mon espace","فضائي"],items:[
   ["home","home","Accueil","الرئيسية"],
   ["library","library","Bibliothèque","المكتبة"],
-  ["course","course","Course Interactive","الدرس التفاعلي"],
-  ["join","join","Rejoindre une partie","انضم للعبة"],
-  ["solo","solo","Entraînement solo","التدريب الفردي"]
- ]},
- {label:["Créer & gérer","أنشئ وأدر"],items:[
-  ["host","host","Créer une partie","أنشئ لعبة"],
-  ["ai","ai","Créer un quiz avec l’IA","أنشئ اختباراً بالذكاء الاصطناعي"],
-  ["ar","ar","Studio AR","استوديو الواقع المعزز"],
-  ["results","results","Résultats","النتائج"]
+  ["results","results","Résultats","النتائج"],
+  ["profile","account","Mon profil","ملفي"]
  ]}
 ];
 let menuDraw=0,menuPreviousFocus=null,menuConfirmFocus=null,menuAppInert=false;
@@ -63,7 +91,7 @@ function menuItem(key,ic,label,active=false,disabled=false){return `<button type
 function menuToggle(key,ic,label,state,caption=""){return `<button type="button" class="dr-it dr-toggle" data-${key} aria-pressed="${state}">${drawerIcon(ic)}<span class="dr-label">${label}${caption?`<small>${caption}</small>`:""}</span><span class="dr-switch" aria-hidden="true"><i></i></span></button>`}
 function menuCurrent(){
  if(VIEW==="home")return "home";
- if(VIEW==="studio")return "ai";
+ if(["studio","quiz","profile"].includes(VIEW))return "quiz";if(VIEW==="hsetup")return $("#ar-pane")?.hidden?"quiz":"ar";
  if(["course","ci-live","ci-join"].includes(VIEW))return "course";
  if(VIEW==="hsetup"||["hlobby","hq","hrev","hend"].includes(VIEW))return "host";
  if(VIEW==="collection")return "profile";
@@ -169,8 +197,8 @@ function menuCancel(){const d=menuEl();d.querySelector(".dr-confirm").classList.
 function leaveGame(){try{clearHost();clearPlayer();pauseOverlay(0)}catch(e){}try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
  P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
 async function menuGo(k,confirmed){const d=menuEl();
- const routes={account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,course:()=>openInteractiveCourse(false),ai:renderStudio,ar:openARStudio,solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
- if(!Object.hasOwn(routes,k))return;
+ const routes={quiz:quizHub,account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,course:()=>openInteractiveCourse(false),ai:renderStudio,ar:()=>renderHostSetup(null,true),solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
+ if(!Object.prototype.hasOwnProperty.call(routes,k))return;
  if(VIEW==="ci-live"&&CourseClassroom.active){if(CourseClassroom.host&&!confirm(dual("Fermer la classe et quitter ?","إنهاء القسم والخروج؟")))return;CourseClassroom.end(false)}
  if(k==="admin"){const generation=menuDraw;if(!await menuAdminAllowed()||generation!==menuDraw||!d.classList.contains("open")){toast(dual("Administration non autorisée.","صلاحية الإدارة غير متاحة."));return}}
  if(IN_GAME.includes(VIEW)&&!confirmed){const c=d.querySelector(".dr-confirm"),host=VIEW.startsWith("h");menuConfirmFocus=document.activeElement;
@@ -199,77 +227,78 @@ function setTheme(t){THEME=t==="dark"?"dark":"light";document.documentElement.da
   const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=THEME==="dark"?"#130D22":"#2E1065";
   if(document.body.dataset.heat&&document.body.dataset.heat!=="0"&&typeof P!=="undefined"&&P)applyHeat(P.heat||0)}
 
-/* ================= PERSONNAGE D'ACCUEIL (aléatoire, change tout seul) ================= */
-const HERO_MOODS=["happy","idle","think","happy","fire"];let HERO={id:null,t:null};
-function heroNext(){const box=$("#hero-char");if(!box){clearInterval(HERO.t);HERO.t=null;return}
-  if(Account.founder){
-    const chosen=currentProfileAvatar();
-    box.innerHTML=charSVG(chosen,"happy",0,isRoyalAvatar(chosen)?"hero-sovereign":"");return
-  }
-  let id;do{id=CHAR_IDS[Math.random()*CHAR_IDS.length|0]}while(id===HERO.id&&CHAR_IDS.length>1);HERO.id=id;
-  box.innerHTML=charSVG(id,HERO_MOODS[Math.random()*HERO_MOODS.length|0]);box.classList.remove("swap");void box.offsetWidth;box.classList.add("swap");
-  const c=$("#hero-cap");if(c)c.innerHTML=`<b>${esc(CHARS[id].n)}</b> · ${esc(CHARS[id].tag)}`}
-function heroStart(){clearInterval(HERO.t);heroNext();if(Account.founder){$("#hero-char").onclick=showProfilePlus;return}HERO.t=setInterval(()=>{if(VIEW!=="home"||document.hidden)return;heroNext()},5000);
-  const b=$("#hero-char");if(b)b.onclick=()=>{Snd.tap();heroNext()}}
 // personnage au hasard (écrans formateur)
 const randChar=()=>CHAR_IDS[Math.random()*CHAR_IDS.length|0];
 
 /* ================= HOME ================= */
 function openARStudio(){location.assign("./assets/ar/index.html")}
 function homeLibrary(id){if(typeof openPublicLibrary==="function")return openPublicLibrary(id);toast(dual("La bibliothèque est momentanément indisponible.","المكتبة غير متاحة مؤقتاً."))}
-const HOME_ICONS={
- teacher:'<path d="M4 6h16v11H4zM8 21h8m-4-4v4M8 10h8m-8 3h5"/>',
- play:'<path d="M8 5l11 7-11 7z"/>',
- library:'<path d="M4 5h4v14H4zM10 5h4v14h-4zM17 6l3 1-2 12-3-1z"/>',
- arrow:'<path d="M9 6l6 6-6 6"/>',
- code:'<path d="M7 8H4v3m13-3h3v3M7 16H4v-3m13 3h3v-3M9 9h6v6H9z"/>'
-};
-const homeIcon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HOME_ICONS[k]||""}</svg>`;
 function renderHome(){VIEW="home";
-  const oldPin=$("#pin")?.value||"",oldStudy=$(".home-study")?.open||false;
-  const net=NET.status;const dis=!(net==="ok"||net==="peer"||net==="fb");
-  const note=net==="pending"?dual("Connexion au mode multijoueur…","جارٍ الاتصال باللعب الجماعي…"):net==="none"?dual("Hors connexion. L'entraînement solo reste disponible.","لا يوجد اتصال. التدريب الفردي متاح."): "";
+  const pinFocus=document.activeElement?.id==="pin",oldPin=$("#pin")?.value||"";
+  const net=NET.status;
+  const note=net==="none"?dual("Hors connexion • Le mode solo est disponible.","بدون إنترنت • يمكنك اللعب الفردي."):"";
   const sh=typeof savedHost==="function"&&savedHost(),sp=typeof savedPlayer==="function"&&savedPlayer();
   const resume=(sh&&!sp)?`<div class="card resume-card"><div><b>⏯ Une partie est en cours</b><span>Code ${esc(sh.code)} · ${sh.e.ph==="lobby"?"salle d'attente":sh.e.ph==="end"?"podium":`question ${sh.e.qi+1}/${sh.e.sel.length}`}</span></div><button class="btn" id="rs-host">Reprendre</button><button class="btn ghost" id="rs-drop">Terminer</button></div>`
     :sp?`<div class="card resume-card"><div><b>🎒 Tu étais dans la partie ${esc(sp.code)}</b><span>${esc(sp.n)}</span></div><button class="btn" id="rs-pl">Rejoindre à nouveau</button><button class="btn ghost" id="rs-pdrop">Non merci</button></div>`:"";
-  const preview=ProfilePreview.read(),progress=preview||profilePlus();
-  app.innerHTML=topbar(`<button id="accountTop">${Account.user?Account.label():preview?esc(preview.name)+" …":dual("Connexion","دخول")}</button>`)+`<main class="wrap landing compact-home">${resume}
-   <div class="home">
-    <section class="hero home-intro" aria-labelledby="home-title">
-      <div class="home-intro-copy">
-       <p class="home-eyebrow">${dual("APPRENDRE · CRÉER · JOUER","تعلّم · أنشئ · العب")}</p>
-       <h1 id="home-title">${dual("Apprendre en <span>jouant.</span>","تعلّم <span>باللعب.</span>")}</h1>
-       <p class="home-tagline">${dual("Quiz interactifs, leçons immersives et défis en classe.","اختبارات تفاعلية ودروس غامرة وتحديات في القسم.")}</p>
-       <button id="profilePlus" aria-label="${dual("Ouvrir mon profil","فتح ملفي")}"><span>${Account.founder?Account.label():preview?dual("Synchronisation…","جارٍ التحديث…"):dual("Mon profil","ملفي")}</span><span class="home-progress"><bdi>${progress.xp} XP</bdi> <bdi>🔥 ${progress.days}</bdi></span></button>
-      </div>
-      <button class="hero-char" id="hero-char" aria-label="${Account.founder?dual("Mon profil","ملفي"):dual("Changer de personnage","تغيير الشخصية")}"></button>
-    </section>
-    <section class="roles home-actions" aria-label="${dual("Choisir une activité","اختر نشاطاً")}">
-      <div class="home-section-title"><h2>${dual("À toi de jouer","حان دورك")}</h2><span>${dual("Choisis une activité","اختر نشاطاً")}</span></div>
-      <form id="quick" class="card home-join">
-        <div class="home-join-title"><span class="home-tool-icon">${homeIcon("code")}</span><div><label for="pin">${dual("Rejoindre une partie","انضم للعبة")}</label><p>${dual("Entre le code à 4 chiffres du formateur.","أدخل رمز المكوّن المكوّن من 4 أرقام.")}</p></div></div>
-        <div class="home-join-row"><input id="pin" aria-label="${dual("Code à 4 chiffres","الرمز من 4 أرقام")}" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" placeholder="1234" value="${esc(oldPin)}"><button class="btn" id="r-join" ${dis?"disabled":""}>${dual("Entrer","دخول")} <span class="home-arrow">${homeIcon("arrow")}</span></button></div>
-        ${note?`<small class="muted home-network" role="status">${esc(note)}</small>`:""}
-      </form>
-      <div class="home-role-grid">
-       <button class="role home-role" id="r-host"><span class="ic">${homeIcon("teacher")}</span><span class="home-role-copy"><b>${dual("Formateur","المكوّن")}</b><span>${dual("Quiz, AR, examens","اختبارات ودروس AR")}</span></span><span class="home-arrow">${homeIcon("arrow")}</span></button>
-       <button class="role home-role" id="r-solo"><span class="ic">${homeIcon("play")}</span><span class="home-role-copy"><b>${dual("En solo","فردي")}</b><span>${dual("S'entraîner et jouer","تدرّب والعب")}</span></span><span class="home-arrow">${homeIcon("arrow")}</span></button>
-      </div>
-      <button class="role home-library" id="r-library"><span class="ic">${homeIcon("library")}</span><span class="home-role-copy"><b>${dual("Bibliothèque","المكتبة")}</b><span>${dual("Découvre et partage des leçons par catégorie.","اكتشف الدروس وشاركها حسب الفئة.")}</span></span><span class="home-arrow">${homeIcon("arrow")}</span></button>
-      <details class="student home-study" ${oldStudy?"open":""}><summary>${dual("Espace stagiaire · Réviser","فضاء المتدرب · المراجعة")}</summary>${toolsBar(false)}</details>
-    </section>
-   </div></main>${footerHTML()}`;
-  bindBar();heroStart();bindTools(false);
-  if(matchMedia("(pointer:fine) and (prefers-reduced-motion:no-preference)").matches)$(".landing").onpointermove=e=>e.currentTarget.style.setProperty("--lightX",Math.round(e.clientX/innerWidth*100)+"%");
-  $("#profilePlus").onclick=showProfilePlus;
-  $("#accountTop").onclick=()=>Account.user||ProfilePreview.read()?showProfilePlus():accountScreen();
-  $("#quick").onsubmit=async e=>{e.preventDefault();if(dis)return;const pin=$("#pin").value;if(!/^\d{4}$/.test(pin)){toast(dual("Le code contient 4 chiffres.","الرمز يتكون من 4 أرقام."));$("#pin").focus();return}const form=e.currentTarget,button=$("#r-join");button.disabled=true;const course=await CourseClassroom.inspect(pin);if(!form.isConnected)return;button.disabled=false;if(course){CourseClassroom.joinDialog(pin);return}renderJoin();$("#f-code").value=pin;$("#f-name").focus()};
-  $("#pin").oninput=e=>e.target.value=e.target.value.replace(/[^0-9]/g,"");
+
+  app.innerHTML=topbar()+`<main class="start">
+  ${resume}
+  <section class="join-banner">
+   <div class="sky" aria-hidden="true"></div>
+   <h1>${dual("Rejoindre une session","انضم إلى حصة")}</h1>
+   <form id="quick">
+    <label for="pin">${uiIcon("pin")}</label>
+    <input id="pin" aria-label="${dual("Code à 4 chiffres","رمز من 4 أرقام")}" dir="ltr" inputmode="numeric" required autocomplete="off" maxlength="4" placeholder="${dual("Code à 4 chiffres","رمز من 4 أرقام")}" value="${esc(oldPin)}">
+    <button id="r-join">${dual("Rejoindre","انضم")}${uiIcon("enter")}</button>
+   </form>
+   <span id="join-status" role="status">${note}</span>
+  </section>
+  <section class="activities">
+    <h2>${dual("Choisis une activité","اختر نشاطاً")}</h2>
+    <div class="activity-grid">
+     ${tile("quiz","Quiz","اختبار","Crée un quiz ou joue en solo.","أنشئ اختباراً أو العب بمفردك.")}
+     ${tile("ar","AR","الواقع المعزّز","Explore un cours en 3D.","استكشف درساً ثلاثي الأبعاد.")}
+     ${tile("course","Course Interactive","الدرس التفاعلي","Apprends étape par étape.","تعلّم خطوة بخطوة.")}
+    </div>
+  </section></main>${footerHTML()}`;
+  bindBar();
+  if(pinFocus)$("#pin").focus({preventScroll:true});
+  $("#quick").onsubmit=async e=>{
+   e.preventDefault();const form=e.currentTarget,pin=$("#pin").value;
+   const status=$("#join-status");
+   if(!/^\d{4}$/.test(pin)){status.textContent=dual("Entre les 4 chiffres du code.","أدخل رمزاً من 4 أرقام.");$("#pin").focus();return}
+   if(!["ok","peer","fb"].includes(NET.status)){status.textContent=dual("Connexion indisponible. Réessaie dans un instant.","الاتصال غير متاح. أعد المحاولة بعد لحظة.");return}
+   const button=$("#r-join");button.disabled=true;status.textContent=dual("Connexion…","جارٍ الاتصال…");
+   try{
+    const course=await CourseClassroom.inspect(pin);
+    if(!form.isConnected)return;
+    if(course){CourseClassroom.joinDialog(pin,true);return}
+    renderJoin();$("#f-code").value=pin;$("#f-name").focus()
+   }catch{status.textContent=dual("Impossible de rejoindre la session.","تعذّر الانضمام للحصة.")}
+   finally{button.disabled=false}
+  };
+  $("#pin").oninput=e=>{e.target.value=e.target.value.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[^0-9]/g,"");$("#join-status").textContent=note};
+  const dis=!["ok","peer","fb"].includes(net);
   const rh=$("#rs-host");if(rh){rh.onclick=async()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}rh.disabled=true;rh.textContent="Reprise…";if(!(await resumeHost())){rh.disabled=false;rh.textContent="Reprendre"}};$("#rs-drop").onclick=()=>{clearHost();renderHome()}}
   const rp=$("#rs-pl");if(rp){rp.onclick=()=>{if(dis){toast("Connexion en cours, réessaie dans un instant…");return}const s=savedPlayer();rp.disabled=true;rp.textContent="Connexion…";startPlayer({n:s.n,av:s.av,code:s.code})};$("#rs-pdrop").onclick=()=>{clearPlayer();renderHome()}}
-  $("#r-host").onclick=()=>renderHostSetup();$("#r-solo").onclick=()=>renderProfile("solo");$("#r-library").onclick=()=>homeLibrary();
-}
 
+}
+function tile(id,fr,ar,sub,subAr){
+ return `<button class="activity ${id}" data-route="${id}"><img src="./assets/activity-${id}.svg" alt=""><span class="activity-label"><b>${dual(fr,ar)}</b><small>${dual(sub,subAr)}</small></span><span class="forward">${uiIcon("next")}</span></button>`
+}
+function quizHub(){
+ VIEW="quiz";
+ const count=Quizzes.list().length;
+ const row=(key,icon,f,a,desc,ar)=>`<button class="hub-row" data-route="${key}"><span>${uiIcon(icon)}</span><span><b>${dual(f,a)}</b><small>${dual(desc,ar)}</small></span>${uiIcon("next")}</button>`;
+ app.innerHTML=topbar()+`<main class="wrap hub">
+ <button class="back" data-route="home">${dual("← Accueil","→ الرئيسية")}</button>
+ <h1>${dual("Quiz","اختبار")}</h1>
+ ${row("ai","plus","Créer un quiz","أنشئ اختباراً","À partir de ton cours ou d’un fichier JSON","انطلاقاً من درس أو ملف JSON")}
+ ${row("host","host","Animer en classe","قدّم اختباراً للقسم","Choisis un quiz et partage le code.","اختر اختباراً وشارك الرمز.")}
+ ${row("solo","play","Jouer en solo","تدرّب بمفردك","Entraîne-toi ou teste un quiz de démonstration.","تدرّب أو جرّب اختباراً جاهزاً.")}
+ <div class="hub-bottom"><button class="sbtn" id="mine">${dual("Mes quiz","اختباراتي")} (${count})</button><button class="back" id="bin">${dual("Corbeille","المحذوفات")}</button></div></main>`;
+ bindBar();$("#mine").onclick=()=>{renderStudio();asFocus(6)};$("#bin").onclick=restorePlus
+}
 /* ================= PROFILE / JOIN ================= */
 // pseudo au hasard (bouton 🎲) : animal + qualité, 14 caractères au plus
 const NICK_A=["Lynx","Aigle","Panda","Renard","Koala","Tigre","Faucon","Dauphin","Hibou","Loup","Lion","Gazelle","Castor","Zèbre","Fennec","Chamois"];
@@ -287,9 +316,9 @@ function profileFields(needCode){
   const name=Account.founder?Account.name():ls.get(Account.key("m102name"))||clean(Account.user?.displayName);const av=currentProfileAvatar(AV[Math.random()*AV.length|0]);
   return `${needCode?`<label class="field">Code de la partie<input id="f-code" class="code-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····"></label>`:""}
   ${Account.founder?Account.label():""}<label class="field">Ton prénom<span class="namerow"><input id="f-name" ${Account.founder?"readonly":""} maxlength="14" autocomplete="off" value="${esc(name)}" placeholder="ex : Salma"><button type="button" class="sbtn dice" id="f-dice" ${Account.founder?"hidden":""} title="Pseudo au hasard" aria-label="Pseudo au hasard">🎲</button></span></label>
-  <div class="field">Choisis ton personnage : il grimpera et t'encouragera !
+  <details class="advanced"><summary>${dual("Choisir mon personnage","اختر شخصيتك")}</summary>
     <div class="pickrow"><div class="pickprev" id="f-prev">${charSVG(av,"happy")}</div><div class="pickinfo"><b id="f-pn">${esc(avatarName(av))}</b><span id="f-pt">${esc(avatarTag(av))}</span></div></div>
-    <div class="avgrid chars" id="f-av">${avatarPickerHTML(av)}</div></div>
+    <div class="avgrid chars" id="f-av">${avatarPickerHTML(av)}</div></details>
   <div class="err" id="f-err"></div>`}
 function bindProfile(){$("#f-av").onclick=e=>{const b=e.target.closest(".av");if(!b)return;const a=b.dataset.a;if(allowedAvatar(a,!!Account.avatarFounder)!==a)return;Snd.tap();const last=$("#f-av .on");last?.classList.remove("on");last?.setAttribute("aria-pressed","false");b.classList.add("on");b.setAttribute("aria-pressed","true");
     $("#f-prev").innerHTML=charSVG(a,"happy");$("#f-pn").textContent=avatarName(a);$("#f-pt").textContent=avatarTag(a);$("#f-prev").classList.remove("jump");void $("#f-prev").offsetWidth;$("#f-prev").classList.add("jump")};
@@ -302,20 +331,27 @@ function readProfile(needCode){const n=Account.founder?Account.name():clean($("#
   ls.set(Account.key("m102name"),n);if(typeof setProfileAvatar==="function")setProfileAvatar(av);else ls.set(Account.key("m102av"),av);return {n,av,code}}
 function renderJoin(){renderProfile("join")}
 // pre (solo) : id d'un quiz enregistré, ou brouillon {id,title,questions} venant de l'Atelier IA
+function chooseWorld(solo=false){
+ return `<details class="advanced select-game"><summary>${dual("Mode de jeu","نمط اللعب")} · <span id="game-name">${worlds()[0][0]}</span></summary>${modePicker(solo)}</details>`
+}
+function bindWorld(){
+ const box=app.querySelector(".select-game");
+ if(box)box.addEventListener("change",()=>{box.querySelector("#game-name").textContent=worlds()[selectedWorld()][0]})
+}
 function renderProfile(mode,pre){VIEW="profile";const needCode=mode==="join";
   const quizzes=mode==="solo"?Quizzes.list():[];const draft=pre&&typeof pre==="object"?pre:null;
   if(draft){const i=quizzes.findIndex(z=>z.id===draft.id);if(i>=0)quizzes.splice(i,1);quizzes.unshift(draft)}
   const preId=draft?draft.id:pre;
   // solo : il faut au moins un quiz (plus de cours intégré)
   if(mode==="solo"&&!quizzes.length){VIEW="profile";app.innerHTML=topbar()+`<div class="wrap"><div class="panel card"><button class="back" id="bk">← Retour</button><h2 style="font-size:34px">Entraînement solo</h2><div class="empty-q"><div style="font-size:44px">✨</div><b>Aucun quiz pour l'instant</b><p>Crée ton premier quiz à partir de n'importe quel cours : il apparaîtra ici.</p><button class="btn" id="demoPlus">${dual("Essayer avec 6 questions","جرّب 6 أسئلة")}</button><button class="btn ghost" id="to-ai">✨ Créer un quiz avec l'IA</button></div></div></div>`;
-    bindBar();$("#demoPlus").onclick=demoPlus;$("#bk").onclick=renderHome;$("#to-ai").onclick=()=>renderStudio();return}
+    bindBar();$("#demoPlus").onclick=demoPlus;$("#bk").onclick=quizHub;$("#to-ai").onclick=()=>renderStudio();return}
   const srcSel=quizzes.length?`<label class="field">Quiz<select id="f-src">${quizzes.map(z=>`<option value="${esc(z.id)}" ${z.id===preId?"selected":""}>✨ ${esc(z.title)}${z===draft?" (brouillon)":""} · ${z.questions.length} q.</option>`).join("")}</select></label>`:"";
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
     <button class="back" id="bk">← Retour</button>
     <h2 style="font-size:34px">${needCode?"Rejoindre la partie":"Entraînement solo"}</h2>
-    ${srcSel}${needCode?"":modePicker(true)}${profileFields(needCode)}
+    ${srcSel}${needCode?"":chooseWorld(true)}${profileFields(needCode)}
     <button class="btn big full" id="go">${needCode?"C'est parti !":"Commencer l'entraînement"}</button>
-  </div></div>`;bindBar();bindProfile();$("#bk").onclick=renderHome;
+  </div></div>`;bindBar();bindProfile();bindWorld();$("#bk").onclick=needCode?renderHome:quizHub;
   if(needCode)$("#f-code").focus();
   $("#go").onclick=async()=>{const p=readProfile(needCode);if(!p)return;Snd.start();
     if(mode==="solo"){const v=$("#f-src").value;const z=quizzes.find(x=>x.id===v)||quizzes[0];

@@ -108,7 +108,7 @@ function showProfilePlus(){
  <div class="tools profile-avatar-options">${CHAR_IDS.map(a=>`<button type="button" data-avplus="${a}" aria-pressed="${a===av}" aria-label="${esc(avatarName(a))}" title="${esc(avatarName(a))}">${charSVG(a,"idle")}</button>`).join("")}</div>
  <h3>${dual("Couleur du profil et de l’interface","لون الملف والواجهة")}</h3>
  <div class="tools">${skins.map((s,i)=>`<button data-skin="${i}" style="background:${s};color:white">${p.skin===i?"✓":p.skins.includes(i)||Account.founder?"●":"20 ◆"}</button>`).join("")}</div>
- <p class="muted" role="status">${profileSyncNote()}</p><p class="muted">${dual("Avec un compte : XP, série, accessoires et favoris privés synchronisés. Notes et médias restent sur cet appareil.","عند تسجيل الدخول تتزامن نقاط الخبرة والأيام المتتالية والإضافات والمفضلة الخاصة. الملاحظات والوسائط تبقى على هذا الجهاز.")}</p>
+ <p class="muted" role="status">${profileSyncNote()}</p><p class="muted">${dual("Ton compte synchronise ta progression et tes préférences.","عند تسجيل الدخول تتزامن نقاط الخبرة والأيام المتتالية والإضافات والمفضلة الخاصة. الملاحظات والوسائط تبقى على هذا الجهاز.")}</p>
  <button class="btn" id="installer">${dual("Installer Etcho Quiz","ثبّت التطبيق")}</button><p id="installTip"></p></section>`);
  VIEW="collection";bindRegalia();
  $("#accountOpen").onclick=()=>accountScreen();
@@ -132,24 +132,9 @@ function showProfilePlus(){
 }
 function applySkin(){document.documentElement.style.setProperty("--accentPlus",skins[profilePlus().skin]||skins[0])}
 applySkin();
-function toolsBar(host){
- const items=host?[[ "quiz","＋ Quiz","＋ اختبار"],["exam","Examen","امتحان"],["cards","Flashcards","بطاقات"],["video","Vidéo","فيديو"],["course","Course Interactive","الدرس التفاعلي"],["stats","Résultats","النتائج"],["bin","Corbeille","المحذوفات"]]:[["course","Course Interactive","الدرس التفاعلي"],["summary","Résumé","ملخص"],["map","Mind map","خريطة ذهنية"],["fav","★ Favoris","★ المفضلة"]];
- return `<nav class="tools">${items.map(([id,fr,ar])=>`<button data-tool="${id}">${dual(fr,ar)}</button>`).join("")}</nav>`
-}
-function bindTools(host){
- app.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{
- const k=b.dataset.tool;
- if(k==="quiz")return renderStudio();
- if(k==="stats")return renderResults();
- if(k==="bin")return restorePlus();
- if(k==="course")return openInteractiveCourse(host);
- if(k==="video")return recordPlus(k);
- lessonPlus(k,host)
- })
-}
 function restorePlus(){
  const list=readPlus("bin",[]);
- pagePlus(dual("Corbeille · 20 derniers quiz","آخر 20 اختباراً محذوفاً"),list.map((z,i)=>`<button class="role" data-restore="${i}">↺ ${esc(z.title)}</button>`).join("")||dual("Corbeille vide","لا توجد اختبارات محذوفة"),()=>renderHostSetup());
+ pagePlus(dual("Corbeille · 20 derniers quiz","آخر 20 اختباراً محذوفاً"),list.map((z,i)=>`<button class="role" data-restore="${i}">↺ ${esc(z.title)}</button>`).join("")||dual("Corbeille vide","لا توجد اختبارات محذوفة"),quizHub);
  if(list.length){
  const clear=document.createElement("button");clear.className="sbtn";clear.textContent=dual("Vider la corbeille","إفراغ المحذوفات");
  clear.onclick=()=>{if(confirm(dual("Supprimer définitivement ces quiz ?","حذف نهائي؟"))){storePlus("bin",[]);restorePlus()}};$(".plus").append(clear)}
@@ -157,96 +142,6 @@ function restorePlus(){
  const i=+b.dataset.restore,z=list[i];if(Quizzes.get(z.id))z.id=Quizzes.newId();
  if(Quizzes.upsert(reId(z))){list.splice(i,1);storePlus("bin",list);restorePlus()}
  })
-}
-function studyText(text,map){
- const parts=text.split(/\n+|(?<=[.!?؟])\s+/).map(s=>s.trim()).filter(Boolean);
- const terms=s=>[...new Set(s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[])];
- const counts=new Map();
- parts.forEach(s=>terms(s).forEach(w=>counts.set(w,(counts.get(w)||0)+1)));
- const score=s=>terms(s).reduce((a,w)=>a+Math.log(counts.get(w)+1),0)/Math.sqrt(1+s.length);
- const pick=parts.map((s,i)=>({s,i,score:score(s)})).sort((a,b)=>b.score-a.score).slice(0,map?6:Math.min(10,Math.ceil(parts.length*.35))).sort((a,b)=>a.i-b.i);
- const used=new Set();
- return `<div class="${map?'branches':'digest'}">${pick.map(({s})=>{
- const term=terms(s).filter(w=>!used.has(w)).sort((a,b)=>counts.get(b)-counts.get(a))[0];used.add(term);
- return `<article>${map?`<b>${esc(term||s.slice(0,18))}</b>`:""}<p dir="auto">${esc(s)}</p></article>`
- }).join("")}</div>`
-}
-function lessonPlus(k,host){
- const list=Quizzes.list(),back=host?()=>renderHostSetup():renderHome;
- const study=["map","summary"].includes(k);
- pagePlus(({map:dual("Carte mentale","خريطة ذهنية"),summary:dual("Résumé","ملخص"),exam:dual("Examen","امتحان"),cards:"Flashcards",fav:dual("Mes favoris","المفضلة")})[k],
- `<section class="card inputs">${list.length?`<select id="lessonChoice" aria-label="Quiz">${list.map((z,i)=>`<option value="${i}">${esc(z.title)}</option>`).join("")}</select><button class="sbtn" id="favorite"></button>`:""}
- ${study?`<input type="file" id="courseFile" accept=".pdf,.pptx,.docx,.txt,.md"><textarea dir="auto" id="courseBody" placeholder="${dual("Colle ton cours ici ou importe un fichier","ألصق الدرس أو حمّل ملفاً")}">${esc(readPlus("notes",""))}</textarea><button class="btn" id="generate">${dual("Utiliser ce texte","استعمل النص")}</button>`:""}
- ${!list.length&&!study?dual("Crée ou importe un quiz pour commencer.","أنشئ أو استورد اختباراً أولاً."):""}</section><div id="output"></div>`,back);
- const out=$("#output"),select=$("#lessonChoice"),body=$("#courseBody");
- const showText=(text,title)=>{out.innerHTML=`<h3 class="rootTopic">${esc(title)}</h3>`+studyText(text,k==="map")};
- function draw(){
- const z=list[+select?.value];
- if(!z)return;
- const fav=readPlus("favorites",[]);
- const star=$("#favorite");star.textContent=fav.includes(z.id)?"★ "+dual("Retirer","إزالة"):"☆ "+dual("Ajouter aux favoris","أضف للمفضلة");
- star.onclick=()=>{const current=readPlus("favorites",[]),i=current.indexOf(z.id);
- if(signedProfile()){if(!ProfileSync.favorite(z.id,i<0))return toast(dual("Impossible de sauvegarder ce favori.","تعذّر حفظ المفضلة."))}
- else{if(i<0)current.push(z.id);else current.splice(i,1);if(!storePlus("favorites",current))return}
- draw()};
- if(k==="fav"){
- out.innerHTML=list.map((l,i)=>fav.includes(l.id)?`<button class="role" data-play="${i}">▶ ${esc(l.title)}</button>`:"").join("")||dual("Sélectionne un quiz et ajoute-le aux favoris.","اختر اختباراً وأضفه للمفضلة.");
- out.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>renderProfile("solo",list[b.dataset.play].id));return}
- const qs=z.questions.filter(q=>q.type!=="poll");
- if(!qs.length){out.textContent=dual("Aucune question notée","لا توجد أسئلة منقطة");return}
- if(study)return showText(qs.map(q=>q.ex||q.q).join("\n"),z.title);
- if(k==="exam"){
- out.innerHTML=`<div class="tools"><button id="printPaper">${dual("Imprimer","طباعة")}</button><label><input type="checkbox" id="keyPaper">${dual("Avec corrigé","مع التصحيح")}</label></div><section class="paper"><h2>${esc(z.title)}</h2><p>Nom / الاسم ....................................　Date ...................</p>${qs.map((q,i)=>`<article><b>${i+1}. ${esc(q.q)}</b>${paperTask(q)}<hr></article>`).join("")}<section id="answersPaper" hidden><h2>${dual("Corrigé","التصحيح")}</h2>${qs.map((q,i)=>`<article>${i+1}. ${answerHTML(q)} ${esc(q.ex)}</article>`).join("")}</section></section>`;
- $("#keyPaper").onchange=e=>$("#answersPaper").hidden=!e.target.checked;$("#printPaper").onclick=()=>print();return
- }
- let index=0;
- function card(){
- const q=qs[index];
- out.innerHTML=`<section class="card center"><b>${index+1} / ${qs.length}</b><h2>${esc(q.q)}</h2>${paperTask(q)}<div id="flipAnswer" hidden>${answerHTML(q)}${explainHTML(q)}</div><div class="tools"><button id="flipPrev">←</button><button id="flip">${dual("Retourner","اقلب البطاقة")}</button><button id="flipNext">→</button></div></section>`;
- $("#flip").onclick=()=>$("#flipAnswer").hidden=!$("#flipAnswer").hidden;
- $("#flipPrev").onclick=()=>{index=(index+qs.length-1)%qs.length;card()};
- $("#flipNext").onclick=()=>{index=(index+1)%qs.length;card()}
- }card()
- }
- if(select)select.onchange=draw;draw();
- if(study){
- body.oninput=()=>storePlus("notes",body.value);
- $("#generate").onclick=()=>showText(body.value,body.value.trim().slice(0,50));
- $("#courseFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{body.value=await extractFile(file);body.oninput();showText(body.value,file.name)}catch(err){toast(String(err))}}
- }
-}
-function recordPlus(k){
- const video=true,tag="video";
- pagePlus(dual("Vidéo pédagogique","فيديو تعليمي"),`
- <section class="card inputs"><p>${dual("Prépare ton texte, puis enregistre avec le micro"+(video?" et la caméra":"")+". Télécharge avant de quitter.","حضّر نصك وسجّل بالميكروفون"+(video?" والكاميرا":"")+". نزّل التسجيل قبل الخروج.")}</p>
- <textarea id="scriptPlus" dir="auto">${esc(readPlus(k,AS.course||""))}</textarea>
- <${tag} id="monitorPlus" controls playsinline></${tag}><button id="recPlus" class="btn">● ${dual("Enregistrer","تسجيل")}</button><a id="savePlus" hidden>↓ ${dual("Télécharger","تحميل")}</a></section>`,()=>renderHostSetup());
- const button=$("#recPlus"),monitor=$("#monitorPlus"),save=$("#savePlus");
- $("#scriptPlus").oninput=e=>storePlus(k,e.target.value);
- let stream,rec,url;
- const stop=()=>{if(rec?.state==="recording")rec.stop();stream?.getTracks().forEach(t=>t.stop())};
- const observer=new MutationObserver(()=>{if(!button.isConnected){stop();observer.disconnect();if(url)URL.revokeObjectURL(url);removeEventListener("pagehide",stop)}});
- observer.observe(app,{childList:true});addEventListener("pagehide",stop);
- button.onclick=async()=>{
- if(rec?.state==="recording"){stop();return}
- button.disabled=true;
- try{
- stream=await navigator.mediaDevices.getUserMedia({audio:true,video});
- if(!button.isConnected){stop();return}
- const chunks=[];rec=new MediaRecorder(stream);
- rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- rec.onstop=()=>{
- if(!button.isConnected)return;
- if(url)URL.revokeObjectURL(url);
- const type=chunks[0]?.type||rec.mimeType;
- url=URL.createObjectURL(new Blob(chunks,{type}));monitor.srcObject=null;monitor.muted=false;monitor.src=save.href=url;
- save.download="Etcho-"+k+(type.includes("mp4")?".mp4":type.includes("ogg")?".ogg":".webm");save.hidden=false;
- button.textContent=dual("Nouvel enregistrement","تسجيل جديد")
- };
- monitor.muted=true;monitor.srcObject=stream;monitor.play().catch(()=>{});rec.start(1000);save.hidden=true;button.textContent="■ Stop"
- }catch{stop();toast(dual("Vérifie le navigateur et les autorisations du micro ou de la caméra.","تحقق من المتصفح وصلاحيات الميكروفون والكاميرا."))}
- finally{button.disabled=false}
- }
 }
 function insights(r,rates){
  if(!rates.length||!r.players.length)return "";
@@ -279,12 +174,6 @@ function checkProof(){
  certificatePlus(r,+match[2])
 }
 addEventListener("hashchange",checkProof);
-function paperTask(q){
- if(q.type==="sort")return hostPreview(q)+"<p>"+shuffle(q.items).map(x=>esc(x[0])).join(" · ")+"</p>";
- if(q.type==="word")return "<p>"+shuffle([...q.word,...(q.decoys||"")]).join(" · ")+"</p>";
- if(q.type==="slider")return "<p>"+esc(q.min)+" — "+esc(q.max)+" "+esc(q.unit)+"</p>";
- return hostPreview(q)
-}
 function demoPlus(){
  const data=[
  [dual("Quelle est la capitale du Maroc ?","ما عاصمة المغرب؟"),["Rabat","Fès","Agadir","Casablanca"]],
