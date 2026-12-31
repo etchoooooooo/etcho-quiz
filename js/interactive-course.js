@@ -229,7 +229,90 @@ const IC=(()=>{
   status(d("Cours enregistré sur cet appareil.","تم حفظ الدرس على هذا الجهاز."));
  }
  function saveProgress(){if(state?.savedId)save()}
+ // Portable copy: validated teaching content only, never the original document or learner state.
+ const maxCopy=800000, maxLink=8000;
+ function checked(lesson){
+  const words=M.terms({version:1,keywords:lesson.modules.map(m=>m.keyword)});
+  return M.lesson(lesson,words)
+ }
+ async function linkFor(file){
+  if(!window.CompressionStream||!window.DecompressionStream)return "";
+  const bytes=new Uint8Array(await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  if(bytes.length>maxLink)return "";
+  const data=btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const url=location.origin+location.pathname+"#ci1="+data;
+  return url.length<=maxLink?url:""
+ }
+ function shareCopy(lesson){
+  const copy=checked(lesson);
+  const file=new File([JSON.stringify({format:"etcho-ci/1",lesson:copy})],"Etcho-"+copy.title.replace(/[^\p{L}\p{N}_ -]/gu,"").slice(0,64)+".etcho-ci",{type:"application/octet-stream"});
+  if(file.size>maxCopy)return error("transfer");
+  const box=document.createElement("dialog");
+  box.style.cssText="width:min(92vw,460px);max-height:88dvh;border:none;border-radius:20px;padding:0;background:transparent;color:inherit";
+  box.setAttribute("aria-labelledby","ci-share-title");
+  box.innerHTML=`<section class="card ci-card" style="margin:0"><h2 id="ci-share-title">${d("Partager avec un formateur","شارك مع المكوّن")}</h2>
+   <b dir="auto">${s(copy.title)}</b>
+   <p>${d("La copie contient les explications, les liens vidéo et les questions avec leur corrigé. Tes réponses et le document source restent sur cet appareil.","النسخة فيها الشرح وروابط الفيديو والأسئلة مع التصحيح. الوثيقة الأصلية وأجوبتك كيبقاو عندك.")}</p>
+   <div id="ci-link-area" hidden><input id="ci-url" aria-label="${d("Lien du cours","رابط الدرس")}" dir="ltr" readonly style="width:100%;padding:10px;border-radius:10px"></div>
+   <div class="ci-actions"><button type="button" class="btn" id="ci-copy-link" hidden>${d("Copier le lien","نسخ الرابط")}</button>
+   <button type="button" class="sbtn" id="ci-send" hidden>${d("Partager…","مشاركة…")}</button>
+   ${btn("ci-download",d("Télécharger le fichier","تحميل الملف"),"sbtn")}</div>
+   <p role="status" id="ci-share-info"></p>
+   <p class="muted">${d("Envoie le lien ou le fichier en privé. Pour ouvrir le fichier, choisis Course Interactive → Ouvrir un cours partagé.","صيفط الرابط أو الملف فالخاص. لفتح الملف، اختار الدرس التفاعلي ثم فتح درس مشترك.")}</p>
+   ${btn("ci-close",d("Fermer","إغلاق"),"sbtn")}</section>`;
+  document.body.append(box);box.onclose=()=>box.remove();
+  const find=id=>box.querySelector("#ci-"+id),info=find("share-info"),field=find("url");
+  find("close").onclick=()=>box.close();
+  find("download").onclick=()=>{
+   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;
+   box.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  };
+  find("copy-link").onclick=async()=>{
+   try{await navigator.clipboard.writeText(field.value);info.textContent=d("Lien copié.","تم نسخ الرابط.")}
+   catch{field.focus();field.select();info.textContent=d("Copie le lien sélectionné.","انسخ الرابط المحدد.")}
+  };
+  box.showModal();
+  linkFor(file).catch(()=>"").then(url=>{
+   if(!box.open)return;
+   if(url){find("link-area").hidden=false;field.value=url;find("copy-link").hidden=false}
+   else info.textContent=d("Partage ce cours par fichier. Le lien est trop long ou indisponible.","شارك هذا الدرس بالملف. الرابط طويل أو غير متاح.");
+   const payload=url?{title:copy.title,url}:{files:[file],title:copy.title};
+   if(navigator.share&&(navigator.canShare?navigator.canShare(payload):!!url)){
+    find("send").hidden=false;
+    find("send").onclick=async()=>{try{await navigator.share(payload)}catch(e){if(e.name!=="AbortError")info.textContent=d("Envoie le fichier téléchargé.","أرسل الملف بعد تحميله.")}}
+   }
+  })
+ }
+ function receive(raw){
+  const data=JSON.parse(raw);
+  if(data?.format!=="etcho-ci/1")throw Error("transfer");
+  const lesson=checked(data.lesson);
+  reset();scope=key();state={...fresh(),step:4,lesson,keywords:lesson.modules.map(m=>m.keyword)};
+  render(true);status(d("Copie reçue. Enregistre-la sur cet appareil ou lance une classe en direct.","توصلت بنسخة. احفظها على جهازك أو ابدأ حصة مباشرة."))
+ }
+ async function sharedLink(){
+  const hash=location.hash;
+  if(!hash.startsWith("#ci1="))return;
+  const token=hash.slice(5);
+  history.replaceState(history.state,"",location.pathname+location.search);
+  const before=state,g=++loadingGeneration;
+  try{
+   if(!token||token.length>maxLink||!/^[A-Za-z0-9_-]+$/.test(token))throw Error();
+   const bytes=Uint8Array.from(atob(token.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+   const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+   const parts=[];let n=0;
+   try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>maxCopy)throw Error();parts.push(value)}}finally{await reader.cancel()}
+   const raw=await new Blob(parts).text();
+   if(g!==loadingGeneration||before!==state||VIEW==="ci-live")return;
+   receive(raw)
+  }catch{if(g===loadingGeneration)error("transfer")}
+ }
+ if(typeof window!=="undefined"){
+  window.addEventListener("DOMContentLoaded",sharedLink,{once:true});
+  window.addEventListener("hashchange",sharedLink)
+ }
  const labels={
+  transfer:["Cours partagé invalide ou incomplet. Demande le fichier .etcho-ci au formateur.","الرابط أو الملف غير صالح. اطلب نسخة بصيغة .etcho-ci."],
   json:["JSON illisible : colle le bloc JSON complet.","JSON غير صالح: ألصق الكود كاملاً."],
   range:["Choisis des pages valides, dans l’ordre de → à.","اختر صفحات صحيحة بالترتيب من → إلى."],
   empty:["La sélection ne contient pas de texte. Utilise un document avec texte ou colle-le.","لا يوجد نص في الصفحات المحددة. استعمل ملفاً نصياً أو ألصق الدرس."],
@@ -253,11 +336,12 @@ const IC=(()=>{
  function pageNav(){const a=state.pages,has=a.length>0;return has?`<div class="ci-range"><label>${d("De","من")}<input id="ci-from" type="number" min="1" max="${a.length}" value="${state.from}"></label><label>${d("À","إلى")}<input id="ci-to" type="number" min="1" max="${a.length}" value="${state.to}"></label><div class="ci-meta" id="ci-page-count">${a.length} ${d("page(s) / diapo(s)","صفحة / شريحة")}</div></div>`:""}
  function savedPanel(){
   const rows=readSaved();
-  return rows.length?`<div class="ci-saved"><h3>${d("Mes cours sur cet appareil","دروسي على هذا الجهاز")}</h3>${rows.map((row,i)=>`<article><button type="button" class="ci-saved-open" data-ci-open="${i}"><b dir="auto">${s(row.lesson.title)}</b><small>${row.lesson.modules.length} ${d("notions","مفاهيم")} · ${Object.keys(row.answers||{}).length}/${row.lesson.modules.length}</small></button><button type="button" class="sbtn" data-ci-del="${i}" aria-label="${d("Supprimer","حذف")}">×</button></article>`).join("")}</div>`:""
+  return rows.length?`<div class="ci-saved"><h3>${d("Mes cours sur cet appareil","دروسي على هذا الجهاز")}</h3>${rows.map((row,i)=>`<article><button type="button" class="ci-saved-open" data-ci-open="${i}"><b dir="auto">${s(row.lesson.title)}</b><small>${row.lesson.modules.length} ${d("notions","مفاهيم")} · ${Object.keys(row.answers||{}).length}/${row.lesson.modules.length}</small></button><button type="button" class="sbtn" data-ci-share="${i}">${d("Partager","مشاركة")}</button><button type="button" class="sbtn" data-ci-del="${i}" aria-label="${d("Supprimer","حذف")}">×</button></article>`).join("")}</div>`:""
  }
  function step1(){const st=state;
   return `<section class="card ci-card"><span class="ci-kicker">${d("ÉTAPE 1 · TON DOCUMENT","المرحلة 1 · وثيقة الدرس")}</span><h2>${d("Transforme ton cours","حوّل درسك")}</h2><div class="cl-entry-banner"><b>${d("Cours en direct avec ton formateur","درس مباشر مع المكوّن")}</b>${btn("ci-join-live",d("Rejoindre une classe par code","انضم لقسم بالرمز"),"sbtn")}</div><p class="muted">${d("Choisis le fichier et les pages que tu veux étudier. Aucun document n’est envoyé automatiquement à un service d’IA.","اختر الملف والصفحات التي تريد دراستها. لا تُرسل الوثيقة تلقائياً لأي خدمة ذكاء اصطناعي.")}</p>
-   <label class="ci-drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h10l6 6v10H4zM14 4v6h6M8 14h8M8 17h8"/></svg><strong>${d("Importer un cours","تحميل درس")}</strong><small>PDF · PPTX · DOCX · TXT · MD</small><input type="file" id="ci-file" accept=".pdf,.pptx,.docx,.txt,.md" aria-label="${d("Importer un cours","تحميل درس")}"></label>
+   <div class="ci-actions">${btn("ci-open-copy",d("Ouvrir un cours partagé","فتح درس مشترك"),"sbtn")}<input type="file" id="ci-copy-file" accept=".etcho-ci" hidden></div>
+   <label class="ci-drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h10l6 6v10H4zM14 4v6h6M8 14h8M8 17h8"/></svg><strong>${d("Importer un cours","تحميل درس")}</strong><small>PDF · PPTX · DOCX · TXT · MD · .etcho-ci</small><input type="file" id="ci-file" accept=".pdf,.pptx,.docx,.txt,.md,.etcho-ci" aria-label="${d("Importer un cours","تحميل درس")}"></label>
    <p id="ci-file-info" class="ci-meta" dir="auto">${s(st.filename)}</p><div id="ci-pages">${pageNav()}</div>
    <details class="ci-text-details" ${st.pages.length===0?"open":""}><summary>${d("Ou coller le texte du cours","أو ألصق نص الدرس")}</summary><textarea id="ci-text" dir="auto" rows="5" placeholder="${d("Colle le texte à étudier…","ألصق النص الذي تريد دراسته…")}"></textarea>${btn("ci-use-text",d("Utiliser ce texte","استعمل هذا النص"),"sbtn")}</details>
    <div id="ci-excerpt" class="ci-excerpt" hidden></div>
@@ -285,9 +369,9 @@ const IC=(()=>{
   <a class="ci-search" href="https://www.youtube.com/results?search_query=${encodeURIComponent(m.searchQuery+" short 60s")}" target="_blank" rel="noopener noreferrer">${d("Chercher une autre démonstration ↗","ابحث عن فيديو توضيحي آخر ↗")}</a></section>
   <section class="ci-question"><h3>${d("À toi de répondre","دورك للإجابة")}</h3><b dir="auto">${s(m.question.text)}</b>${m.question.choices.map((v,i)=>`<button type="button" data-ci-answer="${i}" class="ci-choice ${a!==undefined?(i===m.question.correct?"right":i===a?"wrong":""):""}" ${a!==undefined?"disabled":""} dir="auto"><span class="ci-letter">${String.fromCharCode(65+i)}</span>${s(v)}</button>`).join("")}${a!==undefined?`<p class="ci-feedback">${a===m.question.correct?d("✓ Bonne réponse !","✓ إجابة صحيحة!"):d("Réponse correcte :","الإجابة الصحيحة:")+" "+s(m.question.choices[m.question.correct])}</p>`:""}</section>
   <div class="ci-actions">${st.index>0?btn("ci-prev-module",d("← Précédent","السابق"),"sbtn"):""}${st.index<l.modules.length-1?btn("ci-next-module",d("Suivant →","التالي"),"btn"):btn("ci-finish",d("Voir le bilan","عرض النتيجة"))}</div>
-  <div class="cl-entry-banner"><b>${d("Anime ce cours en classe","استضف هذا الدرس في القسم")}</b>${btn("ci-host-live",d("Héberger les stagiaires · LIVE","استضافة المتدربين · مباشر"),"btn")}</div><div class="ci-actions">${btn("ci-save",d("Enregistrer sur cet appareil","حفظ في هذا الجهاز"),"sbtn")}${btn("ci-new",d("Nouveau cours","درس جديد"),"sbtn")}</div></section>`
+  <div class="cl-entry-banner"><b>${d("Anime ce cours en classe","استضف هذا الدرس في القسم")}</b>${btn("ci-host-live",d("Héberger les stagiaires · LIVE","استضافة المتدربين · مباشر"),"btn")}</div><div class="ci-actions">${btn("ci-share",d("Partager avec un formateur","شارك مع المكوّن"),"sbtn")}${btn("ci-save",d("Enregistrer sur cet appareil","حفظ في هذا الجهاز"),"sbtn")}${btn("ci-new",d("Nouveau cours","درس جديد"),"sbtn")}</div></section>`
  }
- function result(){const st=state,l=st.lesson,correct=Object.entries(st.answers).filter(([i,v])=>l.modules[+i]?.question.correct===v).length;return `<section class="card ci-card ci-summary"><span class="ci-kicker">${d("BILAN","النتيجة")}</span><h2>${d("Bravo, continue !","أحسنت، واصل!")}</h2><strong>${correct}/${l.modules.length}</strong><p>${Object.keys(st.answers).length}/${l.modules.length} ${d("notions répondues","مفاهيم تمت الإجابة عنها")}</p>${btn("ci-review",d("Revoir le cours","مراجعة الدرس"))}${btn("ci-save",d("Enregistrer sur cet appareil","حفظ في هذا الجهاز"),"sbtn")}${btn("ci-new",d("Nouveau cours","درس جديد"),"sbtn")}</section>`};
+ function result(){const st=state,l=st.lesson,correct=Object.entries(st.answers).filter(([i,v])=>l.modules[+i]?.question.correct===v).length;return `<section class="card ci-card ci-summary"><span class="ci-kicker">${d("BILAN","النتيجة")}</span><h2>${d("Bravo, continue !","أحسنت، واصل!")}</h2><strong>${correct}/${l.modules.length}</strong><p>${Object.keys(st.answers).length}/${l.modules.length} ${d("notions répondues","مفاهيم تمت الإجابة عنها")}</p>${btn("ci-review",d("Revoir le cours","مراجعة الدرس"))}${btn("ci-share",d("Partager avec un formateur","شارك مع المكوّن"),"sbtn")}${btn("ci-save",d("Enregistrer sur cet appareil","حفظ في هذا الجهاز"),"sbtn")}${btn("ci-new",d("Nouveau cours","درس جديد"),"sbtn")}</section>`};
  function render(backTo=host){
   dispose();host=backTo;ensure();const st=state;
   const steps=[d("Document","الوثيقة"),d("Mots-clés","الكلمات"),d("Vidéos","الفيديوهات"),d("Cours","الدرس")];
@@ -335,16 +419,30 @@ const IC=(()=>{
  }
  function wire(){
   const st=state;
+  on("ci-share",()=>shareCopy(st.lesson));
   if(st.step===1){
+   async function readCopy(file){
+    if(!file)return;
+    const g=++loadingGeneration;clearError();status("");q("ci-next").disabled=false;
+    try{
+     if(!file.size||file.size>maxCopy)throw Error();
+     const raw=await file.text();
+     if(g===loadingGeneration&&state===st&&scope===key()&&q("ci-open-copy"))receive(raw)
+    }catch{if(g===loadingGeneration)error("transfer")}
+   }
+   on("ci-open-copy",()=>q("ci-copy-file").click());
+   q("ci-copy-file").onchange=e=>{const f=e.target.files[0];e.target.value="";readCopy(f)};
    on("ci-join-live",()=>CourseClassroom.joinDialog());
    bindRange();
-   q("ci-file").onchange=async e=>{const file=e.target.files?.[0];if(!file)return;const g=++loadingGeneration;clearError();q("ci-next").disabled=true;status(d("Lecture du fichier…","جاري قراءة الملف…"));
+   q("ci-file").onchange=async e=>{const file=e.target.files?.[0];if(!file)return;if(/\.etcho-ci$/i.test(file.name)){e.target.value="";return readCopy(file)}const g=++loadingGeneration;clearError();q("ci-next").disabled=true;status(d("Lecture du fichier…","جاري قراءة الملف…"));
     try{const pages=await extractPages(file);if(g!==loadingGeneration||!q("ci-root")||state!==st||scope!==key())return;setPages(pages,file.name);status(d("Fichier lu. Choisis les pages.","تمت قراءة الملف. اختر الصفحات."))}
     catch(e){if(g===loadingGeneration&&state===st&&q("ci-root")){error("file");status("")}}finally{if(g===loadingGeneration&&q("ci-next"))q("ci-next").disabled=false}
    };
    on("ci-use-text",()=>{try{const txt=q("ci-text").value.trim();if(!txt)throw Error("empty");loadingGeneration++;setPages([{label:"Document",text:txt}],d("Texte collé","نص ملصق"));q("ci-next").disabled=false;status(d("Texte prêt.","النص جاهز."))}catch(e){error(e)}});
    on("ci-next",()=>{try{const course=rangeText(),settings=M.settings({language:q("ci-lang").value,level:q("ci-level").value,count:q("ci-count").value});if(st.course!==course||JSON.stringify(st.settings)!==JSON.stringify(settings))invalidate();st.course=course;st.settings=settings;st.p1=M.prompt1(st.course,st.settings);advance(2)}catch(e){error(e)}});
-   const rows=readSaved();document.querySelectorAll("[data-ci-open]").forEach(b=>b.onclick=()=>{const row=rows[+b.dataset.ciOpen];if(!row)return;state={...fresh(),step:4,lesson:row.lesson,keywords:row.lesson.modules.map(x=>x.keyword),index:Math.min(row.lesson.modules.length-1,Math.max(0,row.index)),answers:row.answers,savedId:row.id};render(host)});
+   const rows=readSaved();
+   document.querySelectorAll("[data-ci-share]").forEach(b=>b.onclick=()=>{if(scope!==key())return render(host);const row=rows[+b.dataset.ciShare];if(row)shareCopy(row.lesson)});
+   document.querySelectorAll("[data-ci-open]").forEach(b=>b.onclick=()=>{const row=rows[+b.dataset.ciOpen];if(!row)return;state={...fresh(),step:4,lesson:row.lesson,keywords:row.lesson.modules.map(x=>x.keyword),index:Math.min(row.lesson.modules.length-1,Math.max(0,row.index)),answers:row.answers,savedId:row.id};render(host)});
    document.querySelectorAll("[data-ci-del]").forEach(b=>b.onclick=()=>{const row=rows[+b.dataset.ciDel];if(row&&confirm(d("Supprimer ce cours sur cet appareil ?","حذف هذا الدرس من الجهاز؟"))){if(writeSaved(rows.filter(x=>x.id!==row.id)))render(host);else error("storage")}});
   }else if(st.step===2){
    q("ci-terms-json").oninput=e=>st.termRaw=e.target.value;
