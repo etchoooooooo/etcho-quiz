@@ -1,0 +1,14 @@
+.eq-tap{display:block;position:fixed;pointer-events:none;z-index:2147483646;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid #977aff;border-radius:50%;background:#977aff40;box-shadow:0 0 0 1px #ffffffa6;box-sizing:border-box}
+@media (prefers-reduced-motion:no-preference){
+ @view-transition{navigation:auto}
+ ::view-transition-group(root){animation-duration:310ms}
+ ::view-transition-old(root){animation:eq-out 310ms cubic-bezier(.22,.75,.2,1) both}
+ ::view-transition-new(root){animation:eq-in 310ms cubic-bezier(.22,.75,.2,1) both}
+ html[data-back]::view-transition-old(root){animation-name:eq-out-back}
+ html[data-back]::view-transition-new(root){animation-name:eq-in-back}
+ @keyframes eq-out{to{transform:translateX(-28%);opacity:0}}
+ @keyframes eq-in{from{transform:translateX(100%)}}
+ @keyframes eq-out-back{to{transform:translateX(28%);opacity:0}}
+ @keyframes eq-in-back{from{transform:translateX(-100%)}}
+}
+@media (prefers-reduced-motion:reduce){.eq-tap{display:none}}

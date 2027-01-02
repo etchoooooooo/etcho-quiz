@@ -177,7 +177,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #8b
 
 @media(prefers-reduced-motion:no-preference){
  .activity,.hub-row,#r-join,.shell button,.dr-it{transition:transform .2s cubic-bezier(.2,.8,.25,1),background-color .18s,border-color .18s,box-shadow .18s}
- .activity:active,.hub-row:active,#r-join:active,.shell button:active,.dr-it:active{transform:scale(.975)}
  .activity-grid.reveal img{animation:activityReveal .32s cubic-bezier(.2,.8,.25,1)}
  @keyframes activityReveal{from{opacity:.35;scale:1.03}to{opacity:1;scale:1}}
 }

@@ -79,14 +79,11 @@
   if(error)$('notice').scrollIntoView({block:'nearest'})
  }
  function go(n){
-  const changed=n!==step;
+  const prior=step;
   step=n;say();$('fallback').hidden=true;
   for(let i=1;i<=4;i++)$('step'+i).hidden=i!==n;
   document.querySelectorAll('#steps button').forEach(b=>b.setAttribute('aria-current',+b.dataset.step===n?'step':'false'));
-  if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   $('step'+n).animate?.([{opacity:.4,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
-    {duration:230,easing:'cubic-bezier(.2,.8,.25,1)'})
-  }
+  if(prior!==n&&typeof EtchoMotion!=='undefined')EtchoMotion.slide($('step'+n),n<prior);
   $('viewer').hidden=!view||n!==4;
   if(n===3){finder?.refresh();if($('modelEditor').open)fillModels()}
   if(recording&&n!==4){recording.audio.pause();view?.flat();$('listen').append(recording.audio)}

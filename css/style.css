@@ -496,11 +496,11 @@ body.cooling{animation:cool 1.6s ease}
 /* ===== menu latéral · navigation compacte et sections ===== */
 #menu-btn{font-size:20px}
 body.menu-open{overflow:hidden}
-.drawer{position:fixed;inset:0;z-index:70;pointer-events:none;visibility:hidden;transition:visibility 0s linear .22s;--dr-accent:var(--accentPlus,var(--orange))}
+.drawer{position:fixed;inset:0;z-index:70;pointer-events:none;visibility:hidden;transition:visibility 0s linear .24s;--dr-accent:var(--accentPlus,var(--orange))}
 .drawer .dr-back{position:absolute;inset:0;background:rgba(14,10,30,.54);opacity:0;transition:opacity .22s ease;backdrop-filter:blur(3px)}
 .drawer .dr-panel{
- position:absolute;top:0;bottom:0;left:0;box-sizing:border-box;width:min(348px,91vw);max-height:100%;height:100%;background:var(--paper);
- border-inline-end:1px solid var(--line);box-shadow:8px 0 32px rgba(10,8,26,.22);transform:translateX(-105%);transition:transform .24s cubic-bezier(.2,.75,.25,1);
+ position:absolute;top:0;bottom:0;inset-inline-end:0;box-sizing:border-box;width:min(348px,91vw);max-height:100%;height:100%;background:var(--paper);
+ border-inline-start:1px solid var(--line);box-shadow:-8px 0 32px rgba(10,8,26,.22);transform:translateX(105%);transition:transform .24s cubic-bezier(.2,.75,.25,1);
  display:flex;flex-direction:column;min-height:0;gap:0;overflow:hidden;padding:0;outline:none
 }
 .drawer.open{pointer-events:auto;visibility:visible;transition-delay:0s}
@@ -606,7 +606,7 @@ html[lang=ar] body,html[lang=ar] button,html[lang=ar] input,html[lang=ar] select
 html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3,html[lang=ar] .disp,html[lang=ar] .ttl,html[lang=ar] .role b,html[lang=ar] .dr-head b,html[lang=ar] .fb h2,
 html[lang=ar] .chests .ct,html[lang=ar] .chest-res b,html[lang=ar] .as-sec h3,html[lang=ar] .qtag{font-family:"Baloo Bhaijaan 2","Cairo","Baloo 2",sans-serif}
 html[dir=rtl] .role,html[dir=rtl] .dr-it,html[dir=rtl] .tile,html[dir=rtl] .slot,html[dir=rtl] .mrow,html[dir=rtl] .parts button{text-align:right}
-html[dir=rtl] .drawer .dr-panel{left:auto;right:0;transform:translateX(105%);box-shadow:-8px 0 30px rgba(0,0,0,.2)}
+html[dir=rtl] .drawer .dr-panel{transform:translateX(-105%);box-shadow:8px 0 30px rgba(0,0,0,.2)}
 html[dir=rtl] .drawer.open .dr-panel{transform:none}
 html[dir=rtl] .bar .ttl small{margin-left:0;margin-right:8px}
 html[dir=rtl] .buddy:not(.l) .bubble::before{left:auto;right:-8px;border-right-color:transparent;border-left:8px solid var(--paper);border-right:0}

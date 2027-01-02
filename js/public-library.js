@@ -190,6 +190,10 @@ const PublicLibrary=(()=>{
  function highlight(){[...currentTabs.children].forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.tab===currentTab));b.classList.toggle("active",b.dataset.tab===currentTab)})}
  function change(tab){
   if(!currentRoot?.isConnected)return;
+  const order=["browse","submit","review"];
+  if(typeof EtchoMotion!=="undefined"&&(tab!==currentTab||currentPanel.hasAttribute("data-detail")))
+   EtchoMotion.slide(currentPanel,currentPanel.hasAttribute("data-detail")||order.indexOf(tab)<order.indexOf(currentTab));
+  currentPanel.removeAttribute("data-detail");
   currentTab=tab;highlight();sequence++;const s=sequence,current=currentPanel;revoke();current.replaceChildren();
   if(tab==="browse")browse(current,s);
   else if(tab==="submit")submitView(current,s);
@@ -255,6 +259,8 @@ const PublicLibrary=(()=>{
  }
  async function open(id){
   currentTab="browse";highlight();sequence++;const seq=sequence,panel=currentPanel;revoke();panel.replaceChildren();
+  panel.setAttribute("data-detail","");
+  if(typeof EtchoMotion!=="undefined")EtchoMotion.slide(panel);
   panel.append(button(tr("← Bibliothèque","← المكتبة"),()=>change("browse")));const done=busy(panel);
   try{
    const db=await readers();if(!idOK(id))fail("Lien invalide.","رابط غير صالح.");

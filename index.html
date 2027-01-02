@@ -9,6 +9,14 @@
 <script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(localStorage.getItem("etcho_big"))document.documentElement.setAttribute("data-big","")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Etcho Quiz · Quiz, AR et Course Interactive</title>
+<link rel="icon" type="image/png" sizes="48x48" href="./assets/icons/favicon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./css/motion.css?v=__V__">
+<script src="./js/motion.js?v=__V__"></script>
+<meta property="og:image:alt" content="Etcho Quiz">
+<link rel="image_src" href="https://etchoooooooo.github.io/etcho-quiz/assets/og-image.png">
+
 <meta name="description" content="Etcho Quiz : quiz en classe, cours en réalité augmentée et Course Interactive. Crée, apprends et joue sur téléphone ou ordinateur.">
 <link rel="canonical" href="https://etchoooooooo.github.io/etcho-quiz/">
 <meta property="og:type" content="website">
@@ -24,9 +32,6 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#593be8">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="alternate icon" href="./assets/icons/favicon-48.png" type="image/png">
-<link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Etcho Quiz">
 <link rel="preconnect" href="https://www.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">

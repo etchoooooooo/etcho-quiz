@@ -299,6 +299,7 @@ const AS=freshStudio();
 let quizPage=1;
 function asFocus(n){
  if(!$("#as-stepper"))return;
+ const previous=quizPage;
  quizPage=Number(n);
  for(let i=1;i<=6;i++){
   const box=$(i===6?"#as-mine":"#as-s"+i);
@@ -306,7 +307,10 @@ function asFocus(n){
  }
  $("#as-stepper").hidden=quizPage===6;
  $("#studio-switch").textContent=quizPage===6?dual("Créer un quiz","أنشئ اختباراً"):dual("Mes quiz","اختباراتي");
- asDrawStepper();window.scrollTo(0,0)
+ asDrawStepper();window.scrollTo(0,0);
+ if(previous!==quizPage&&$("#as-stepper").dataset.ready&&typeof EtchoMotion!=="undefined")
+  EtchoMotion.slide($(quizPage===6?"#as-mine":"#as-s"+quizPage),quizPage<previous);
+ $("#as-stepper").dataset.ready="1"
 }
 const AS_STEPS=["Le cours","Réglages","Consigne","Réponse","Aperçu"];
 function asAv(){return currentProfileAvatar()}

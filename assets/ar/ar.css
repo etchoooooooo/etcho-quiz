@@ -167,5 +167,4 @@ html.cameraWide,html.cameraWide body{overflow:hidden;overscroll-behavior:none}
  .arProgress:indeterminate{animation:arWait 1.35s ease-in-out infinite alternate}
  @keyframes arWait{from{background-position:-80% 50%}to{background-position:180% 50%}}
  #modes .btn,.stepper button{transition:background-color .2s,color .2s,transform .16s}
- #modes .btn:active,.stepper button:active{transform:scale(.96)}
 }

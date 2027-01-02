@@ -30,17 +30,79 @@ function toggleSound(){Snd.on=!Snd.on;Snd.save();const m=$("#mute");if(m)m.textC
 function musicLevel(){if(Music.out&&Snd.ctx)Music.out.gain.setValueAtTime(Snd.on&&Snd.music?Math.max(.0001,.9*Snd.vol):.0001,Snd.ctx.currentTime)}
 // texte plus grand (lisibilité, vidéoprojecteur éloigné)
 function setBig(on){document.documentElement.toggleAttribute("data-big",!!on);try{localStorage.setItem("etcho_big",on?"1":"")}catch(e){}}
-// Keep activity transitions local to navigation. Live score and account refreshes
-// must not replay the entrance or disturb focus.
-function routeMotion(trigger){
- if(typeof matchMedia!=="function"||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
- const target=app.querySelector(":scope > main, :scope > .wrap");
- if(!target?.animate)return;
- const rect=target.getBoundingClientRect();
- const x=trigger?Math.max(0,Math.min(rect.width,trigger.left+trigger.width/2-rect.left)):rect.width/2;
- const y=trigger?Math.max(0,Math.min(rect.height,trigger.top+trigger.height/2-rect.top)):0;
- target.animate([{opacity:.48,transform:"translateY(6px) scale(.98)",transformOrigin:x+"px "+y+"px"},
-  {opacity:1,transform:"none",transformOrigin:x+"px "+y+"px"}],{duration:235,easing:"cubic-bezier(.2,.8,.25,1)"})
+// Observe only full screen replacements. Changes to a score, a timer, a
+// synced profile or a form must not slide the whole page again.
+function watchNavigation(){
+ const backControls='#bk,#returnPlus,#home,#quitGame,#ci-previous,#ci-prev-module,#ci-review,[data-route="home"],#drawer [data-go="home"],[data-page="login"],[data-page="manage"]';
+ let previous='',direction=0;
+ document.addEventListener('click',event=>{
+  const el=event.target.closest?.('button,a');
+  direction=el?.matches(backControls)?-1:1;
+  if(el?.hasAttribute('data-ci-module')){
+   const active=app.querySelector('[data-ci-module][aria-pressed=true]');
+   if(active&&Number(el.dataset.ciModule)<Number(active.dataset.ciModule))direction=-1
+  }
+  // Reset unused intent after synchronous handlers, including cancelled clicks.
+  setTimeout(()=>{direction=0},0)
+ },true);
+ function screen(){
+  if(VIEW==='hsetup')return $('#ar-pane')?'ar':'host';
+  if(VIEW==='results')return $('#csv')?'result-detail':'results';
+  if(VIEW==='profile')return $('#f-code')?'join':'solo';
+  if(VIEW==='learn'&&$('#pl-root'))return 'library';
+  if(VIEW==='account')return 'account-'+($('.accountForm [data-page]')?.dataset.page||'manage')+($('#accountForm [name=nick]')?'join':'');
+  if(VIEW==='course'){
+   const root=$('#ci-root');
+   return 'course-'+root?.querySelectorAll('.ci-stepper .complete').length+'-'+(root?.querySelector('[data-ci-module][aria-pressed=true]')?.dataset.ciModule??'')+'-'+!!root?.querySelector('.ci-summary')
+  }
+  return VIEW
+ }
+ // Only ordinary menu destinations belong in browser history. Keep private
+ // data, form contents, live rooms and individual quiz questions out of it.
+ const pages={home:'home',quiz:'quiz',ar:'ar',host:'host',studio:'ai',solo:'solo',
+  library:'library',results:'results',collection:'profile'};
+ function route(key){
+  if(key.startsWith('course-'))return 'course';
+  if(key.startsWith('account-'))return 'account';
+  return Object.hasOwn(pages,key)?pages[key]:null
+ }
+ const trail=[];
+ let index=-1,restoring=false;
+ function record(from,to,back){
+  if(!from||!to||from===to||!direction||location.hash||location.search)return;
+  try{
+   if(index<0||trail[index]!==from){
+    trail.length=0;index=0;trail.push(from);
+    history.replaceState({...history.state,etchoPage:from,etchoIndex:index},'')
+   }
+   if(back){
+    const prior=trail.lastIndexOf(to,index-1);
+    if(prior>=0&&prior<index){history.go(prior-index);return}
+   }
+   const next=back?index:index+1;
+   history[back?'replaceState':'pushState']({etchoPage:to,etchoIndex:next},'');
+   index=next;trail[index]=to;trail.length=index+1
+  }catch{} // Sandboxed contexts can disable the history API.
+ }
+ addEventListener('popstate',event=>{
+  const dest=event.state?.etchoPage,pos=event.state?.etchoIndex;
+  if(!dest||!Number.isInteger(pos)||trail[pos]!==dest)return;
+  const current=route(screen()),back=pos<index;
+  index=pos;
+  if(!current||dest===current)return;
+  restoring=true;direction=back?-1:1;
+  menuGo(dest).finally(()=>{restoring=false;direction=0})
+ });
+ function update(){
+  const next=screen(),old=previous;previous=next;
+  if(!old||next===old||IN_GAME.includes(VIEW)||VIEW==='ci-live')return;
+  const target=app.querySelector(':scope > main,:scope > .wrap');
+  const back=direction<0||next==='home';
+  if(!restoring)record(route(old),route(next),back);
+  if(typeof EtchoMotion!=='undefined')EtchoMotion.slide(target,back)
+ }
+ new MutationObserver(update).observe(app,{childList:true});
+ update()
 }
 function bindActivityMotion(){
  if(typeof matchMedia!=="function"||!matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)").matches)return;
@@ -65,7 +127,7 @@ function bindActivityMotion(){
 function bindBar(){
  app.querySelectorAll("[data-route]").forEach(b=>b.onclick=()=>{
    if(IN_GAME.includes(VIEW)&&!document.querySelector('#drawer.open'))openMenu(false);
-   menuGo(b.dataset.route,false,b.getBoundingClientRect())
+   menuGo(b.dataset.route)
  });
  const lang=$("#lang-top");
  if(lang)lang.onclick=()=>{setLang(LANG==="ar"?"fr":"ar");renderHome()};
@@ -228,7 +290,7 @@ function menuCancel(){const d=menuEl();d.querySelector(".dr-confirm").classList.
 // quitte proprement la partie en cours (minuteries, musique, chaleur du fond)
 function leaveGame(){try{clearHost();clearPlayer();pauseOverlay(0)}catch(e){}try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
  P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
-async function menuGo(k,confirmed,trigger){const d=menuEl();
+async function menuGo(k,confirmed){const d=menuEl();
  const routes={quiz:quizHub,account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,course:()=>openInteractiveCourse(false),ai:renderStudio,ar:()=>renderHostSetup(null,true),solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
  if(!Object.prototype.hasOwnProperty.call(routes,k))return;
  if(VIEW==="ci-live"&&CourseClassroom.active){if(CourseClassroom.host&&!confirm(dual("Fermer la classe et quitter ?","إنهاء القسم والخروج؟")))return;CourseClassroom.end(false)}
@@ -239,7 +301,7 @@ async function menuGo(k,confirmed,trigger){const d=menuEl();
   c.classList.remove("hide");d.querySelector(".dr-list").inert=true;c.querySelector("[data-cancel]").focus({preventScroll:true});return
  }
  if(IN_GAME.includes(VIEW))leaveGame();
- closeMenu(false);routes[k]();routeMotion(trigger)
+ closeMenu(false);routes[k]()
 }
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@etchomind</bdi></a><a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a></footer>`}
@@ -408,3 +470,5 @@ renderHome();checkProof();
   if(location.hash==="#library"){homeLibrary();return}
   if(location.hash==="#account"){accountScreen();history.replaceState(null,"",location.pathname+location.search)}
 })();
+
+watchNavigation();
