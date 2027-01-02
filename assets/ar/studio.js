@@ -79,9 +79,14 @@
   if(error)$('notice').scrollIntoView({block:'nearest'})
  }
  function go(n){
+  const changed=n!==step;
   step=n;say();$('fallback').hidden=true;
   for(let i=1;i<=4;i++)$('step'+i).hidden=i!==n;
   document.querySelectorAll('#steps button').forEach(b=>b.setAttribute('aria-current',+b.dataset.step===n?'step':'false'));
+  if(changed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   $('step'+n).animate?.([{opacity:.4,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
+    {duration:230,easing:'cubic-bezier(.2,.8,.25,1)'})
+  }
   $('viewer').hidden=!view||n!==4;
   if(n===3){finder?.refresh();if($('modelEditor').open)fillModels()}
   if(recording&&n!==4){recording.audio.pause();view?.flat();$('listen').append(recording.audio)}
@@ -168,20 +173,26 @@
   if(view){$('viewer').hidden=false;$('viewer').scrollIntoView();return}
   $('viewer').hidden=false;$('lessonTitle').textContent=lesson.title;$('player').replaceChildren(recording.audio);
   $('hint').textContent=t('Chargement du robot…','تحميل الروبوت…');
-  $('timeline').replaceChildren();
+  const progress=$('robotProgress');
+  progress.removeAttribute('value');progress.hidden=false;
+  $('autoAR').disabled=$('free').disabled=true;
+  const rows=document.createDocumentFragment();
   for(const q of lesson.plan.cues){
    const row=document.createElement('button');row.dir='auto';row.textContent=q.at+' s · '+q.animation+(q.model?' · '+q.model:'')+(q.caption?' — '+q.caption:'');
-   if(guest)row.disabled=true;else row.onclick=()=>{recording.audio.currentTime=q.at};$('timeline').append(row)
+   if(guest)row.disabled=true;else row.onclick=()=>{recording.audio.currentTime=q.at};rows.append(row)
   }
+  $('timeline').replaceChildren(rows);
   if(!guest)$('viewer').scrollIntoView({block:'start'});
   try{
    $('viewer').setAttribute('aria-busy','true');
-   await Promise.all([lib('vendor/three.min.js'),lib('robot.js')]);
-   if(lesson.plan.cues.some(q=>q.model))await lib('models.js').catch(()=>{});
+   const three=lib('vendor/three.min.js'),scripts=[three,lib('robot.js')];
+   if(lesson.plan.cues.some(q=>q.model))scripts.push(three.then(()=>lib('models.js')).catch(()=>{}));
+   await Promise.all(scripts);
    if(rev!==revision)return;
    const v=await EtchoRobot.mount(recording,lesson.plan,t,lib);
    if(rev!==revision){v.dispose();return}
    view=v;
+   $('autoAR').disabled=$('free').disabled=false;
    // Only the host can opt into automatic preview. Leave guest consent intact.
    const links=(lesson.plan.models||[]).flatMap(m=>[m.url,m.liteUrl,m.hdUrl].filter(Boolean));
    if(!guest&&$('autoModels').checked&&links.length&&!$('modelPanel').hidden&&
@@ -190,7 +201,7 @@
    }
    if(!guest&&step!==4){recording.audio.pause();v.flat();$('listen').append(recording.audio)}
   }catch(e){console.error(e);$('hint').textContent=t('Robot indisponible. Vérifie WebGL et ouvre le site en HTTPS. Le son reste disponible.','تعذر عرض الروبوت. تحقق من WebGL وافتح الموقع عبر HTTPS. يمكنك الاستماع للصوت.')}
-  finally{$('viewer').removeAttribute('aria-busy')}
+  finally{progress.hidden=true;$('viewer').removeAttribute('aria-busy')}
  }
  function run(fn){return async()=>{say();try{await fn()}catch(e){say(e.message,true)}}}
  async function receive(){

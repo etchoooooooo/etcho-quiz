@@ -30,10 +30,42 @@ function toggleSound(){Snd.on=!Snd.on;Snd.save();const m=$("#mute");if(m)m.textC
 function musicLevel(){if(Music.out&&Snd.ctx)Music.out.gain.setValueAtTime(Snd.on&&Snd.music?Math.max(.0001,.9*Snd.vol):.0001,Snd.ctx.currentTime)}
 // texte plus grand (lisibilité, vidéoprojecteur éloigné)
 function setBig(on){document.documentElement.toggleAttribute("data-big",!!on);try{localStorage.setItem("etcho_big",on?"1":"")}catch(e){}}
+// Keep activity transitions local to navigation. Live score and account refreshes
+// must not replay the entrance or disturb focus.
+function routeMotion(trigger){
+ if(typeof matchMedia!=="function"||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const target=app.querySelector(":scope > main, :scope > .wrap");
+ if(!target?.animate)return;
+ const rect=target.getBoundingClientRect();
+ const x=trigger?Math.max(0,Math.min(rect.width,trigger.left+trigger.width/2-rect.left)):rect.width/2;
+ const y=trigger?Math.max(0,Math.min(rect.height,trigger.top+trigger.height/2-rect.top)):0;
+ target.animate([{opacity:.48,transform:"translateY(6px) scale(.98)",transformOrigin:x+"px "+y+"px"},
+  {opacity:1,transform:"none",transformOrigin:x+"px "+y+"px"}],{duration:235,easing:"cubic-bezier(.2,.8,.25,1)"})
+}
+function bindActivityMotion(){
+ if(typeof matchMedia!=="function"||!matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)").matches)return;
+ for(const tile of app.querySelectorAll(".activity")){
+  let frame=0,x,y;
+  tile.onpointermove=e=>{
+   if(e.pointerType!=="mouse")return;
+   x=e.clientX;y=e.clientY;
+   if(!frame)frame=requestAnimationFrame(()=>{
+    frame=0;if(!tile.isConnected)return;
+    const r=tile.getBoundingClientRect();
+    tile.style.setProperty("--rx",((.5-(y-r.top)/r.height)*5)+"deg");
+    tile.style.setProperty("--ry",(((x-r.left)/r.width-.5)*6)+"deg")
+   })
+  };
+  tile.onpointerleave=tile.onpointercancel=()=>{
+   cancelAnimationFrame(frame);frame=0;
+   tile.style.removeProperty("--rx");tile.style.removeProperty("--ry")
+  }
+ }
+}
 function bindBar(){
  app.querySelectorAll("[data-route]").forEach(b=>b.onclick=()=>{
    if(IN_GAME.includes(VIEW)&&!document.querySelector('#drawer.open'))openMenu(false);
-   menuGo(b.dataset.route)
+   menuGo(b.dataset.route,false,b.getBoundingClientRect())
  });
  const lang=$("#lang-top");
  if(lang)lang.onclick=()=>{setLang(LANG==="ar"?"fr":"ar");renderHome()};
@@ -196,7 +228,7 @@ function menuCancel(){const d=menuEl();d.querySelector(".dr-confirm").classList.
 // quitte proprement la partie en cours (minuteries, musique, chaleur du fond)
 function leaveGame(){try{clearHost();clearPlayer();pauseOverlay(0)}catch(e){}try{if(P&&P.iv)clearInterval(P.iv)}catch(e){}try{if(H&&H.iv)clearInterval(H.iv);if(H&&H.r&&H.r.close)H.r.close()}catch(e){}
  P=null;H=null;Music.stop(true);applyHeat0();document.querySelectorAll(".cd,.hotb,.banner").forEach(x=>x.remove())}
-async function menuGo(k,confirmed){const d=menuEl();
+async function menuGo(k,confirmed,trigger){const d=menuEl();
  const routes={quiz:quizHub,account:()=>accountScreen(),profile:()=>showProfilePlus(),home:renderHome,library:homeLibrary,course:()=>openInteractiveCourse(false),ai:renderStudio,ar:()=>renderHostSetup(null,true),solo:()=>renderProfile("solo"),join:renderJoin,host:()=>renderHostSetup(),results:()=>renderResults(),about:()=>location.assign("./a-propos.html"),privacy:()=>location.assign("./confidentialite.html"),admin:()=>openAdminDashboard()};
  if(!Object.prototype.hasOwnProperty.call(routes,k))return;
  if(VIEW==="ci-live"&&CourseClassroom.active){if(CourseClassroom.host&&!confirm(dual("Fermer la classe et quitter ?","إنهاء القسم والخروج؟")))return;CourseClassroom.end(false)}
@@ -207,7 +239,7 @@ async function menuGo(k,confirmed){const d=menuEl();
   c.classList.remove("hide");d.querySelector(".dr-list").inert=true;c.querySelector("[data-cancel]").focus({preventScroll:true});return
  }
  if(IN_GAME.includes(VIEW))leaveGame();
- closeMenu(false);routes[k]()
+ closeMenu(false);routes[k]();routeMotion(trigger)
 }
 
 function footerHTML(){return `<footer class="foot"><span>© 2026 Etcho</span><a href="./a-propos.html">À propos</a><a href="./confidentialite.html">Confidentialité</a><a href="https://www.instagram.com/etchomind/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@etchomind</bdi></a><a href="https://www.instagram.com/yassir_youssfi/" target="_blank" rel="noopener">Instagram <bdi dir="ltr">@yassir_youssfi</bdi></a></footer>`}
@@ -233,7 +265,9 @@ const randChar=()=>CHAR_IDS[Math.random()*CHAR_IDS.length|0];
 /* ================= HOME ================= */
 function openARStudio(){location.assign("./assets/ar/index.html")}
 function homeLibrary(id){if(typeof openPublicLibrary==="function")return openPublicLibrary(id);toast(dual("La bibliothèque est momentanément indisponible.","المكتبة غير متاحة مؤقتاً."))}
-function renderHome(){VIEW="home";
+function renderHome(){
+  const entering=VIEW!=="home"||!$("#quick");
+  VIEW="home";
   const pinFocus=document.activeElement?.id==="pin",oldPin=$("#pin")?.value||"";
   const net=NET.status;
   const note=net==="none"?dual("Hors connexion • Le mode solo est disponible.","بدون إنترنت • يمكنك اللعب الفردي."):"";
@@ -255,13 +289,14 @@ function renderHome(){VIEW="home";
   </section>
   <section class="activities">
     <h2>${dual("Choisis une activité","اختر نشاطاً")}</h2>
-    <div class="activity-grid">
+    <div class="activity-grid${entering?" reveal":""}">
      ${tile("quiz","Quiz","اختبار","Crée un quiz ou joue en solo.","أنشئ اختباراً أو العب بمفردك.")}
      ${tile("ar","AR","الواقع المعزّز","Explore un cours en 3D.","استكشف درساً ثلاثي الأبعاد.")}
      ${tile("course","Course Interactive","الدرس التفاعلي","Apprends étape par étape.","تعلّم خطوة بخطوة.")}
     </div>
   </section></main>${footerHTML()}`;
   bindBar();
+  bindActivityMotion();
   if(pinFocus)$("#pin").focus({preventScroll:true});
   $("#quick").onsubmit=async e=>{
    e.preventDefault();const form=e.currentTarget,pin=$("#pin").value;

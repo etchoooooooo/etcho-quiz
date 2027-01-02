@@ -9,8 +9,8 @@
 3. اختر التسجيل النهائي. يفضّل MP3 بحد أقصى 50 ميغابايت. انسخ التعليمة الثانية وأرسل معها التسجيل إلى نفس المحادثة. إذا لم تستطع الأداة الاستماع فالنتيجة تقديرية. الصق JSON وراجع الحركات في المعاينة. يمكنك أيضاً تجربة أي تسجيل عبر «عندي الكود» ثم «اقتراح توقيت تجريبي».
 4. اضغط على «حفظ الدرس». ستجد الصوت والنص والإعدادات والحركات في «Je suis formateur» ثم «Cours AR». افتح درساً محفوظاً للعرض أو التعديل أو المشاركة برمز جديد. يمكنك حفظ التعديل في درس جديد بواسطة «حفظ نسخة جديدة». تبقى الاختبارات في التبويب الأول.
 5. اضغط على «إنشاء رمز QR» ثم «تكبير رمز QR» لعرض الرمز على الشاشة. امسح الرمز بالهاتف لفتح الدرس. اترك صفحة المرسل مفتوحة خلال المشاركة.
-6. على هاتف متوافق مع WebXR اختر «فوق الطاولة» لتثبيت الروبوت الأصلي، أو «أي سطح» لتجربة الجدار أو سطح مائل. حرّك الهاتف ببطء لتظهر الحلقة. يمكن تقدير المسافة يدوياً في وضع «أي سطح» عند تعذّر اكتشاف السطح. الروبوت يطير عند التثبيت على سطح عمودي. دقة اكتشاف الأسطح غير المستوية تعتمد على الجهاز.
-7. للتثبيت على iPhone اختر الواقع المعزّز بدون بطاقة وحرّك الجهاز ببطء. يمكنك أيضاً اختيار الكاميرا الحرة لتحريك الروبوت بإصبعك على الشاشة أو عرض 3D بلا كاميرا.
+6. اختر «واقع معزّز تلقائي» واسمح باستعمال الكاميرا والحركة. يجرّب الموقع WebXR ثم 8th Wall تلقائياً. حرّك الجهاز ببطء نحو سطح واضح وأكّد المكان عند ظهور الشبكة الخضراء. إذا تعذّر التتبّع على أندرويد، يمكن التحقق من توافق خدمات Google للواقع المعزّز وتثبيتها من Google Play عند توفرها.
+7. بعد خمس ثوانٍ من التتبّع دون رصد سطح، اضغط «ضعه هنا» ثم اسحب الروبوت إلى الموضع المناسب، واضبط المسافة واقفل المكان. يمكن أيضاً لمس النقطة قبل التأكيد. أما «كاميرا حرة» فتُبقي الروبوت في نفس الموضع على الشاشة. يعيدك زر «خروج» إلى المعاينة دون كاميرا.
 
 ## الحفظ والنقل
 
@@ -34,17 +34,17 @@ Le modèle contient les animations du robot Etcho. Les bibliothèques locales so
 
 ## AR sans carte sur iPhone (8th Wall)
 
-Ce mode utilise le moteur distribué **8th Wall Engine Binary 1.0.0** (SLAM), et non WebXR ni le moteur MIT dépourvu de SLAM. Il est chargé seulement lorsque l'utilisateur choisit « AR sans carte · iPhone ». Le moteur et sa licence sont dans `assets/ar/vendor/8thwall/`, sans modification. Aucun compte, clé API, changement Firebase, serveur supplémentaire ou installation iOS n'est nécessaire. Les mises à jour restent publiées par le workflow GitHub Pages existant. Le moteur est sous [licence distincte de Niantic Spatial](https://github.com/8thwall/engine/blob/main/LICENSE), sans garantie ; voir le fichier LICENSE distribué. Ne pas le redistribuer seul.
+Ce mode utilise le moteur distribué **8th Wall Engine Binary 1.0.0** (SLAM), et non WebXR ni le moteur MIT dépourvu de SLAM. Il est chargé à la demande lorsque WebXR ne fournit pas le suivi nécessaire en mode « AR automatique ». Le moteur et sa licence sont dans `assets/ar/vendor/8thwall/`, sans modification. Aucun compte, clé API, changement Firebase, serveur supplémentaire ou installation iOS n'est nécessaire. Les mises à jour restent publiées par le workflow GitHub Pages existant. Le moteur est sous [licence distincte de Niantic Spatial](https://github.com/8thwall/engine/blob/main/LICENSE), sans garantie ; voir le fichier LICENSE distribué. Ne pas le redistribuer seul.
 
 ### Test sur un véritable iPhone
 
 1. Sur Safari (iOS 16.4 ou ultérieur), ouvrir le site HTTPS et un cours AR, par exemple via le QR.
-2. Sélectionner « AR sans carte · iPhone » et attendre le chargement du moteur.
-3. Appuyer sur « Activer la caméra » ; autoriser le mouvement et la caméra.
-4. Bouger lentement le téléphone vers une scène avec des détails (bords de tableau, affiches, angles du mur) jusqu'à ce que le suivi soit normal. Viser avec le réticule, régler la distance approximative et confirmer « Placer ici ».
+2. Sélectionner « AR automatique » et attendre le chargement du moteur.
+3. Autoriser la caméra et le mouvement. Toucher le bouton de permission si le navigateur le demande.
+4. Bouger lentement le téléphone vers une scène avec des détails (bords de tableau, affiches, angles du mur) jusqu'à ce que le suivi soit normal. Confirmer la surface ou, après cinq secondes sans surface, utiliser « Placer ici » et ajuster la distance.
 5. Bouger le téléphone latéralement et vérifier que le robot reste au même point du monde. Ajuster sa taille ou utiliser « Replacer ». Le modèle volant a les propulseurs, le modèle classique les retire.
 6. Vérifier le son, les sous-titres et les gestes pendant le mouvement. Si le suivi est perdu, le robot est masqué et la lecture se met en pause ; une fois récupéré, la lecture reprend si elle était en cours.
-7. Quitter puis tester le mode 3D et le mode caméra libre. Sur Android, essayer également WebXR « Sur la table » et « Toute surface ».
+7. Quitter puis tester le mode 3D et le mode caméra libre. Sur Android, tester le mode automatique sur une table et un mur.
 
 Les surfaces blanches uniformes et sombres sont difficiles à suivre. Le nouveau mode fixe un point 3D estimé à la distance choisie, pas une détection réelle de plans verticaux.
 

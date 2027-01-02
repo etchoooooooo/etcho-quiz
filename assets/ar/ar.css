@@ -151,3 +151,21 @@ html.cameraWide,html.cameraWide body{overflow:hidden;overscroll-behavior:none}
 #arBoot button{background:#ffffff17;border:1px solid #ffffff48;color:#fff;border-radius:12px;min-height:43px;padding:8px 12px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
 #arBoot #bootRetry{background:#68edd2;color:#112838;border-color:transparent}
 #overlay:is(.wide,.xr) #arBoot{top:31%;max-height:54%;overflow:auto}
+
+/* Two entry points. Startup status stays inside the immersive DOM overlay. */
+#modes .btn{width:100%;min-height:46px;margin:0}
+#arBoot #installAR{display:block;color:#8bf6df;text-decoration:underline;font-weight:800;padding:6px 0 15px}
+.arProgress{display:block;appearance:none;width:100%;height:7px;border:0;border-radius:9px;overflow:hidden;accent-color:#6f50e9;background:#ffffff40;margin:0 auto 14px}
+.arProgress::-webkit-progress-bar{background:transparent}
+.arProgress::-webkit-progress-value{background:#6f50e9;border-radius:9px}
+.arProgress:indeterminate{background:linear-gradient(90deg,transparent,#62f2ce,transparent) no-repeat 50% 50% / 60% 100%,#ffffff38}
+#robotProgress{position:absolute;top:48%;left:15%;width:70%;z-index:7;background-color:#37238329}
+#robotProgress:indeterminate{background-image:linear-gradient(90deg,transparent,#6745df,transparent)}
+#overlay #place:disabled{opacity:1;color:white;background:#211941df;box-shadow:none}
+#overlay #place:active{transform:translateX(-50%) scale(.97)}
+@media(prefers-reduced-motion:no-preference){
+ .arProgress:indeterminate{animation:arWait 1.35s ease-in-out infinite alternate}
+ @keyframes arWait{from{background-position:-80% 50%}to{background-position:180% 50%}}
+ #modes .btn,.stepper button{transition:background-color .2s,color .2s,transform .16s}
+ #modes .btn:active,.stepper button:active{transform:scale(.96)}
+}

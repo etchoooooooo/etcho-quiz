@@ -119,8 +119,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #8b
 .wrap #editor>.shelf{margin:0 0 12px}
 #editor .intro img{width:64px;height:64px;object-fit:contain}
 #editor .intro p,.wrap .muted,.wrap .as-meta{color:var(--muted)}
-#viewer #modes{display:flex;gap:8px;flex-wrap:wrap}
-#viewer #modes button{padding:9px 13px;flex:1 1 auto}
+#viewer #modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#viewer #modes button{padding:9px 6px;min-width:0}
 #viewer #modes [aria-pressed=true]{background:var(--orange);color:white}
 #viewer .qualityRow{margin:13px 0}
 @media(max-width:960px){
@@ -174,3 +174,17 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #8b
 }
 @media(max-width:370px){.bar.shell .brand img{width:27px;height:27px}.bar.shell .brand{font-size:18px}.bar.shell #accountTop{padding:6px 8px;font-size:12px}.activity-label b{font-size:17px}.activity img{height:75px}.forward{height:27px;width:27px}}
 @media(prefers-reduced-motion:reduce){.activity,.activity img{transition:none}}
+
+@media(prefers-reduced-motion:no-preference){
+ .activity,.hub-row,#r-join,.shell button,.dr-it{transition:transform .2s cubic-bezier(.2,.8,.25,1),background-color .18s,border-color .18s,box-shadow .18s}
+ .activity:active,.hub-row:active,#r-join:active,.shell button:active,.dr-it:active{transform:scale(.975)}
+ .activity-grid.reveal img{animation:activityReveal .32s cubic-bezier(.2,.8,.25,1)}
+ @keyframes activityReveal{from{opacity:.35;scale:1.03}to{opacity:1;scale:1}}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .activity:hover:not(:active){transform:perspective(800px) translateY(-3px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+ .hub-row:hover{transform:translateY(-2px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .activity:hover,.activity:hover img{transform:none}
+}

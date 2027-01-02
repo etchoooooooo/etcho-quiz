@@ -112,13 +112,8 @@
 <section class="card as-sec" id="viewer" hidden>
 <h3 id="lessonTitle" dir="auto"></h3>
 <div id="modes" class="as-actions">
-<button class="btn" id="autoAR" data-ar="واقع معزز تلقائي">AR automatique</button>
-<button class="btn ghost" id="manualAR" data-ar="تثبيت يدوي">AR manuel</button>
-<button class="btn ghost" id="table" data-ar="فوق الطاولة">Sur la table</button>
-<button class="btn ghost" id="surface" data-ar="أي سطح">Toute surface</button>
-<button class="btn ghost" id="world" data-ar="بدون WebXR · 8th Wall">Sans WebXR · 8th Wall</button>
-<button class="btn ghost" id="free" data-ar="كاميرا حرة">Caméra libre</button>
-<button class="btn ghost" id="flat" data-ar="عرض 3D">Vue 3D</button></div>
+<button class="btn ghost" type="button" id="autoAR" disabled data-ar="واقع معزّز تلقائي">AR automatique</button>
+<button class="btn ghost" type="button" id="free" disabled data-ar="كاميرا حرة">Caméra libre</button></div>
 <div id="modelPanel" hidden>
 <label class="visualOpt"><input id="onlineModels" type="checkbox"><span data-ar="تحميل النماذج الخارجية عند الحاجة">Charger les modèles externes à la demande</span></label>
 <details><summary data-ar="المصادر والخصوصية">Sources et confidentialité</summary>
@@ -127,8 +122,11 @@
 <option value="auto" data-ar="تلقائية">Auto</option><option value="high" data-ar="عالية HD · 20 ميغا">HD · 20 Mio</option><option value="eco" data-ar="اقتصادية · 5 ميغا">Éco · 5 Mio</option></select></label></div>
 <p id="hint" role="status"></p>
 <div id="overlay"><div class="stage" id="stage"><video autoplay playsinline muted id="camera" hidden></video>
+<progress id="robotProgress" class="arProgress" max="1" hidden aria-labelledby="hint"></progress>
 <div id="arBoot" hidden>
  <p id="bootText" role="status" aria-live="polite"></p>
+ <progress id="bootProgress" class="arProgress" hidden aria-labelledby="bootText"></progress>
+ <a id="installAR" hidden href="https://play.google.com/store/apps/details?id=com.google.ar.core" target="_blank" rel="noopener noreferrer" data-ar="تحقّق من التوافق وثبّت خدمات Google للواقع المعزّز">Vérifier et installer les services Google Play pour la RA</a>
  <div><button type="button" id="bootRetry" hidden data-ar="إعادة المحاولة">Réessayer</button>
  <button type="button" id="bootFree" data-ar="كاميرا حرة">Caméra libre</button>
  <button type="button" id="bootCancel">Annuler</button></div>
@@ -139,7 +137,6 @@
  <div id="placement" hidden>
   <label><span data-ar="الحجم">Taille</span><input id="robotSize" type="range" min="40" max="250" step="5" value="100" dir="ltr"><output for="robotSize" id="sizeText" dir="ltr">100%</output></label>
   <label id="worldModelRow" hidden><span data-ar="الروبوت">Robot</span><select id="worldModel"><option value="flight" data-ar="طائر">Volant</option><option value="desk" data-ar="عادي">Classique</option></select></label>
-  <label id="manualRow" hidden><input type="checkbox" id="manualDepth"><span data-ar="تحديد المسافة يدوياً">Distance manuelle</span></label>
   <label id="depthRow" hidden><input id="distance" type="range" dir="ltr" min="0.5" max="6" step="0.1" value="1.5" aria-label="Distance en mètres"><output for="distance" id="depthText" dir="ltr">1.5 m</output></label>
   <button id="lockRobot" type="button" class="btn ghost" aria-pressed="false" hidden>Verrouiller</button>
   <span id="worldStatus" hidden role="status"></span><button id="reposition" class="btn ghost" hidden data-ar="تغيير المكان">Replacer</button>
@@ -158,7 +155,7 @@
 <details><summary data-ar="كيف أضع الروبوت على الصبورة أو على سطح مائل؟">Comment viser un tableau ou une surface inclinée ?</summary>
 <p data-ar="اختر الواقع المعزز التلقائي واسمح بالكاميرا والحركة. حرّك الهاتف ببطء فوق مكان مضاء فيه تفاصيل. الشبكة الخضراء تعني أن الجهاز رصد سطحاً، والدائرة البرتقالية تشير إلى مسافة تقريبية.">Choisis AR automatique, autorise la caméra et les mouvements. Balaye lentement une zone éclairée et texturée. Grille verte : surface détectée. Cercle orange : distance estimée.</p>
 <p data-ar="المس المكان لمعاينة الروبوت ثم أكّد. لفك التثبيت اضغط على فك القفل. اسحب لتحريكه، أو استعمل إصبعين للتكبير والتدوير. لتغيير السطح اضغط على تغيير المكان.">Touche la zone visée pour prévisualiser le robot, puis confirme. Déverrouille pour glisser le robot, pince ou tourne avec deux doigts. Choisis Replacer pour changer de surface.</p>
-<p data-ar="في أندرويد وآيفون، اختر 8th Wall للتتبع دون WebXR. إذا تعذّر رصد السطح اختر التثبيت اليدوي واضبط المسافة. في الكاميرا الحرة يبقى الروبوت ثابتاً على الشاشة.">Sur Android ou iPhone, choisis 8th Wall pour le suivi sans WebXR. Si le support est difficile à repérer, essaie AR manuel et règle la distance. Caméra libre garde le robot fixe à l’écran.</p></details>
+<p data-ar="يجرّب الوضع التلقائي WebXR ثم 8th Wall. إذا مرّت 5 ثوانٍ من التتبع دون رصد سطح، المس أي نقطة ثم اضغط «ضعه هنا». يمكنك بعدها سحب الروبوت وضبط المسافة وقفل المكان. في الكاميرا الحرة يبقى الروبوت ثابتاً على الشاشة.">Le mode automatique essaie WebXR, puis 8th Wall. Après 5 secondes de suivi sans surface, touche un point et choisis « Placer ici ». Glisse le robot, ajuste la distance et verrouille sa position. En caméra libre, il reste fixe à l’écran.</p></details>
 <details><summary data-ar="جدول الحركات">Voir les repères</summary><div id="timeline"></div></details>
 </section>
 </main>
