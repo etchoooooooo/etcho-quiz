@@ -22,7 +22,7 @@ function qRates(r){return r.questions.map((_,k)=>{const v=r.players.filter(p=>p.
 function playerRate(p){const n=p.eligible??p.r.length;return n?p.r.reduce((a,b)=>a+(b||0),0)/n:0}
 
 // export Excel : CSV séparé par « ; » avec BOM UTF-8 (s'ouvre directement dans Excel en français)
-function resultCSV(r){const c=v=>{v=String(v==null?"":v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function resultCSV(r){const c=v=>{v=String(v==null?"":v);if(/^\s*[=+@-]/.test(v))v="'"+v;return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const head=["Rang","Prénom",...(r.teams?["Équipe"]:[]),"Score","Meilleure série",...r.questions.map((q,i)=>"Q"+(i+1)),"Réussite (%)"];
   const rows=r.players.map(p=>[p.rank,p.n,...(r.teams?[p.team>=0?TEAMS[p.team].n:""]:[]),p.score,p.best,...p.r.map(x=>x==null?"":Math.round(x*100)),Math.round(playerRate(p)*100)]);
   const rates=qRates(r);

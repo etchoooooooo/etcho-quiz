@@ -2,6 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="strict-origin">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests">
+<script>if(location.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname))location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
+
 <script>/* thème avant affichage : choix enregistré, sinon celui du téléphone */try{var t=localStorage.getItem("etcho_theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(localStorage.getItem("etcho_big"))document.documentElement.setAttribute("data-big","")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Etcho Quiz · Quiz, AR et Course Interactive</title>
@@ -39,7 +43,6 @@
 <body>
 <noscript><p style="padding:20px;font-family:sans-serif">Etcho Quiz a besoin de JavaScript. Active-le dans ton navigateur pour jouer.</p></noscript>
 <div id="app"></div>
-<script async src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="var x=document.createElement('script');x.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(x)"></script>
 <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
 
 <!-- Scripts classiques (pas d'ES modules) : l'ordre compte. -->

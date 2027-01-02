@@ -49,7 +49,7 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
     const world=selectedWorld();const z=Quizzes.get(src());let sel=registerQuiz(z);const title=z.title;if($("#s-shuf").checked||selectedWorld()===8)sel=shuffle(sel);
     $("#go").disabled=true;$("#go").textContent="Ouverture…";
     let code,conn=null,lastErr=null;
-    for(let tries=0;tries<4&&!conn;tries++){code=String(1000+Math.floor(Math.random()*9000));
+    for(let tries=0;tries<4&&!conn;tries++){code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000);
       try{conn=await openGameRoom(code,true)}catch(e){lastErr=e;conn=null}}
     if(!conn){$("#f-err").textContent="Impossible d'ouvrir la salle ("+esc((lastErr&&lastErr.type)||"réseau")+"). Vérifie la connexion Internet et réessaie.";$("#go").disabled=false;$("#go").textContent=dual("Ouvrir la salle","افتح الغرفة");return}
     if(!conn.peer){try{await conn.r.emit("st",{v:0,c:code,ping:1})}catch(e){
@@ -57,7 +57,7 @@ function renderHostSetup(pre,initialAR=false){VIEW="hsetup";
     startHost(code,sel,mult,conn,title,fixT,world===7?(teams||2):world>=4?0:teams,world)}}
 
 function startHost(code,sel,mult,conn,title,fixT,teams,world=0){
-  H={world,code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0,teams:teams||0};
+  H={ownerKey:hostKey(),world,code,sel,mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:title||"",fixT:fixT||0,teams:teams||0};
   newEngine();wireHost();renderHostLobby()}
 function wireHost(){const code=H.code;
   H.r.presence({r:"h",c:code}).catch(()=>{});
@@ -96,15 +96,16 @@ function updPauseUI(){const e=H.engine,b=$("#pause"),z=$("#pz");if(b)b.textConte
 // exclusion depuis la salle d'attente
 function kickPlayer(id){const e=H.engine,p=e.players.get(id);if(!p)return;e.kick(id);toast(`${p.n} a été exclu de la partie`);emitState();if(VIEW==="hlobby")drawLobbyPlayers()}
 /* ---------- reprise après rechargement de la page du formateur ---------- */
-const HOST_KEY="etcho_host";
-function saveHost(){if(!H||!H.engine)return;try{localStorage.setItem(HOST_KEY,JSON.stringify({v:1,at:Date.now(),code:H.code,mult:H.mult,fixT:H.fixT,teams:H.teams,title:H.title,
+const hostKey=()=>Account.key("etcho_host_v2");
+function saveHost(){if(!H||!H.engine)return;try{sessionStorage.setItem(H.ownerKey,JSON.stringify({v:1,at:Date.now(),code:H.code,mult:H.mult,fixT:H.fixT,teams:H.teams,title:H.title,
   qs:H.engine.sel.map(id=>QBY[id]).filter(Boolean),e:H.engine.toJSON()}))}catch(e){}}
-function savedHost(){try{const o=JSON.parse(localStorage.getItem(HOST_KEY)||"null");return o&&o.v===1&&Date.now()-o.at<3*3600e3?o:null}catch(e){return null}}
-function clearHost(){try{localStorage.removeItem(HOST_KEY)}catch(e){}}
-async function resumeHost(){const o=savedHost();if(!o)return false;for(const q of o.qs)QBY[q.id]=q;
+function savedHost(){try{const o=JSON.parse(sessionStorage.getItem(hostKey())||"null");return o&&o.v===1&&Date.now()-o.at<3*3600e3?o:null}catch(e){return null}}
+function clearHost(){try{sessionStorage.removeItem(H?.ownerKey||hostKey())}catch(e){}}
+async function resumeHost(){const key=hostKey(),o=savedHost();if(!o)return false;for(const q of o.qs)QBY[q.id]=q;
   let conn=null,err=null;for(let i=0;i<8&&!conn;i++){try{conn=await openGameRoom(o.code,true,{resume:true})}catch(e){err=e;await new Promise(r=>setTimeout(r,2000))}}
   if(!conn){toast("Impossible de reprendre la partie ("+esc((err&&err.type)||"réseau")+"). Crée une nouvelle partie.",5000);return false}
-  H={code:o.code,sel:o.e.sel,mult:o.mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:o.title,fixT:o.fixT,teams:o.teams};
+  if(key!==hostKey()){conn.r.close?.();return false}
+  H={ownerKey:key,code:o.code,sel:o.e.sel,mult:o.mult,r:conn.r,filter:conn.filter,engine:null,mtn:null,lastEmit:0,title:o.title,fixT:o.fixT,teams:o.teams};
   newEngine(Engine.fromJSON(o.e));wireHost();renderHostPhase();toast("Partie reprise ✔ Les stagiaires reviennent automatiquement.",4000);return true}
 function syncPeers(peers){const e=H.engine;const present=new Set();
   for(const pr of peers){const ps=pr.presence||{};if(ps.r!=="p"||String(ps.c)!==H.code||pr.kind!=="viewer")continue;
@@ -263,7 +264,7 @@ function renderHostReveal(){VIEW="hrev";const e=H.engine,q=e.q(),st=e.qstats[e.q
 
 function renderHostEnd(){VIEW="hend";const e=H.engine;const rk=e.ranking();
   // résultats détaillés gardés pour le formateur (écran 📊 Résultats, export Excel)
-  if(!e.resultId){const r=buildResult(e,H.title);e.resultId=r.id;if(r.players.length)Results.add(r)}
+  if(!e.resultId){const r=buildResult(e,H.title);e.resultId=r.id;if(r.players.length&&H.ownerKey===hostKey())Results.add(r)}
   const pod=[rk[1],rk[0],rk[2]].map((p,i)=>p?`<div class="pod hid ${["p2","p1","p3"][i]}" data-r="${[2,1,3][i]}"><div class="e">${charSVG(p.av,"happy",i===1?5:0)}</div><div class="nm">${displayNamePlate(p.n,p.royal)}</div><div class="blk"><b>${[2,1,3][i]}</b><span>${p.score} pts</span></div></div>`:"").join("");
   const weak=e.qstats.map((s,i)=>({q:QBY[e.sel[i]],r:s&&s.total?s.sum/s.total:0})).filter(w=>w.q&&w.q.type!=="poll").sort((a,b)=>a.r-b.r).slice(0,3);
   app.innerHTML=hostBar()+`<div class="wrap">
@@ -308,7 +309,7 @@ function bindHostTabs(initialAR=false){
   }
   panel.insertAdjacentHTML('beforeend',`<div id="ar-pane" hidden>
     <h2>${dual("Mes cours AR","دروسي بالواقع المعزّز")}</h2>
-    <p class="muted">${dual("Tes cours sont enregistrés sur cet appareil.","دروسك محفوظة على هذا الجهاز.")}</p>
+    <p class="muted">${dual("Tes cours restent sur cet appareil. Les anciens cours sont disponibles en mode invité.","دروسك محفوظة على هذا الجهاز. تجد الدروس القديمة في وضع الضيف.")}</p>
     <div class="library-actions"><button class="btn" id="ar-new">${dual("Créer un cours AR","أنشئ درساً")}</button>
     <button class="btn ghost" id="ar-import">${dual("Importer un fichier .etcho","استورد ملف .etcho")}</button></div>
     <div id="ar-list" aria-live="polite"></div></div>`);

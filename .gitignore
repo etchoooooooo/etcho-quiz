@@ -7,3 +7,21 @@ Thumbs.db
 
 # document de travail (gardé en local, pas publié)
 SPEC-atelier-ia.md
+
+# Credentials, local Firebase state and private exports
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+credentials*.json
+.firebase/
+firebase-debug*.log
+database-debug*.log
+backups/
+*.etcho

@@ -156,7 +156,7 @@ function jsonSalvage(s){const m=/"questions"\s*:\s*\[/.exec(s);if(!m)return null
   if(!items.length)return null;
   const t=/"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(s);
   return {title:t?t[1]:"",questions:items,_cut:k>=s.length}}
-function aiParse(txt){let s=String(txt||"").replace(/^\uFEFF/,"");
+function aiParse(txt){if(typeof txt!=="string"||txt.length>5000000)throw "JSON trop volumineux ou invalide.";let s=String(txt||"").replace(/^\uFEFF/,"");
   const fix=x=>x.replace(/,\s*([}\]])/g,"$1");
   const tryParse=x=>{try{return [JSON.parse(fix(x)),null]}catch(e){
       try{return [JSON.parse(jsonRepair(x)),null]}catch(e2){return [null,e]}}};
@@ -170,6 +170,7 @@ function aiParse(txt){let s=String(txt||"").replace(/^\uFEFF/,"");
   return res}
 function buildQuiz(obj,fallbackTitle,opts){
   const raws=Array.isArray(obj)?obj:obj&&Array.isArray(obj.questions)?obj.questions:null;
+  if(raws&&raws.length>500)throw "500 questions maximum par quiz.";
   if(!raws)throw "Le JSON ne contient pas de liste « questions ».";
   const ok=[],bad=[];
   raws.forEach((r,i)=>{try{ok.push(normQ(r,opts))}catch(e){bad.push({n:i+1,why:typeof e==="string"?e:String(e&&e.message||e)})}});
@@ -283,7 +284,7 @@ async function extractPdf(buf){const pdfjs=await getPdfjs();const doc=await pdfj
   for(let p=1;p<=doc.numPages;p++){const tc=await (await doc.getPage(p)).getTextContent();
     out.push(`Page ${p} :\n`+tc.items.map(it=>(it.str||"")+(it.hasEOL?"\n":" ")).join("").replace(/[ \t]+/g," ").trim())}
   return out.join("\n\n")}
-async function extractFile(file){const ext=(file.name.split(".").pop()||"").toLowerCase();
+async function extractFile(file){if(!file.size||file.size>50*1024*1024)throw Error("Fichier vide ou supérieur à 50 Mo.");const ext=(file.name.split(".").pop()||"").toLowerCase();
   if(ext==="txt"||ext==="md")return await file.text();
   const buf=await file.arrayBuffer();
   if(ext==="pptx")return extractPptx(buf);
@@ -574,7 +575,7 @@ function asSaveDraft(){const z=AS.draft;if(!z)return;reId(z);
 const qhash=z=>{let h=5381;const s=JSON.stringify([z.title,z.questions]);for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36)};
 const shareURL=id=>location.origin+location.pathname+"?quiz="+id;
 async function shareQuiz(z){if(typeof FB==="undefined"||!FB.ready)throw "Le partage par lien a besoin de la connexion en ligne.";
-  const h=qhash(z);if(!(z.share&&z.share.h===h)){const id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-5);
+  const h=qhash(z);if(!(z.share&&z.share.h===h)){const id=privateLinkId();
     await FB.play.database().ref("shared/"+id).set({q:JSON.stringify({title:z.title,questions:z.questions}),at:Date.now()});z.share={id,h};Quizzes.upsert(z)}
   return shareURL(z.share.id)}
 function shareBoxHTML(url,title){const msg=encodeURIComponent(`Quiz « ${title} » sur Etcho Quiz : ${url}`);
@@ -584,7 +585,7 @@ async function importShared(id){if(!/^[a-z0-9]{6,20}$/.test(id))return;
   for(let i=0;i<120&&NET.status==="pending";i++)await new Promise(r=>setTimeout(r,250));
   if(NET.status!=="fb"){toast("Impossible d'ouvrir le quiz partagé : pas de connexion.",4500);return}
   let data;try{const v=(await FB.play.database().ref("shared/"+id).get()).val();data=v&&JSON.parse(v.q)}catch(e){data=null}
-  if(!data||!Array.isArray(data.questions)){toast("Ce lien de quiz n'existe pas ou plus.",4500);return}
+  if(!data||!Array.isArray(data.questions)||data.questions.length>500){toast("Ce lien de quiz n'existe pas ou plus.",4500);return}
   const host=$(".wrap");if(!host)return;const d=document.createElement("div");d.className="card share-in";
   d.innerHTML=`<b>📥 Quiz partagé avec toi</b><div>« ${esc(data.title||"Quiz")} » · ${data.questions.length} questions</div><div class="as-actions"><button class="btn" data-yes>Ajouter à mes quiz</button><button class="btn ghost" data-no>Ignorer</button></div>`;
   host.prepend(d);
@@ -635,8 +636,8 @@ function asDrawMine(){const box=$("#as-myq");if(!box)return;const list=Quizzes.l
       case "delno":AS.confirmDel=null;asDrawMine();break;
       case "delok":if(!Quizzes.remove(id))return;AS.confirmDel=null;if(AS.draft&&AS.draft.id===id)AS.saved=false;toast("Quiz supprimé");asDrawMine();asDrawPreview();asDrawStepper();break}};
   $("#as-jin").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-    try{const data=aiParse(await f.text());const arr=Array.isArray(data)&&data.length&&data[0]&&Array.isArray(data[0].questions)?data:data&&Array.isArray(data.quizzes)?data.quizzes:[data];
-      const msgs=[];let n=0,nb=0;for(const one of arr){const {quiz,bad}=buildQuiz(one,f.name.replace(/\.json$/i,""),{shuffle:false});nb+=bad.length;
+    try{if(f.size>5000000)throw "5 Mo maximum.";const data=aiParse(await f.text());const arr=Array.isArray(data)&&data.length&&data[0]&&Array.isArray(data[0].questions)?data:data&&Array.isArray(data.quizzes)?data.quizzes:[data];
+      if(arr.length>100)throw "100 quiz maximum par fichier.";const msgs=[];let n=0,nb=0;for(const one of arr){const {quiz,bad}=buildQuiz(one,f.name.replace(/\.json$/i,""),{shuffle:false});nb+=bad.length;
         if(quiz.questions.length){Quizzes.upsert(quiz);n++}msgs.push(`« ${quiz.title} » : ${reportText(quiz.questions.length,bad)}`)}
       asDrawMine();AS.report={ok:msgs.join(" — "),bad:nb||(n?0:1)};asDrawReport();toast(n?`${n} quiz importé${n>1?"s":""} ✔`:"Aucune question valide dans ce fichier",3500);
       asSay(n?"Quiz importé ! Ouvre-le dans « Mes quiz ».":"Ce fichier ne contient pas de question valide.",n?"happy":"sad")}

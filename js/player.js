@@ -9,9 +9,9 @@ function joinError(why){if(!navigator.onLine)return "Ce téléphone n'est pas co
   if(why==="timeout")return "Le réseau ne répond pas. Sur le Wi-Fi de l'école, essaie avec les données mobiles (4G).";
   return "Connexion impossible. Vérifie Internet et réessaie."}
 // élève : se souvenir de la partie en cours (onglet) pour la rejoindre après un rechargement
-const PL_KEY="etcho_player";
-function savedPlayer(){try{const o=JSON.parse(sessionStorage.getItem(PL_KEY)||"null");return o&&Date.now()-o.at<3*3600e3?o:null}catch(e){return null}}
-function clearPlayer(){try{sessionStorage.removeItem(PL_KEY)}catch(e){}}
+const playerKey=()=>Account.key("etcho_player");
+function savedPlayer(){try{const o=JSON.parse(sessionStorage.getItem(playerKey())||"null");return o&&Date.now()-o.at<3*3600e3?o:null}catch(e){return null}}
+function clearPlayer(){try{sessionStorage.removeItem(playerKey())}catch(e){}}
 async function startPlayer(prof){
   const profileUid=Account.user?.uid||null;
   const go=$("#go");if(go){go.disabled=true;go.textContent="Connexion…"}
@@ -20,7 +20,7 @@ async function startPlayer(prof){
   if(!conn||!conn.r){const fe=$("#f-err");if(fe){fe.textContent=joinError(why);go.disabled=false;go.textContent="C'est parti !"}else{clearPlayer();toast(joinError(why),5000);renderHome()}return}
   // The account may have changed during the asynchronous connection.
   prof={...prof,av:allowedAvatar(prof.av,Account.avatarFounder===true&&Account.user?.uid===profileUid)};
-  try{sessionStorage.setItem(PL_KEY,JSON.stringify({code:prof.code,n:prof.n,av:prof.av,at:Date.now()}))}catch(e){}
+  try{sessionStorage.setItem(playerKey(),JSON.stringify({code:prof.code,n:prof.n,av:prof.av,at:Date.now()}))}catch(e){}
   P={mode:"net",profileUid,prof,code:prof.code,r:conn.r,filter:conn.filter,me:conn.r.peers().find(x=>x.isMe)?.peer||null,st:null,g:null,ans:{},lastKey:"",widget:null,heard:0,mtn:null};
   P.r.on("st",msg=>{const d=msg.data;if(!d||d.v!==3||d.c!==P.code)return;onPlayerState(d)});
   P.r.onPeers(ch=>{const m=ch.peers.find(p=>p.isMe&&p.sameTab);if(m)P.me=m.peer});

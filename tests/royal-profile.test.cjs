@@ -5,9 +5,9 @@ const hash=s=>createHash("sha256").update(s).digest("hex");
 const configured=read("account").replace(/const FOUNDER_UID_SHA256="[a-f0-9]*";/,'const FOUNDER_UID_SHA256="'+hash("etcho-quiz/live-owner/v1:"+uid)+'";')
  .replace("7aab922343f3140ae123fc2916a8f477c1d9b3b59a16c7f74736c052663ba626",hash("etcho-quiz/owner/v1:"+email));
 test("exclusive avatar requires verified email and linked UID; sign out resets role",async()=>{
- const Cloud={user:null};const ctx={Cloud,crypto:webcrypto,TextEncoder,dual:s=>s,clean:s=>s,esc:s=>s,clearTimeout,AS:{},resetStudioAccount(){},applySkin(){},VIEW:"test",IN_GAME:[],renderHome(){},$(){return null},document:{documentElement:{dataset:{},toggleAttribute(){}}},readPlus:(...args)=>args[1]};
+ const Cloud={user:null,enabled(){return !!this.user}};const ctx={Cloud,crypto:webcrypto,TextEncoder,dual:s=>s,clean:s=>s,esc:s=>s,clearTimeout,AS:{},resetStudioAccount(){},applySkin(){},VIEW:"test",IN_GAME:[],renderHome(){},$(){return null},document:{documentElement:{dataset:{},toggleAttribute(){}}},readPlus:(...args)=>args[1]};
  const Account=vm.runInNewContext(configured+"\nAccount",ctx);
- const change=async(u)=>{const previous=Cloud.user;Cloud.user=u;await Account.changed(u,previous)};
+ const change=async(u)=>{const previous=Cloud.user;if(u)u.updateProfile=async()=>{};Cloud.user=u;await Account.changed(u,previous)};
  await change({uid:"fake",email,emailVerified:true,displayName:"etcho"});assert.equal(Account.founder,true);assert.equal(Account.avatarFounder,false);
  await change({uid,email,emailVerified:false,displayName:"etcho"});assert.equal(Account.avatarFounder,false);
  await change({uid,email,emailVerified:true,displayName:"etcho"});assert.equal(Account.avatarFounder,true);

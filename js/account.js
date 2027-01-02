@@ -41,6 +41,28 @@ const ProfilePreview=(()=>{
  });
  return {read,remember,clear,invalidate}
 })();
+// Local UI backoff. Firebase enforces its own limits independently of this browser.
+const AuthAttempts=(()=>{
+ const key="etcho.auth.attempts.v1";
+ let memory={};
+ function reserve(action){
+  const group=["reset","resetSelf","send"].includes(action)?"mail":"auth";
+  const now=Date.now(),limit=group==="mail"?3:5;
+  try{const raw=JSON.parse(localStorage.getItem(key));if(raw&&typeof raw==="object"&&!Array.isArray(raw))memory=raw}catch{}
+  const recent=(Array.isArray(memory[group])?memory[group]:[]).filter(t=>Number.isSafeInteger(t)&&t<=now&&now-t<60000);
+  if(recent.length>=limit)throw {code:"auth/too-many-requests"};
+  memory[group]=[...recent,now];
+  try{localStorage.setItem(key,JSON.stringify(memory))}catch{}
+ }
+ return {reserve}
+})();
+function validateCredentials(mode,email,pass){
+ if(!["login","join","link","reset"].includes(mode))return;
+ if(email.length>254||!/^([^@\s]+)@[^@\s]+$/.test(email))throw {code:"auth/invalid-email"};
+ if(mode==="reset")return;
+ if(!pass||pass.length>4096)throw {code:"auth/invalid-credential"};
+ if(mode!=="login"&&(pass.length<12||pass.trim().length===0))throw {code:"auth/weak-password"};
+}
 const Account={
   founderName:"",
   founder:false,avatarFounder:false,ready:false,revision:0,working:false,
@@ -73,6 +95,8 @@ const Account={
     this.founderName="";this.founder=false;this.avatarFounder=false;this.ready=true;
     if(previous?.uid!==u?.uid){
       if(typeof ProfileSync!=="undefined")ProfileSync.detach();
+      if(previous&&typeof PublicLibrary!=="undefined")PublicLibrary.endSession();
+      if(previous&&typeof H!=="undefined"&&H){leaveGame();renderHome()}
       clearTimeout(AS._t);resetStudioAccount();if(typeof resetInteractiveCourse==="function")resetInteractiveCourse();if(!joiningPupil&&typeof CourseClassroom!=="undefined"&&CourseClassroom.active)CourseClassroom.end(false);applySkin();
     }
     const name=await this.verifiedName(u).catch(()=>"");
@@ -108,9 +132,8 @@ const Account={
 };
 function accountError(e){
  const messages={
- "email-already-in-use":["Ce compte existe. Connecte-toi avec Google ou par e-mail.","الحساب موجود. ادخل عبر Google أو بالبريد."],
  "invalid-email":["Vérifie ton e-mail.","تحقق من البريد الإلكتروني."],
- "weak-password":["Choisis un mot de passe plus fort.","اختر كلمة سر أقوى."],
+ "weak-password":["Choisis un mot de passe fort de 12 caractères ou plus.","اختر كلمة سر قوية من 12 حرفاً على الأقل."],
  "too-many-requests":["Trop de tentatives. Réessaie plus tard.","محاولات كثيرة، حاول لاحقاً."],
  "network-request-failed":["Connexion indisponible. Réessaie dans un instant.","تعذر الاتصال. حاول بعد قليل."],
  "operation-not-allowed":["La connexion par mot de passe est désactivée. Utilise Google.","الدخول بكلمة السر غير مفعّل. استعمل Google."],
@@ -139,10 +162,10 @@ function accountScreen(mode="login",notice=""){
  <button class="sbtn" data-do="exit">${dual("Déconnexion","تسجيل الخروج")}</button>`:
  `${!link&&!reset?`<button class="btn" data-do="google"><b>G</b>　${dual("Continuer avec Google","المتابعة عبر Google")}</button>
  <span class="muted">${dual("ou par e-mail","أو عبر البريد الإلكتروني")}</span>`:""}
- <form id="accountForm">
+ <form id="accountForm" method="post">
  ${join?`<label>${dual("Pseudo","الاسم المستعار")}<input name="nick" autocomplete="nickname" required maxlength="14"></label>`:""}
- <label>${dual("Adresse e-mail","البريد الإلكتروني")}<input dir="ltr" autocomplete="username" name="email" type="email" required value="${esc(u?.email||"")}" ${link?"readonly":""}></label>
- ${reset?"":`<label>${dual("Mot de passe","كلمة السر")}<input dir="ltr" name="pass" autocomplete="${join||link?"new":"current"}-password" type="password" required ${join||link?'minlength="8" placeholder="8+"':""}></label>`}
+ <label>${dual("Adresse e-mail","البريد الإلكتروني")}<input dir="ltr" autocomplete="username" name="email" type="email" maxlength="254" required value="${esc(u?.email||"")}" ${link?"readonly":""}></label>
+ ${reset?"":`<label>${dual("Mot de passe","كلمة السر")}<input dir="ltr" name="pass" autocomplete="${join||link?"new":"current"}-password" type="password" required ${join||link?'minlength="12" placeholder="12+"':""}></label>`}
  <button class="btn" type="submit">${reset?dual("Envoyer le lien","إرسال الرابط"):heading}</button></form>
  ${mode==="login"?`<button class="back" data-page="reset">${dual("Mot de passe oublié ?","نسيت كلمة السر؟")}</button>`:""}
  <button class="sbtn" data-page="${link?"manage":mode==="login"?"join":"login"}">${link?dual("Annuler","إلغاء"):mode==="login"?dual("Créer un compte","إنشاء حساب"):dual("Se connecter","تسجيل الدخول")}</button>`}
@@ -161,6 +184,8 @@ function accountScreen(mode="login",notice=""){
    const field=k=>form?.elements.namedItem(k)?.value||"";
    const email=field("email").trim(),pass=field("pass");
    if(form?.elements.pass)form.elements.pass.value="";
+   validateCredentials(action,email,pass);
+   if(["login","join","link","reset","send","resetSelf"].includes(action))AuthAttempts.reserve(action);
    if(action==="google"){await Cloud.signIn()}
    else if(action==="exit"){ProfilePreview.clear();await Cloud.signOut();return renderHome()}
    else if(action==="send"){await u.sendEmailVerification();status.textContent=dual("Lien envoyé. Vérifie ta boîte mail.","أُرسل الرابط. راجع بريدك.");return}
@@ -173,7 +198,7 @@ function accountScreen(mode="login",notice=""){
     return accountScreen("manage",dual("Mot de passe ajouté.","أُضيفت كلمة السر."))
    }else if(join){
     const nick=clean(field("nick"));
-    if(!nick||isBadName(nick)){status.textContent=dual("Choisis un autre pseudo.","اختر اسماً آخر.");return}
+    if(!nick||nick!==field("nick").trim()||isBadName(nick)){status.textContent=dual("Choisis un autre pseudo.","اختر اسماً آخر.");return}
     const cred=await auth.createUserWithEmailAndPassword(email,pass);
     await cred.user.updateProfile({displayName:nick});
     const sent=await cred.user.sendEmailVerification().then(()=>true,()=>false);

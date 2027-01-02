@@ -1,0 +1,32 @@
+name: Security checks
+on:
+  push:
+    branches: [main, security/etcho-20270102]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.cjs
+      - name: Test access rules on an isolated Firebase emulator
+        run: |
+          npm install --prefix "$RUNNER_TEMP/test-deps" --ignore-scripts --no-fund --no-audit firebase-tools@15 @firebase/util@1
+          export NODE_PATH="$RUNNER_TEMP/test-deps/node_modules"
+          "$RUNNER_TEMP/test-deps/node_modules/.bin/firebase" emulators:exec --only database --project demo-etcho-security 'node --test tests/library.rules.emulator.cjs'
+      - name: Verify SDK availability
+        run: |
+          version=$(sed -n 's/^const FB_VERSION="\([0-9.]*\)";/\1/p' js/firebase-config.js)
+          test -n "$version"
+          for name in app auth database app-check; do
+            curl --fail --silent --show-error --retry 2 "https://www.gstatic.com/firebasejs/$version/firebase-$name-compat.js" --output /dev/null
+          done

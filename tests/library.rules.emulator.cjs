@@ -64,3 +64,46 @@ test("server enforces private queue, reviewed catalog, settings and reports",asy
  await call(mod,"PATCH","",{["libraryCatalog/"+id]:null,["libraryContent/"+id]:null,"libraryInbox/teacher":{...pending,status:"unpublished",reason:"Removed"},["libraryReports/"+id+"/other"]:null});
  await call(guest,"GET","libraryContent/"+id,undefined,false)
 });
+test("private profiles, quizzes, results, homework and classroom submissions",async()=>{
+ const host=process.env.FIREBASE_DATABASE_EMULATOR_HOST||"127.0.0.1:9106";
+ assert.match(host,/^(?:127\.0\.0\.1|localhost):\d+$/);
+ const ns="demo-etcho-security";
+ const token=(sub,provider="anonymous")=>createMockUserToken({sub,firebase:{identities:{},sign_in_provider:provider}},ns);
+ const teacher=token("teacher","password"),a=token("a"),b=token("b"),other=token("other","google.com");
+ async function check(who,method,path,value,allowed=true){
+  const url=new URL("http://"+host+"/"+path+".json");url.searchParams.set("ns",ns);
+  if(who&&who!=="owner")url.searchParams.set("auth",who);
+  const response=await fetch(url,{method,headers:{"Content-Type":"application/json",...(who==="owner"?{Authorization:"Bearer owner"}:{})},body:JSON.stringify(value)});
+  const result=await response.text();
+  assert.equal(response.ok,allowed,method+" "+path+" "+response.status+" "+result.slice(0,200));
+  if(!allowed)assert.ok([401,403].includes(response.status))
+ }
+ await check("owner","PUT",".settings/rules",JSON.parse(fs.readFileSync(__dirname+"/../database.rules.json","utf8")));
+ await check("owner","PUT","",null);
+ const put=(who,path,value,ok)=>check(who,"PUT",path,value,ok),get=(who,path,ok)=>check(who,"GET",path,undefined,ok);
+ for(const field of ["quizzes/qz1","results/r1","profileV1","hw/abcdef"]){
+  const path="users/teacher/"+field;
+  await put(teacher,path,"{}");await get(teacher,path);
+  await get(other,path,false);await put(other,path,null,false);await put(teacher,path,{x:1},false);
+  await put(teacher,path,null)
+ }
+ await put(a,"users/a/profileV1","{}",false);await put(other,"users/other/profileV1","{}");
+ await put(teacher,"users/teacher/unknown","x",false);
+ const room="rooms/1234/";
+ await get(a,room+"host");await put(a,room+"p/a","{}",false);
+ await put(teacher,room+"host",{uid:"teacher",at:Date.now()});
+ await put(b,room+"host",{uid:"b",at:Date.now()},false);
+ await put(teacher,room+"host/at",Date.now());
+ await put(teacher,room+"st","{}");await put(teacher,room+"img","lesson");
+ await get(a,room+"st");await get(b,room+"img");await get(null,room+"st",false);
+ await put(a,room+"p/a","{}");await get(a,room+"p/a");await get(teacher,room+"p");
+ await get(b,room+"p/a",false);await get(b,room+"p",false);await get(b,"rooms/1234",false);
+ await put(b,room+"p/a","{}",false);await put(b,room+"st","{}",false);
+ await put(teacher,room+"p/a","{}",false);
+ await check(teacher,"PATCH","rooms/1234",{st:null,img:null,p:null,host:null});
+ await put(a,room+"p/a","{}",false);
+ const task={o:"teacher",q:"{}",t:"Demo",sh:0,at:Date.now(),end:Date.now()+600000};
+ await put(teacher,"hw/abcdef",task);await get(a,"hw/abcdef");
+ await put(a,"hwr/abcdef/a","{}");await get(b,"hwr/abcdef/a",false);await get(teacher,"hwr/abcdef");
+ await put(teacher,"hw/abcdef",null);await put(other,"hw/abcdef",{...task,o:"other"},false)
+});

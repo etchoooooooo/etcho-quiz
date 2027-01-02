@@ -9,10 +9,11 @@
    Deux "apps" Firebase : "play" (connexion anonyme, une identité par onglet) pour jouer,
    et l'app par défaut pour la connexion Google du formateur (gardée entre les visites). */
 
-const FB_VERSION="10.14.1";
+
 const ROOM_TTL=12*3600*1000; // une salle inactive depuis 12 h peut être réutilisée
 const FB={ready:false,online:false,main:null,play:null,playUid:null,
   async init(){
+    if(!window.isSecureContext||location.protocol==="file:")return false;
     if(typeof FIREBASE_CONFIG==="undefined"||!FIREBASE_CONFIG)return false;
     const b=`https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
     // The compatibility modules depend on app, but not on one another.
@@ -73,7 +74,7 @@ async function fbHostRoom(code,opts){
     connected:()=>FB.online,
     // fin de partie : on efface la salle (prénoms, réponses, état) et on libère le code
     close:async()=>{clearInterval(hb);base.child("p").off();
-      await Promise.all([base.child("st").remove(),base.child("p").remove()]).catch(()=>{});await base.child("host").remove().catch(()=>{})}}}
+      await base.update({st:null,p:null,img:null,host:null}).catch(()=>{})}}}
 
 /* ---------- salle de l'élève : même forme que peerPlayerRoom ---------- */
 async function fbPlayerRoom(code){
@@ -93,33 +94,36 @@ async function fbPlayerRoom(code){
     connected:()=>FB.online}}
 
 /* ---------- quiz dans le cloud (formateur connecté avec Google) ---------- */
+const cloudId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]{1,128}$/.test(id)&&!Object.hasOwn(Object.prototype,id);
 const Cloud={user:null,lastSync:0,busy:false,
   enabled(){return !!(FB.main&&this.user&&this.user.uid===FB.main.auth().currentUser?.uid)},
   ref(){return FB.main.database().ref("users/"+this.user.uid+"/quizzes")},
   async signIn(){const p=new firebase.auth.GoogleAuthProvider();
     try{await FB.main.auth().signInWithPopup(p)}
-    catch(e){if(e&&/popup-blocked|popup-closed|operation-not-supported/.test(e.code||""))await FB.main.auth().signInWithRedirect(p);else throw e}},
+    catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||""))await FB.main.auth().signInWithRedirect(p);else throw e}},
   signOut(){return FB.main.auth().signOut()},
   onUser(u){const previous=this.user;this.user=u||null;Account.changed(this.user,previous);if(u)this.sync().catch(e=>{console.warn(e);toast("Synchronisation des quiz impossible : "+(e.message||e),4500)});
     if(VIEW==="studio"&&typeof asDrawMine==="function")asDrawMine()},
   // fusion : pour chaque quiz, la version modifiée le plus récemment gagne
   async sync(){if(!this.enabled())return;const session=this.user;this.busy=true;
     try{const remote=(await this.ref().get()).val()||{};if(this.user!==session)return;const byId=new Map(Quizzes.list().map(z=>[z.id,z]));let changed=false;
-      const rz={};for(const [id,str] of Object.entries(remote)){try{rz[id]=JSON.parse(str)}catch(e){}}
+      const rz=Object.create(null);for(const [id,str] of Object.entries(remote)){
+        try{const z=JSON.parse(str);if(cloudId(id)&&z?.id===id&&Array.isArray(z.questions))rz[id]=z}catch{}
+      }
       for(const z of Object.values(rz)){if(!z||!z.id||!Array.isArray(z.questions))continue;const l=byId.get(z.id);if(!l||(z.updated||0)>(l.updated||0)){byId.set(z.id,z);changed=true}}
-      const ups={};for(const z of byId.values()){const r=rz[z.id];if(!r||(z.updated||0)>(r.updated||0))ups[z.id]=JSON.stringify(z)}
+      const ups={};for(const z of byId.values()){if(!cloudId(z.id))continue;const r=rz[z.id];if(!r||(z.updated||0)>(r.updated||0))ups[z.id]=JSON.stringify(z)}
       if(Object.keys(ups).length)await this.ref().update(ups);
       if(this.user!==session)return;
       // résultats : on récupère ceux des autres appareils
       try{const rr=(await FB.main.database().ref("users/"+this.user.uid+"/results").get()).val()||{};if(this.user!==session)return;const loc=Results.list();const ids=new Set(loc.map(x=>x.id));let add=0;
-        for(const s of Object.values(rr)){try{const x=JSON.parse(s);if(x&&x.id&&!ids.has(x.id)){loc.push(x);add++}}catch(e){}}
+        for(const [id,s] of Object.entries(rr)){try{const x=JSON.parse(s);if(cloudId(id)&&x?.id===id&&Array.isArray(x.players)&&Array.isArray(x.questions)&&!ids.has(x.id)){loc.push(x);add++}}catch(e){}}
         for(const x of loc)if(!rr[x.id])this.putResult(x);if(add)Results.saveAll(loc.sort((a,b)=>b.date-a.date))}catch(e){}
       if(this.user!==session)return;
       if(changed)Quizzes.saveAll([...byId.values()].sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0)));
       this.lastSync=Date.now()}
     finally{this.busy=false;if(VIEW==="studio"&&typeof asDrawMine==="function")asDrawMine()}},
   // résultats des parties : users/{uid}/results/{id}
-  putResult(r){if(this.enabled())FB.main.database().ref("users/"+this.user.uid+"/results/"+r.id).set(JSON.stringify(r)).catch(()=>{})},
-  delResult(id){if(this.enabled())FB.main.database().ref("users/"+this.user.uid+"/results/"+id).remove().catch(()=>{})},
-  put(z){if(this.enabled())this.ref().child(z.id).set(JSON.stringify(z)).catch(e=>toast("Sauvegarde en ligne impossible : "+(e.message||e),4500))},
-  del(id){if(this.enabled())this.ref().child(id).remove().catch(()=>{})}};
+  putResult(r){if(this.enabled()&&cloudId(r.id))FB.main.database().ref("users/"+this.user.uid+"/results/"+r.id).set(JSON.stringify(r)).catch(()=>{})},
+  delResult(id){if(this.enabled()&&cloudId(id))FB.main.database().ref("users/"+this.user.uid+"/results/"+id).remove().catch(()=>{})},
+  put(z){if(this.enabled()&&cloudId(z.id))this.ref().child(z.id).set(JSON.stringify(z)).catch(e=>toast("Sauvegarde en ligne impossible : "+(e.message||e),4500))},
+  del(id){if(this.enabled()&&cloudId(id))this.ref().child(id).remove().catch(()=>{})}};

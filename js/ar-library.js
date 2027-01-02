@@ -3,9 +3,34 @@ const ARLibrary=(()=>{
   'use strict';
   const database='etcho-quiz-ar', stores=['titles','lessons'];
   const maxHeader=12*1024*1024, maxAudio=50*1024*1024;
-  function open(){
+  // The standalone AR editor uses the same Firebase Auth persistence as the main page.
+  // QR viewers never open the editor database. Existing device lessons stay in guest mode.
+  let authReady;
+  async function editorUser(){
+    if(!FIREBASE_CONFIG)return null;
+    if(!window.isSecureContext)throw Error('HTTPS required');
+    const base='https://www.gstatic.com/firebasejs/'+FB_VERSION+'/';
+    await loadScriptOnce([base+'firebase-app-compat.js']);
+    await loadScriptOnce([base+'firebase-auth-compat.js']);
+    const auth=firebase.initializeApp(FIREBASE_CONFIG).auth();
     return new Promise((resolve,reject)=>{
-      const req=indexedDB.open(database,1);
+      let initial;
+      auth.onAuthStateChanged(user=>{
+        const uid=user?.uid||null;
+        if(initial!==undefined&&initial!==uid){location.replace('../../index.html');return}
+        initial=uid;resolve(uid)
+      },reject)
+    })
+  }
+  async function scope(){
+    if(typeof Account==='undefined')return authReady??=editorUser().catch(e=>{authReady=null;throw e});
+    if(!Account.ready&&typeof NET!=='undefined'&&NET.status==='pending')await Account.auth();
+    return Account.user?.uid||null
+  }
+  async function open(){
+    const owner=await scope();
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open(owner?database+'-'+owner:database,1);
       req.onupgradeneeded=()=>stores.forEach(s=>req.result.createObjectStore(s,{keyPath:'id'}));
       req.onerror=()=>reject(req.error);
       req.onsuccess=()=>resolve(req.result);

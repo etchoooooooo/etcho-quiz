@@ -33,7 +33,9 @@ const CourseClassroomModel=(()=>{
  function playbackPlan(control,now,video,mem={},force=false){
   const next={...mem},out={next,seek:null,play:false,pause:false,finish:false};
   const changed=mem.rev!==control.rev;
-  if(control.rev<mem.rev||(!changed&&!force))return out;
+  if(control.rev<mem.rev)return out;
+  if(!changed&&video.ended){next.finished=true;next.tail=false;return out}
+  if(!changed&&!force)return out;
   const target=position(control,now,video.duration);
   const replay=changed&&control.replayRev>0&&control.replayRev>(mem.replayRev||0);
   next.rev=control.rev;next.replayRev=control.replayRev||0;

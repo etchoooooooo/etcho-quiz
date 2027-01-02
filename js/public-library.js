@@ -133,11 +133,21 @@ const PublicLibrary=(()=>{
  const stamp=()=>firebase.database.ServerValue.TIMESTAMP;
  async function isAdmin(){
   if(!verified())return false;
-  try{return (await mainDb().ref("libraryAdmins/"+uid()).get()).val()===true}catch{return false}
+  const user=Cloud.user;
+  try{
+   const allowed=(await mainDb().ref("libraryAdmins/"+user.uid).get()).val()===true;
+   return allowed&&verified()&&Cloud.user===user
+  }catch{return false}
  }
  function date(at){return typeof at==="number"?new Date(at).toLocaleDateString(tr("fr","ar")):""}
  let chosen=null,currentTab="browse",currentRoot=null,currentPanel=null,currentTabs=null,sequence=0,objects=[];
- function revoke(){objects.forEach(u=>URL.revokeObjectURL(u));objects=[]}
+ let unwatch=null;
+ function endSession(){
+  sequence++;revoke();chosen=null;
+  if(currentRoot?.isConnected){currentRoot.replaceChildren();renderHome()}
+  currentRoot=currentPanel=currentTabs=null
+ }
+ function revoke(){if(unwatch){unwatch();unwatch=null}objects.forEach(u=>URL.revokeObjectURL(u));objects=[]}
  function validView(seq,panel){return currentRoot?.isConnected&&currentPanel===panel&&sequence===seq}
  function err(panel,e){panel.append(mk("p",errorText(e),"pl-error"))}
  function busy(panel){const n=mk("p",tr("Chargement…","جارٍ التحميل…"),"pl-muted");panel.append(n);return ()=>n.remove()}
@@ -169,7 +179,7 @@ const PublicLibrary=(()=>{
   currentRoot.querySelector(".pl-intro").textContent=tr("Cours et quiz relus avant leur publication. Découvre, joue et partage.","دروس واختبارات تراجع قبل نشرها. اكتشف، تعلّم وشارك.");
   tabs(false);
   if(id&&idOK(id))open(id);else change(tab);
-  isAdmin().then(admin=>{if(admin&&currentRoot?.isConnected){tabs(true);highlight()}}).catch(()=>{})
+  const root=currentRoot;isAdmin().then(admin=>{if(admin&&currentRoot===root&&root.isConnected){tabs(true);highlight()}}).catch(()=>{})
  }
  function tabs(admin){
   currentTabs.replaceChildren(button(tr("Explorer","استكشف"),()=>change("browse")),
@@ -349,7 +359,14 @@ const PublicLibrary=(()=>{
     }else if(!verified())loginPrompt(panel);
     return
    }
-   const db=mainDb(), [inbox,catalog,reports,settings]=await Promise.all([db.ref("libraryInbox").get(),db.ref("libraryCatalog").get(),db.ref("libraryReports").get(),db.ref("librarySettings").get()]);
+   if(!validView(seq,panel))return;
+   const db=mainDb(),user=Cloud.user,role=db.ref("libraryAdmins/"+user.uid);
+   const check=s=>{if(!validView(seq,panel)){role.off("value",check);return}
+    if(s?.val()!==true||!verified()||Cloud.user!==user)endSession()};
+   role.on("value",check,()=>check(null));unwatch=()=>role.off("value",check);
+   const [inbox,catalog,reports,settings]=await Promise.all([db.ref("libraryInbox").get(),db.ref("libraryCatalog").get(),db.ref("libraryReports").get(),db.ref("librarySettings").get()]);
+   if(!validView(seq,panel))return;
+   if(!await isAdmin()){if(validView(seq,panel))endSession();return}
    if(!validView(seq,panel))return;
    done();const submissions=inbox.val()||{},pub=catalog.val()||{},reps=reports.val()||{};
    adminSettings(panel,db,settings.val()||{},seq);
@@ -425,15 +442,15 @@ const PublicLibrary=(()=>{
     },"btn");approve.disabled=true;
     const gate=()=>approve.disabled=!check.checked||!!(a&&(!Number.isFinite(a.duration)||Math.abs(a.duration-data.plan.duration)>.6));check.onchange=gate;if(a)a.addEventListener("loadedmetadata",gate);gate();
     const reject=button(tr("Refuser","رفض"),async()=>{
-     try{const reason=field(why.value,400);await db.ref().update({["libraryInbox/"+u]:{meta:m,submittedAt:r.submittedAt,status:"rejected",reason},["libraryPendingContent/"+u]:null});change("review")}catch(e){err(card,e)}
+     try{if(!validView(seq,panel)||!await isAdmin())return;const reason=field(why.value,400);await db.ref().update({["libraryInbox/"+u]:{meta:m,submittedAt:r.submittedAt,status:"rejected",reason},["libraryPendingContent/"+u]:null});change("review")}catch(e){err(card,e)}
     });
     bar.append(approve,why,reject);card.append(bar)
    }catch(e){wait();err(card,e);card.append(button(tr("Refuser le contenu invalide","رفض المحتوى غير الصالح"),async()=>{
-    try{await db.ref().update({["libraryInbox/"+u]:{meta:m,submittedAt:r.submittedAt,status:"rejected",reason:tr("Contenu ou format invalide.","المحتوى أو الصيغة غير صالح.")},["libraryPendingContent/"+u]:null});change("review")}catch(e){err(card,e)}
+    try{if(!validView(seq,panel)||!await isAdmin())return;await db.ref().update({["libraryInbox/"+u]:{meta:m,submittedAt:r.submittedAt,status:"rejected",reason:tr("Contenu ou format invalide.","المحتوى أو الصيغة غير صالح.")},["libraryPendingContent/"+u]:null});change("review")}catch(e){err(card,e)}
    }))}
   },"btn");card.append(openBtn)
  }
- return {start,quizPayload,arPayload,validate,metadata,publicPlan,audioCheck,decode,encode,categories,idOK,maxAudio}
+ return {start,endSession,quizPayload,arPayload,validate,metadata,publicPlan,audioCheck,decode,encode,categories,idOK,maxAudio}
 })();
 function openPublicLibrary(id){PublicLibrary.start(typeof id==="string"?id:null)}
 function publicLibraryPublish(quiz){PublicLibrary.start(null,"submit",quiz)}

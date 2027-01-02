@@ -3,6 +3,7 @@
 const $ = (s,el=document)=>el.querySelector(s);
 const app = $("#app");
 const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const privateLinkId=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>"abcdefghijklmnopqrstuvwxyz234567"[b&31]).join("");
 const shuffle = a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const clean = s=>String(s||"").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿]/g,"").trim().slice(0,14);
 // prénoms grossiers (français, darija, arabe) : refusés côté élève, remplacés côté formateur
@@ -93,6 +94,10 @@ const txtNorm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=Array.from({length:b.length+1},(_,j)=>j);
   for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
 function textOk(q,v){const m=txtNorm(v);if(!m)return false;return (q.a||[]).some(x=>{const g=txtNorm(x);if(!g)return false;if(g===m)return true;const d=lev(g,m);return g.length>=10?d<=2:g.length>=5?d<=1:false})}
+function validAnswerValue(v){
+  return Number.isFinite(v)||typeof v==="boolean"||typeof v==="string"&&v.length<=500||
+    Array.isArray(v)&&v.length<=128&&v.every(n=>Number.isInteger(n)&&n>=-1&&n<=10000)
+}
 function grade(q,v){
   if(v===undefined||v===null)return 0;
   switch(q.type){
@@ -187,7 +192,9 @@ class Engine{
     for(const p of this.players.values()){p.canChest=0;p.chestRes=null;p.loot=false;p.hit=0}
     this.deadline=now()+PRE_MS+this.T()*1000+1500;this.qstats[this.qi]={n:0,sum:0,dist:{}};this.onChange("phase")}
   submit(id,seq,v,t,j){if(this.ph!=="q"||seq!==this.seq)return;const p=this.players.get(id);if(!p||p.place||p.ans[this.qi])return;
-    t=Math.max(0,Math.min(Number(t)||0,this.T()*1000));const used=!!j&&p.jokers>0;if(used)p.jokers--;
+    // Only accept the simple answer values produced by the classroom widgets.
+    if(!validAnswerValue(v)||!Number.isFinite(t))return;
+    t=Math.max(0,Math.min(t,this.T()*1000));const used=!!j&&p.jokers>0;if(used)p.jokers--;
     p.ans[this.qi]={v,t,j:used};this.onChange("answer");
     if(this.answeredCount()>=this.activeCount())setTimeout(()=>{if(this.ph==="q"&&this.seq===seq&&!this.paused&&this.answeredCount()>=this.activeCount())this.reveal()},700)}
   answeredCount(){let k=0;for(const p of this.players.values())if(p.ans[this.qi]&&(p.online||p.bot))k++;return k}

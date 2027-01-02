@@ -51,7 +51,7 @@ test("new commands apply once, explicit restart works, small drift never seeks",
  control=M.transition(control,{type:"playback",playing:false,position:5},now+5000,1);
  let out=step(now+5000,4,true);assert.equal(out.pause,true);assert.equal(out.seek,5);
  out=step(now+5500,4,false,true);assert.equal(out.pause,false);assert.equal(out.seek,null);
- control=M.transition(control,{type:"playback",playing:true,position:0},now+6000,1);
+ control=M.transition(control,{type:"playback",playing:true,position:0,restart:true},now+6000,1);
  out=step(now+6000,5,false);assert.equal(out.seek,0);assert.equal(out.play,true);
  assert.equal(step(now+6500,0,false,true).seek,null)
 });
@@ -66,7 +66,7 @@ test("ended clip never autoplays on repeated snapshots, pause-at-end never seeks
  assert.equal(step(now+30500,0,false,false,false,true).play,false);
  control=M.transition(control,{type:"playback",playing:false,position:30},now+31000,1);
  const stop=step(now+31000,0,false);assert.equal(stop.finish,true);assert.equal(stop.seek,null);assert.equal(stop.pause,true);
- control=M.transition(control,{type:"playback",playing:true,position:0},now+32000,1);
+ control=M.transition(control,{type:"playback",playing:true,position:0,restart:true},now+32000,1);
  const replay=step(now+32000,0,false);assert.equal(replay.play,true);assert.equal(replay.next.finished,false)
 });
 test("no correction seeks during steady playback, even with large drift; detect provider rewind",()=>{

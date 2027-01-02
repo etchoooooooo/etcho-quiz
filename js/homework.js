@@ -6,7 +6,7 @@
    Le formateur doit être connecté avec Google (pour retrouver les résultats sur tous ses appareils). */
 const HW_DAYS=[1,3,7,14];
 const hwURL=id=>location.origin+location.pathname+"?hw="+id;
-const hwId=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>"abcdefghjkmnpqrstuvwxyz23456789"[b%31]).join("");
+const hwId=()=>privateLinkId();
 const hwDate=t=>new Date(t).toLocaleString(LANG==="ar"?"ar-MA":"fr-FR",{dateStyle:"medium",timeStyle:"short"});
 async function hwReady(){for(let i=0;i<150&&NET.status==="pending";i++)await new Promise(r=>setTimeout(r,100));return typeof FB!=="undefined"&&FB.ready}
 
@@ -52,15 +52,15 @@ async function openHw(id){if(!/^[a-z0-9]{6,20}$/.test(id))return;
   const fail=(emo,t,p)=>{app.innerHTML=topbar()+`<div class="wrap"><div class="panel card center"><div class="bigemo">${emo}</div><h2>${t}</h2><p class="muted" style="font-weight:700">${p}</p><button class="btn" id="hm">Accueil</button></div></div>`;bindBar();$("#hm").onclick=renderHome};
   if(!h)return fail("🤔","Devoir introuvable","Le lien est peut-être incomplet, ou le formateur a supprimé ce devoir. Vérifie aussi ta connexion Internet.");
   if(h.end<Date.now())return fail("⏰","Le devoir est terminé","La date limite ("+esc(hwDate(h.end))+") est passée. Demande à ton formateur s'il peut en ouvrir un nouveau.");
-  let quiz;try{quiz=JSON.parse(h.q)}catch(e){return fail("🤔","Devoir illisible","Demande à ton formateur de recréer le lien.")}
-  const z={id:"hw-"+id,title:h.t||quiz.title||"Devoir",questions:(quiz.questions||[]).filter(q=>q&&TYPELABEL[q.type])};
+  let quiz;try{quiz=buildQuiz(JSON.parse(h.q),"Devoir",{shuffle:false}).quiz}catch(e){return fail("🤔","Devoir illisible","Demande à ton formateur de recréer le lien.")}
+  const z={id:"hw-"+id,title:h.t||quiz.title||"Devoir",questions:quiz.questions};
   if(!z.questions.length)return fail("🤔","Devoir vide","Ce devoir ne contient aucune question.");
-  let done=null;try{done=JSON.parse(localStorage.getItem("etcho_hw_"+id)||"null")}catch(e){}
+  let done=null;try{done=JSON.parse(localStorage.getItem(Account.key("etcho_hw_"+id))||"null")}catch(e){}
   VIEW="profile";
   app.innerHTML=topbar()+`<div class="wrap"><div class="panel card">
     <h2 style="font-size:32px">📝 Devoir : ${esc(z.title)}</h2>
     <div class="hw-info"><span>❓ ${z.questions.length} questions</span><span>⏱ 1 min par question</span><span>📅 avant le ${esc(hwDate(h.end))}</span></div>
-    ${done?`<div class="hw-ok">✔ Tu as déjà rendu ce devoir (${done.score} points). Tu peux le refaire : le formateur verra ta nouvelle tentative.</div>`:""}
+    ${done?`<div class="hw-ok">✔ Tu as déjà rendu ce devoir (${esc(done.score)} points). Tu peux le refaire : le formateur verra ta nouvelle tentative.</div>`:""}
     ${profileFields(false)}
     <div class="err" id="f-err"></div>
     <button class="btn big full" id="go">Commencer le devoir ▶</button>
@@ -76,7 +76,7 @@ async function hwSubmit(st){const hw=P&&P.hw;if(!hw||hw.sent)return;hw.sent=1;
     ty:qs.map(q=>q.type)};
   const box=()=>$("#hw-sent");
   for(let t=0;t<3;t++){try{await FB.play.database().ref("hwr/"+hw.id+"/"+FB.playUid).set(JSON.stringify(res));
-      try{localStorage.setItem("etcho_hw_"+hw.id,JSON.stringify({score:res.score,at:res.at}))}catch(e){}
+      try{localStorage.setItem(Account.key("etcho_hw_"+hw.id),JSON.stringify({score:res.score,at:res.at}))}catch(e){}
       if(box()){box().className="hw-sent ok";box().textContent="✔ Devoir rendu : ton formateur a reçu ton résultat."}return}
     catch(e){console.warn("envoi du devoir",e);if(String(e&&e.code||e).includes("PERMISSION")){if(box()){box().className="hw-sent ko";box().textContent="Le devoir n'est plus ouvert (date limite passée) : ton résultat n'a pas pu être envoyé."}return}
       await new Promise(r=>setTimeout(r,2500))}}
@@ -86,20 +86,28 @@ async function hwSubmit(st){const hw=P&&P.hw;if(!hw||hw.sent)return;hw.sent=1;
 async function hwDrawList(box){if(!box)return;
   if(!(typeof FB!=="undefined"&&FB.ready&&Cloud.user)){box.innerHTML=`<h3>📝 Devoirs</h3><p class="muted" style="font-weight:700;margin:0">Connecte-toi avec Google (Atelier IA → Mes quiz) pour donner des quiz en devoir et voir les résultats ici.</p>`;return}
   box.innerHTML=`<h3>📝 Devoirs</h3><p class="muted waitdots" style="font-weight:700">Chargement</p>`;
-  let list=[];try{const v=(await FB.main.database().ref("users/"+Cloud.user.uid+"/hw").get()).val()||{};
-    list=Object.entries(v).map(([id,s])=>{try{return Object.assign({id},JSON.parse(s))}catch(e){return null}}).filter(Boolean).sort((a,b)=>b.at-a.at)}catch(e){}
+  const owner=Cloud.user;let list=[];try{const v=(await FB.main.database().ref("users/"+Cloud.user.uid+"/hw").get()).val()||{};
+    list=Object.entries(v).map(([id,s])=>{try{return /^[a-z0-9]{6,20}$/.test(id)?{...JSON.parse(s),id}:null}catch(e){return null}}).filter(Boolean).sort((a,b)=>b.at-a.at)}catch(e){}
+  if(Cloud.user!==owner||!Cloud.enabled())return;
   if(!list.length){box.innerHTML=`<h3>📝 Devoirs</h3><p class="muted" style="font-weight:700;margin:0">Aucun devoir pour l'instant. Dans « Créer une partie », choisis « 📝 Donner en devoir ».</p>`;return}
   box.innerHTML=`<h3>📝 Devoirs</h3><div class="myq">${list.map(x=>`<div class="it"><b>${esc(x.t)}<br><span class="as-meta">${x.end<Date.now()?"Terminé":"Ouvert"} · à rendre avant le ${esc(hwDate(x.end))}</span></b>
     <button class="sbtn" data-hwopen="${esc(x.id)}">Résultats</button><button class="sbtn" data-hwlink="${esc(x.id)}">🔗 Lien</button><button class="sbtn" data-hwdel="${esc(x.id)}">🗑</button></div>`).join("")}</div>`;
   box.querySelectorAll("[data-hwopen]").forEach(b=>b.onclick=async()=>{Snd.tap();b.disabled=true;b.textContent="…";
-    try{const x=list.find(y=>y.id===b.dataset.hwopen);const r=await hwResult(x);if(!r.players.length){toast("Aucun stagiaire n'a encore rendu ce devoir.",3500);b.disabled=false;b.textContent="Résultats";return}
+    try{const x=list.find(y=>y.id===b.dataset.hwopen);const r=await hwResult(x);if(Cloud.user!==owner||!Cloud.enabled())return;if(!r.players.length){toast("Aucun stagiaire n'a encore rendu ce devoir.",3500);b.disabled=false;b.textContent="Résultats";return}
       Results.add(r);renderResults(r.id)}catch(e){toast("Lecture impossible : "+(e.message||e),4000);b.disabled=false;b.textContent="Résultats"}});
   box.querySelectorAll("[data-hwlink]").forEach(b=>b.onclick=async()=>{const url=hwURL(b.dataset.hwlink);try{await navigator.clipboard.writeText(url);toast("Lien du devoir copié ✔")}catch(e){prompt("Lien du devoir :",url)}});
   box.querySelectorAll("[data-hwdel]").forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Supprimer ?";b.classList.add("danger");return}
     const id=b.dataset.hwdel,db=FB.main.database();try{await db.ref("hwr/"+id).remove().catch(()=>{});await db.ref("hw/"+id).remove();await db.ref("users/"+Cloud.user.uid+"/hw/"+id).remove();toast("Devoir supprimé")}catch(e){toast("Suppression impossible : "+(e.message||e),4000)}hwDrawList(box)})}
 // résultats d'un devoir au format de l'écran 📊 (tableau + export Excel) ; les sondages sont laissés de côté
+function validHomeworkRow(r){
+  return !!r&&typeof r.n==="string"&&r.n.length<=40&&Number.isFinite(r.score)&&r.score>=0&&
+    Number.isFinite(r.at)&&Number.isFinite(r.best??0)&&Array.isArray(r.r)&&r.r.length>0&&r.r.length<=500&&
+    r.r.every(x=>x===null||Number.isFinite(x)&&x>=0&&x<=1)&&
+    Array.isArray(r.ty)&&r.ty.length===r.r.length&&r.ty.every(t=>AI_TYPES.includes(t))&&
+    Array.isArray(r.q)&&r.q.length===r.r.length&&r.q.every(t=>typeof t==="string"&&t.length<=120)
+}
 async function hwResult(x){const v=(await FB.main.database().ref("hwr/"+x.id).get()).val()||{};
-  const rows=Object.values(v).map(s=>{try{return JSON.parse(s)}catch(e){return null}}).filter(r=>r&&Array.isArray(r.r));
+  const rows=Object.values(v).map(s=>{try{return JSON.parse(s)}catch(e){return null}}).filter(validHomeworkRow);
   const ref=rows[0]||{q:[],ty:[]};const keep=(ref.ty||[]).map((t,i)=>t!=="poll"?i:-1).filter(i=>i>=0);
   // ordre mélangé : on remet les réponses dans l'ordre des questions du premier élève (par texte)
   const players=rows.map(r=>({n:r.n,score:r.score,best:r.best||0,team:-1,at:r.at,r:keep.map(i=>{const k=(r.q||[]).indexOf(ref.q[i]);return k>=0?r.r[k]:null})}))
